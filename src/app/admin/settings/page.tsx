@@ -58,6 +58,7 @@ function SettingsPage() {
   };
   useEffect(() => { load(); }, []);
 
+  const origin = typeof window !== "undefined" ? window.location.origin : "";
   if (!s || !sec) return <div className="space-y-3"><div className="skel h-10 w-56 rounded-xl" /><div className="skel h-72 rounded-3xl" /></div>;
   const set = (k: keyof Settings, v: any) => setS({ ...s, [k]: v });
   const setSecure = (k: keyof SecureSettings, v: any) => setSec({ ...sec, [k]: v });
@@ -228,21 +229,40 @@ function SettingsPage() {
             {([
               { name: "Adobe Express Embed SDK", where: "developer.adobe.com → Adobe Express Embed SDK → create a project, then copy the Client ID. Add this site's address to the project's allowed domains.", field: "adobe_express_client_id", label: "Client ID", live: true },
               { name: "IMG.LY CreativeEditor SDK", where: "img.ly → sign up → Dashboard → copy your licence key (a free trial key works for testing).", field: "imgly_license_key", label: "Licence key", live: true },
-              { name: "Canva Connect API", where: "canva.dev → Your integrations → create a Connect integration. Needs Canva's review before customers can use it.", field: "canva_client_id", label: "Client ID", live: false },
+              { name: "Canva Connect API", where: "canva.dev → Your integrations → Create an integration (public). Copy the Client ID and generate a secret, then set the scopes and the two addresses shown below.", field: "canva_client_id", label: "Client ID", live: true },
               { name: "Polotno SDK", where: "polotno.com → Cabinet → copy your API key.", field: "polotno_api_key", label: "API key", live: false },
             ] as const).map((x) => {
               const v = (s as any)[x.field] as string | null;
+              const ready = !!v && (x.field !== "canva_client_id" || !!sec.canva_client_secret);
               return (
                 <section key={x.field} className="rounded-2xl border border-ink p-4 shadow-[3px_3px_0_#191919]">
                   <div className="flex items-start justify-between gap-3">
                     <div><div className="font-medium">{x.name}</div><p className="mt-0.5 text-xs text-ink-3">{x.where}</p></div>
-                    <span className={`flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-xs ${v && x.live ? "bg-ok/15 text-ok" : v ? "bg-gold/20 text-ink-2" : "bg-mist text-ink-3"}`}>
-                      {v && x.live ? <CheckCircle2 className="h-3.5 w-3.5" /> : <Circle className="h-3.5 w-3.5" />}
-                      {v && x.live ? "Connected" : v ? "Key saved · connector coming" : "Not connected"}
+                    <span className={`flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-xs ${ready && x.live ? "bg-ok/15 text-ok" : v ? "bg-gold/20 text-ink-2" : "bg-mist text-ink-3"}`}>
+                      {ready && x.live ? <CheckCircle2 className="h-3.5 w-3.5" /> : <Circle className="h-3.5 w-3.5" />}
+                      {ready && x.live ? "Connected" : v && x.live ? "Needs the secret" : v ? "Key saved · connector coming" : "Not connected"}
                     </span>
                   </div>
                   <Field label={x.label} className="mt-3"><Secret value={v || ""} onChange={(val) => set(x.field as keyof Settings, val.trim() || null)} /></Field>
-                  {x.field === "canva_client_id" && <Field label="Client secret" className="mt-3"><Secret value={sec.canva_client_secret || ""} onChange={(val) => setSecure("canva_client_secret", val)} /></Field>}
+                  {x.field === "canva_client_id" && (
+                    <>
+                      <Field label="Client secret" className="mt-3"><Secret value={sec.canva_client_secret || ""} onChange={(val) => setSecure("canva_client_secret", val)} /></Field>
+                      <div className="mt-4 space-y-2 rounded-xl bg-mist p-3 text-xs text-ink-2">
+                        <div className="font-medium text-ink">Paste these into your Canva integration</div>
+                        {[
+                          ["Authentication → Redirect URL", `${origin}/canva/callback`],
+                          ["Return navigation → Return URL", `${origin}/canva/return`],
+                          ["Scopes (read + write)", "asset, design:content, design:meta"],
+                        ].map(([k, v]) => (
+                          <div key={k} className="flex items-center justify-between gap-2 rounded-lg bg-white px-2.5 py-2">
+                            <span className="min-w-0"><span className="block text-ink-3">{k}</span><code className="block truncate font-mono text-[12px] text-ink">{v}</code></span>
+                            <button type="button" className="grid h-8 w-8 shrink-0 place-items-center rounded-md hover:bg-mist" onClick={() => { navigator.clipboard?.writeText(v); toast.success("Copied"); }} aria-label={`Copy ${k}`}><Copy className="h-3.5 w-3.5" /></button>
+                          </div>
+                        ))}
+                        <p>Turn on <b>Return navigation</b> in the integration. Until Canva approves it, only you and your team can use it; after approval every customer can.</p>
+                      </div>
+                    </>
+                  )}
                 </section>
               );
             })}

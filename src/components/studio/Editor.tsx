@@ -12,6 +12,7 @@ import { BLOCKS, buildBlock, FONT, starPoints, TEMPLATES, templatesFor, type Blo
 import { Spinner } from "../ui";
 import { useApp } from "@/lib/store";
 import { openProEditor, PRO_EDITORS, type ProEditor } from "@/lib/externalEditors";
+import { CANVA_IMPORT_KEY, canvaFn, canvaListen, connectCanva, openInCanva } from "@/lib/canva";
 
 export type EditorApi = {
   exportPNG: (scale?: number) => string;
@@ -85,7 +86,8 @@ export default function Editor({
   const settings = useApp((st) => st.settings);
   const pros = PRO_EDITORS.filter((p) => !!(settings as any)[p.key]);
   const [proBusy, setProBusy] = useState<ProEditor | null>(null);
-  const tools = pros.length ? [...TOOLS, { id: "pro" as Tool, label: "Pro editors", icon: Wand2 }] : TOOLS;
+  const canvaOn = !!settings.canva_client_id;
+  const tools = pros.length || canvaOn ? [...TOOLS, { id: "pro" as Tool, label: canvaOn ? "Canva + pro" : "Pro editors", icon: Wand2 }] : TOOLS;
 
   // ---------- history ----------
   const snapshot = () => JSON.stringify((cv.current as any).toObject(EXTRA_PROPS));
@@ -352,21 +354,64 @@ export default function Editor({
       toast.error(e?.message || "Couldn't create artwork. Try again in a moment.");
     } finally { setAiBusy(false); }
   };
+  const placeArt = async (url: string, name: string) => {
+    if (!cv.current) return;
+    const img = await FabricImage.fromURL(url, { crossOrigin: "anonymous" });
+    const s = Math.min(W / (img.width || 1), H / (img.height || 1));
+    img.set({ left: W / 2, top: H / 2, originX: "center", originY: "center", scaleX: s, scaleY: s, vbName: name } as any);
+    add(img);
+    toast.success("Design placed on your packaging");
+  };
   const openPro = async (id: ProEditor) => {
     const key = (settings as any)[PRO_EDITORS.find((p) => p.id === id)!.key];
     setProBusy(id);
     try {
       const url = await openProEditor(id, key, W, H);
-      if (url) {
-        const img = await FabricImage.fromURL(url, { crossOrigin: "anonymous" });
-        const s = Math.min(W / (img.width || 1), H / (img.height || 1));
-        img.set({ left: W / 2, top: H / 2, originX: "center", originY: "center", scaleX: s, scaleY: s, vbName: `pro-${id}` } as any);
-        add(img);
-        toast.success("Design placed on your packaging");
-      }
+      if (url) await placeArt(url, `pro-${id}`);
     } catch (e: any) {
       toast.error(e?.message || "That editor couldn't open. Check the key in Admin → Settings → Integrations.");
     } finally { setProBusy(null); }
+  };
+
+  // ---------- Canva ----------
+  const session = useApp((st) => st.session);
+  const [canva, setCanva] = useState<{ configured: boolean; connected: boolean } | null>(null);
+  const [canvaBusy, setCanvaBusy] = useState(false);
+  const [canvaWaiting, setCanvaWaiting] = useState(false);
+  useEffect(() => {
+    if (tool !== "pro" || !canvaOn || !session || canva) return;
+    canvaFn<{ configured: boolean; connected: boolean }>("status").then(setCanva).catch(() => setCanva({ configured: false, connected: false }));
+  }, [tool, canvaOn, session, canva]);
+  // A design coming back from Canva: live from another tab, or saved while the editor was closed.
+  useEffect(() => {
+    if (!canvaOn) return;
+    const take = (url?: string) => {
+      let u = url;
+      try { const saved = JSON.parse(localStorage.getItem(CANVA_IMPORT_KEY) || "null"); if (!u && saved && Date.now() - saved.at < 30 * 60_000) u = saved.url; localStorage.removeItem(CANVA_IMPORT_KEY); } catch { /* storage blocked */ }
+      if (u) { setCanvaWaiting(false); setTimeout(() => placeArt(u!, "canva"), 300); }
+    };
+    take();
+    return canvaListen((m) => { if (m.type === "design") take(m.url); });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [canvaOn]);
+  const connectToCanva = async () => {
+    setCanvaBusy(true);
+    try { await connectCanva(); setCanva({ configured: true, connected: true }); toast.success("Canva connected. Now open your design in Canva."); }
+    catch (e: any) { toast.error(e.message); }
+    finally { setCanvaBusy(false); }
+  };
+  const sendToCanva = async () => {
+    setCanvaBusy(true);
+    try {
+      const c = cv.current!;
+      c.discardActiveObject(); c.requestRenderAll();
+      const png = c.getObjects().length ? c.toDataURL({ format: "png", multiplier: 1 / c.getZoom(), enableRetinaScaling: false }) : undefined;
+      await openInCanva({ png, width: W, height: H, title: `${brand.name} · ${product.name}` });
+      setCanvaWaiting(true);
+    } catch (e: any) {
+      if (/connect/i.test(e.message)) setCanva({ configured: true, connected: false });
+      toast.error(e.message);
+    } finally { setCanvaBusy(false); }
   };
   const setBackground = (v: string | null) => { const c = cv.current!; c.backgroundColor = v || ""; setBg(v); c.requestRenderAll(); commit(); };
 
@@ -493,6 +538,26 @@ export default function Editor({
       )}
       {tool === "pro" && (
         <div className="space-y-2.5">
+          {canvaOn && (
+            <div className="rounded-xl border border-ink bg-[linear-gradient(135deg,#e8f7ff,#f3ecff)] p-3 shadow-[3px_3px_0_#191919]">
+              <div className="flex items-center gap-3">
+                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[conic-gradient(#00c4cc,#7d2ae8,#00c4cc)] text-[15px] font-bold text-white">C</span>
+                <span><span className="block text-sm font-medium">Design in Canva</span><span className="block text-xs text-ink-3">Your Canva templates, photos and brand kit</span></span>
+              </div>
+              {!session ? (
+                <button className="btn btn-primary btn-sm mt-3 w-full" onClick={() => useApp.getState().openAuth("signup", "Create a free VBrand account to design in Canva and bring it back here.")}>Sign in to use Canva</button>
+              ) : !canva ? (
+                <div className="mt-3 flex justify-center"><Spinner /></div>
+              ) : !canva.configured ? (
+                <p className="mt-3 text-xs text-ink-3">Canva is being set up. Check back soon.</p>
+              ) : !canva.connected ? (
+                <button className="btn btn-primary btn-sm mt-3 w-full" onClick={connectToCanva} disabled={canvaBusy}>{canvaBusy && <Spinner />} Connect my Canva account</button>
+              ) : (
+                <button className="btn btn-primary btn-sm mt-3 w-full" onClick={sendToCanva} disabled={canvaBusy}>{canvaBusy && <Spinner />} {cv.current?.getObjects().length ? "Continue this design in Canva" : "Open a blank design in Canva"}</button>
+              )}
+              {canvaWaiting && <p className="mt-2.5 rounded-lg bg-white/80 p-2 text-xs text-ink-2">Designing in Canva… When you&apos;re done, press <b>Return to VBrand</b> at the top of Canva and it lands here.</p>}
+            </div>
+          )}
           {pros.map((p) => (
             <button key={p.id} disabled={!!proBusy} onClick={() => openPro(p.id)} className="flex w-full items-center gap-3 rounded-xl border border-ink bg-white px-3 py-3 text-left shadow-[3px_3px_0_#191919] transition hover:-translate-y-0.5 disabled:opacity-60">
               <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-blue text-white">{proBusy === p.id ? <Spinner /> : <Wand2 className="h-5 w-5" />}</span>

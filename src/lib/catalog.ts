@@ -6,7 +6,7 @@ export const DEFAULT_SETTINGS: Settings = {
   tagline: "Growing together. Printing the future.",
   phone: null,
   whatsapp: null,
-  support_email: null,
+  support_email: "vbrand.africa@gmail.com",
   tiktok: "vbrandpackaging1",
   address: "Nairobi, Kenya",
   notify_emails: [],
