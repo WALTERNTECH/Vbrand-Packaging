@@ -7,6 +7,16 @@ import { refreshProfile, useApp } from "@/lib/store";
 import { Spinner } from "@/components/ui";
 import { PasswordInput, passwordProblem, type AdminMe } from "@/components/admin/auth";
 
+async function authFn<T = any>(action: string, body: Record<string, unknown>): Promise<T> {
+  const { data, error } = await supabase.functions.invoke(`vb-auth?action=${action}`, { body });
+  if (error) {
+    let j: any = null;
+    try { j = await (error as any).context?.json?.(); } catch { /* not JSON */ }
+    throw new Error(j?.error || "Something went wrong. Try again.");
+  }
+  return data as T;
+}
+
 /** Check the current password again before changing sign-in details. */
 async function confirmPassword(email: string, password: string) {
   const { error } = await supabase.auth.signInWithPassword({ email, password });
@@ -33,6 +43,11 @@ export default function AdminProfile() {
   const [p1, setP1] = useState("");
   const [p2, setP2] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
+  // When the new email already belongs to another login: prove it's yours, then move admin access onto it.
+  const [taken, setTaken] = useState<string | null>(null);
+  const [takenPw, setTakenPw] = useState("");
+  const [takenCode, setTakenCode] = useState("");
+  const [codeSent, setCodeSent] = useState(false);
 
   useEffect(() => {
     supabase.rpc("vb_admin_me").then(({ data }) => { const m = data as AdminMe; setMe(m); setName(m?.full_name || ""); });
@@ -58,12 +73,42 @@ export default function AdminProfile() {
     try {
       await confirmPassword(current, emailPw);
       const { error } = await supabase.rpc("vb_admin_change_email", { p_email: next });
+      if (error && /already uses/i.test(error.message)) { setTaken(next); setTakenPw(""); setTakenCode(""); setCodeSent(false); return; }
       if (error) throw error;
       await supabase.auth.refreshSession();
       await confirmPassword(next, emailPw); // fresh session under the new email
       setEmail(""); setEmailPw("");
       toast.success(`Done. Sign in with ${next} from now on.`);
     } catch (err: any) { toast.error(err.message || "Couldn't change the email"); }
+    finally { setBusy(null); }
+  }
+
+  async function moveToTaken(e: React.FormEvent) {
+    e.preventDefault();
+    if (!taken) return;
+    setBusy("move");
+    try {
+      const byCode = codeSent && !!takenCode;
+      const r = await authFn<{ token_hash?: string }>("admin_move", { email: taken, ...(byCode ? { code: takenCode } : { password: takenPw }) });
+      const { data, error } = byCode
+        ? await supabase.auth.verifyOtp({ token_hash: r.token_hash!, type: "magiclink" })
+        : await supabase.auth.signInWithPassword({ email: taken, password: takenPw });
+      if (error || !data.user) throw error || new Error("Moved. Sign in with the new email.");
+      await refreshProfile(data.user.id, taken);
+      toast.success(`You're now signed in as ${taken}. Use its password from now on.`);
+      setTaken(null); setEmail(""); setEmailPw(""); setTakenPw("");
+    } catch (err: any) { toast.error(err.message); }
+    finally { setBusy(null); }
+  }
+
+  async function sendMoveCode() {
+    if (!taken) return;
+    setBusy("code");
+    try {
+      const r = await authFn<{ delivered: boolean }>("send_code", { email: taken, purpose: "signin" });
+      if (!r.delivered) toast.error("Email codes start working once Gmail is set up in Settings → Email. Use the password for now.");
+      else { setCodeSent(true); toast.success(`Code sent to ${taken}`); }
+    } catch (err: any) { toast.error(err.message); }
     finally { setBusy(null); }
   }
 
@@ -107,11 +152,30 @@ export default function AdminProfile() {
         </Card>
 
         <Card icon={Mail} title="Sign-in email" sub="The address you use to sign in to the admin">
+          {taken ? (
+            <form onSubmit={moveToTaken} className="space-y-4">
+              <div className="rounded-xl border border-ink bg-[#fff7d6] p-3 text-sm">
+                <b className="font-medium">{taken} already has a login</b>, probably from another of your apps or a customer account. Two logins can&apos;t share an email, so we&apos;ll move your admin access onto that login. Prove it&apos;s yours:
+              </div>
+              {codeSent ? (
+                <label className="block"><span className="field-label">6-digit code from {taken}</span><input className="input tabular tracking-[0.4em]" inputMode="numeric" maxLength={6} value={takenCode} onChange={(e) => setTakenCode(e.target.value.replace(/\D/g, ""))} required /></label>
+              ) : (
+                <label className="block"><span className="field-label">That login&apos;s password</span><PasswordInput value={takenPw} onChange={setTakenPw} /></label>
+              )}
+              <div className="flex flex-wrap gap-2">
+                <button className="btn btn-primary" disabled={busy === "move"}>{busy === "move" && <Spinner />} Move my admin access</button>
+                {!codeSent && <button type="button" className="btn btn-line" onClick={sendMoveCode} disabled={busy === "code"}>{busy === "code" && <Spinner />} Email me a code instead</button>}
+                <button type="button" className="px-3 text-sm text-ink-3 hover:text-ink" onClick={() => setTaken(null)}>Cancel</button>
+              </div>
+              <p className="text-xs text-ink-3">Afterwards you sign in with {taken} and that login&apos;s password. Your old one-time login is switched off.</p>
+            </form>
+          ) : (
           <form onSubmit={saveEmail} className="space-y-4">
             <label className="block"><span className="field-label">New email</span><input className="input" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder={current} required /></label>
             <label className="block"><span className="field-label">Current password</span><PasswordInput value={emailPw} onChange={setEmailPw} /></label>
             <button className="btn btn-primary" disabled={busy === "email"}>{busy === "email" && <Spinner />} Change email</button>
           </form>
+          )}
         </Card>
 
         <Card icon={KeyRound} title="Password" sub="Use 10+ characters with letters and numbers">

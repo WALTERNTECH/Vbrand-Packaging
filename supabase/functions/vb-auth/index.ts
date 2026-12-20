@@ -1,7 +1,7 @@
 // vb-auth — emailed 6-digit codes for V Brand: verify a new account, sign in without a password, reset a password.
 // Codes go out through the shop's own email account (Admin → Settings → Email). Called before sign-in, so it
 // does its own checks: codes are hashed, expire in 10 minutes, allow 5 tries, and are rate-limited per address.
-import { cors, db, emailReady, json, layout, loadConfig, sendEmail } from "../_shared/vb.ts";
+import { cors, db, emailReady, getCaller, json, layout, loadConfig, sendEmail, SUPABASE_URL } from "../_shared/vb.ts";
 
 const TTL_MIN = 10;
 const MAX_TRIES = 5;
@@ -111,6 +111,47 @@ Deno.serve(async (req) => {
       if (!user) return json({ error: "No account with that email" }, 404);
       const { error } = await db.auth.admin.updateUserById(user.id, { password, email_confirm: true });
       if (error) throw error;
+      return json({ ok: true });
+    }
+
+    // An admin wants a sign-in email that another login (another app on this database, or a customer account)
+    // already uses. Two logins can't share an email, so once they prove that login is theirs, their admin
+    // access moves onto it. Proof is that login's password, or an emailed sign-in code.
+    if (action === "admin_move") {
+      const me = await getCaller(req);
+      if (!me?.isAdmin) return json({ error: "Sign in to the admin first" }, 401);
+      const target = await findUser(email);
+      if (!target) return json({ error: "No login uses that email, so you can change to it directly." }, 400);
+      if (target.id === me.id) return json({ error: "That's already your login" }, 400);
+      if (body.code) {
+        await checkCode(email, "signin", String(body.code));
+      } else {
+        const r = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=password`, {
+          method: "POST",
+          headers: { apikey: Deno.env.get("SUPABASE_ANON_KEY")!, "Content-Type": "application/json" },
+          body: JSON.stringify({ email, password: String(body.password || "") }),
+        });
+        if (!r.ok) return json({ error: "That password isn't right for this email. Use the password of the login that already has it, or send yourself a code." }, 400);
+      }
+      const rank: Record<string, number> = { staff: 1, admin: 2, owner: 3 };
+      const { data: mine } = await db.from("vb_admins").select("*").eq("user_id", me.id).single();
+      const { data: theirs } = await db.from("vb_admins").select("*").eq("user_id", target.id).maybeSingle();
+      if (theirs) {
+        const role = rank[theirs.role] >= rank[mine.role] ? theirs.role : mine.role;
+        await db.from("vb_admins").update({ role, must_change_password: false, full_name: theirs.full_name || mine.full_name, email }).eq("user_id", target.id);
+        await db.from("vb_admins").delete().eq("user_id", me.id);
+      } else {
+        const { error } = await db.from("vb_admins").update({ user_id: target.id, email, must_change_password: false }).eq("user_id", me.id);
+        if (error) throw error;
+      }
+      const { data: prof } = await db.from("vb_profiles").select("id").eq("id", target.id).maybeSingle();
+      if (!prof) await db.from("vb_profiles").insert({ id: target.id, email, full_name: mine.full_name || null });
+      // Switch off the throwaway one-time login so its old password can't be used.
+      if (/@vbrand\.test$/i.test(me.email || "")) await db.auth.admin.updateUserById(me.id, { ban_duration: "876000h" });
+      if (body.code) {
+        const { data: link } = await db.auth.admin.generateLink({ type: "magiclink", email });
+        return json({ ok: true, token_hash: link?.properties?.hashed_token });
+      }
       return json({ ok: true });
     }
 
