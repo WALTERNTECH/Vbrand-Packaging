@@ -32,7 +32,7 @@ export default function OrdersPage() {
 
   return (
     <div className="mx-auto max-w-[920px] px-4 py-8 lg:px-8 lg:py-12">
-      <h1 className="display-md text-[34px] lg:text-[46px]">Your orders</h1>
+      <h1 className="display text-[32px] lg:text-[46px]">Your orders</h1>
       {!booted ? null : !session ? (
         <div className="mt-8"><Empty icon={<Package className="h-6 w-6" />} title="Sign in to see your orders" body="Track production, pay balances and download your designs." action={<button className="btn btn-primary" onClick={() => openAuth("signin")}>Sign in</button>} /></div>
       ) : orders === null ? (

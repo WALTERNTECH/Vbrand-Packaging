@@ -1,6 +1,7 @@
 "use client";
 import { Suspense, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { ArrowRight } from "lucide-react";
 import { useApp } from "@/lib/store";
 import { money, num } from "@/lib/format";
 import ProductSheet from "@/components/ProductSheet";
@@ -18,36 +19,49 @@ function Shop() {
   const setOpen = (slug: string | null) => router.replace(slug ? `/shop?p=${slug}` : "/shop", { scroll: false });
 
   return (
-    <div className="mx-auto max-w-[1280px] px-4 py-8 lg:px-8 lg:py-12">
-      <h1 className="display-md text-[34px] lg:text-[48px]">Products</h1>
-      <p className="mt-2 max-w-[52ch] text-[16px] text-ink-3">Prices are per piece (or per kg for roll film) and drop as your quantity grows. Pick one to see your total.</p>
-
-      <div className="no-scrollbar -mx-4 mt-7 flex gap-2 overflow-x-auto px-4 lg:mx-0 lg:px-0">
-        {cats.map((c) => (
-          <button key={c} onClick={() => setCat(c)} className={`shrink-0 rounded-full px-4 py-2.5 text-sm font-semibold transition ${c === cat ? "bg-ink text-white" : "bg-mist text-ink-2 hover:bg-line"}`}>
-            {c}
-          </button>
-        ))}
+    <div>
+      <div className="bg-hero relative overflow-hidden">
+        <div className="grid-floor" aria-hidden />
+        <div className="relative mx-auto max-w-[1440px] px-4 pb-6 pt-8 lg:px-8 lg:pb-8 lg:pt-14">
+          <h1 className="display text-[32px] lg:text-[46px]">Packaging <span className="text-blue">products</span></h1>
+          <p className="mt-2 max-w-[56ch] text-[15px] text-ink-3 lg:text-[16px]">Prices are per piece (or per kg for roll film) and drop as your quantity grows. Pick one to see your total.</p>
+          <div className="no-scrollbar -mx-4 mt-6 flex gap-2 overflow-x-auto px-4 lg:mx-0 lg:px-0">
+            {cats.map((c) => (
+              <button key={c} onClick={() => setCat(c)} className={`shrink-0 rounded-lg border px-4 py-2 text-[14px] transition ${c === cat ? "border-ink bg-ink text-white" : "border-[#c9c6d1] bg-white text-ink hover:border-ink"}`}>
+                {c}
+              </button>
+            ))}
+          </div>
+        </div>
       </div>
 
-      <div className="mt-8 grid grid-cols-2 gap-x-4 gap-y-8 md:grid-cols-3 lg:gap-x-6">
-        {list.map((p) => {
-          const from = Math.min(...[p.unit_price, ...p.sizes.map((x) => Number(x.unit_price ?? p.unit_price))]);
-          return (
-            <button key={p.slug} onClick={() => setOpen(p.slug)} className="group text-left">
-              <div className="relative aspect-square overflow-hidden rounded-[18px] bg-mist lg:aspect-[5/4]">
-                {p.image_url && <img src={p.image_url} alt={p.name} loading="lazy" className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.04]" />}
-                {p.featured && <span className="absolute left-3 top-3 rounded-full bg-white px-2.5 py-1 text-[11px] font-bold text-ink">Popular</span>}
-              </div>
-              <div className="mt-3 text-[15px] font-bold leading-snug lg:text-[17px]">{p.name}</div>
-              <div className="mt-0.5 line-clamp-2 text-[13px] text-ink-3 lg:text-sm">{p.tagline}</div>
-              <div className="mt-2 text-sm"><b className="tabular">From {money(from, settings.currency)}</b> <span className="text-ink-3">/ {p.unit_label} · min {num(p.min_qty)}</span></div>
-            </button>
-          );
-        })}
+      <div className="mx-auto max-w-[1440px] px-4 pb-16 pt-4 lg:px-8 lg:pb-24">
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4 lg:gap-5">
+          {list.map((p) => {
+            const from = Math.min(...[p.unit_price, ...p.sizes.map((x) => Number(x.unit_price ?? p.unit_price))]);
+            return (
+              <button key={p.slug} onClick={() => setOpen(p.slug)} className="card-pop group flex flex-col text-left">
+                <div className="relative aspect-square overflow-hidden border-b border-ink bg-mist">
+                  {p.image_url && <img src={p.image_url} alt={p.name} loading="lazy" className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.05]" />}
+                  {p.featured && <span className="absolute left-2.5 top-2.5 rounded-md border border-ink bg-white px-2 py-0.5 text-[12px] font-medium text-ink">Popular</span>}
+                </div>
+                <div className="flex flex-1 flex-col p-3 lg:p-4">
+                  <div className="text-[15px] font-medium leading-snug lg:text-[17px]">{p.name}</div>
+                  <div className="mt-1 line-clamp-2 text-[13px] text-ink-3 lg:text-[14px]">{p.tagline}</div>
+                  <div className="mt-auto flex items-end justify-between gap-2 pt-3">
+                    <div className="text-[13px] lg:text-[14px]">
+                      <span className="font-semibold tabular">From {money(from, settings.currency)}</span>
+                      <span className="block text-ink-3">per {p.unit_label} · min {num(p.min_qty)}</span>
+                    </div>
+                    <span className="arrow-box hidden sm:grid"><ArrowRight className="h-4 w-4" /></span>
+                  </div>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+        <ProductSheet product={open} onClose={() => setOpen(null)} />
       </div>
-
-      <ProductSheet product={open} onClose={() => setOpen(null)} />
     </div>
   );
 }

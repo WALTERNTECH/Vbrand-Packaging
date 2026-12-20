@@ -34,7 +34,7 @@ export default function OrderPage() {
     <div className="mx-auto max-w-[1180px] px-4 py-8 lg:px-8 lg:py-12">
       <Link href="/orders" className="text-sm font-semibold text-ink-3 hover:text-ink">Your orders</Link>
       <div className="mt-2 flex flex-wrap items-center gap-3">
-        <h1 className="display-md text-[32px] tabular lg:text-[44px]">{o.order_no}</h1>
+        <h1 className="display text-[32px] tabular lg:text-[46px]">{o.order_no}</h1>
         <Badge tone={statusTone(o.status)} dot>{STATUS_LABEL[o.status]}</Badge>
         <Badge tone={payTone(o.payment_status)}>{PAYMENT_LABEL[o.payment_status]}</Badge>
       </div>

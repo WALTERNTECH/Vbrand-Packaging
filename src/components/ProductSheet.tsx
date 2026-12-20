@@ -15,7 +15,7 @@ export function Chips<T extends string>({ options, value, onChange }: { options:
           key={o}
           type="button"
           onClick={() => onChange(o)}
-          className={`rounded-xl px-3.5 py-2.5 text-left text-sm font-semibold transition-all ${o === value ? "bg-ink text-white" : "bg-white text-ink-2 shadow-[inset_0_0_0_1.5px_var(--color-line)] hover:shadow-[inset_0_0_0_1.5px_var(--color-ink-3)]"}`}
+          className={`rounded-lg border px-3.5 py-2 text-left text-[14px] transition-all ${o === value ? "border-ink bg-ink text-white" : "border-[#c9c6d1] bg-white text-ink hover:border-ink"}`}
           aria-pressed={o === value}
         >
           {o}

@@ -54,7 +54,7 @@ function Account() {
   return (
     <div className="mx-auto max-w-[1100px] px-4 py-8 lg:px-8 lg:py-12">
       <div className="flex items-center justify-between gap-4">
-        <h1 className="display-md text-[34px] lg:text-[46px]">Account</h1>
+        <h1 className="display text-[32px] lg:text-[46px]">Account</h1>
         <button className="btn btn-line btn-sm" onClick={async () => { await supabase.auth.signOut(); toast.success("Signed out"); }}><LogOut className="h-4 w-4" /> Sign out</button>
       </div>
       <p className="mt-1 text-ink-3">{session.user.email}</p>

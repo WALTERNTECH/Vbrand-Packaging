@@ -248,7 +248,7 @@ function Studio() {
 
   // ---------- header ----------
   const header = step !== "done" && (
-    <div className="sticky top-16 z-30 border-b border-line bg-white/95 backdrop-blur lg:top-[72px]">
+    <div className="sticky top-14 z-30 border-b border-line bg-white/95 backdrop-blur lg:top-14">
       <div className="mx-auto flex h-14 max-w-[1280px] items-center gap-3 px-3 lg:px-6">
         {back[step] ? (
           <button onClick={() => go(back[step]!)} className="btn btn-line btn-sm" aria-label="Back"><ArrowLeft className="h-4 w-4" /><span className="hidden sm:inline">Back</span></button>
@@ -287,7 +287,7 @@ function Studio() {
           {/* ---------- 1. product ---------- */}
           {step === "product" && (
             <div className="mx-auto max-w-[1280px] px-4 py-8 lg:px-8 lg:py-12">
-              <h1 className="display-md text-[30px] lg:text-[44px]">{start === "upload" ? "What should we print your artwork on?" : "What are you designing?"}</h1>
+              <h1 className="display text-[28px] lg:text-[40px]">{start === "upload" ? "What should we print your artwork on?" : "What are you designing?"}</h1>
               <p className="mt-2 text-[16px] text-ink-3">Pick the packaging. You can change size and material later.</p>
               <div className="mt-8 grid grid-cols-2 gap-4 md:grid-cols-3 lg:gap-6">
                 {products.map((p) => (
@@ -310,7 +310,7 @@ function Studio() {
 
           {/* ---------- 2. design ---------- */}
           {step === "design" && product && (
-            <div className="h-[calc(100dvh-64px-56px)] lg:h-[calc(100dvh-72px-56px)]">
+            <div className="h-[calc(100dvh-56px-56px)]">
               {restored && (
                 <div className="flex items-center justify-between gap-3 bg-gold/15 px-4 py-2 text-sm">
                   <span>We restored your last design.</span>
@@ -434,7 +434,7 @@ function Studio() {
           {/* ---------- brief (design service) ---------- */}
           {step === "brief" && (
             <div className="mx-auto max-w-[760px] px-4 py-8 lg:py-12">
-              <h1 className="display-md text-[30px] lg:text-[42px]">Tell us about your packaging</h1>
+              <h1 className="display text-[28px] lg:text-[40px]">Tell us about your packaging</h1>
               <p className="mt-2 text-[16px] text-ink-3">Our designers prepare a draft and send it to you to approve. Design fee {money(settings.design_service_fee, settings.currency)}.</p>
               <div className="mt-8 space-y-5">
                 <div><div className="field-label">Packaging type (optional)</div><Chips options={["Not sure", ...products.map((p) => p.name)]} value={product?.name || "Not sure"} onChange={(n) => setProduct(products.find((p) => p.name === n) || null)} /></div>

@@ -82,15 +82,14 @@ export function Sheet({
 
 export function Logo({ compact = false, light = false }: { compact?: boolean; light?: boolean }) {
   return (
-    <span className="inline-flex items-center gap-2.5" aria-label="V Brand Packaging">
-      <span className="relative grid h-9 w-9 place-items-center rounded-[10px] bg-blue text-white shadow-[0_6px_14px_-6px_rgba(20,64,200,.7)]">
-        <svg viewBox="0 0 24 24" className="h-5 w-5" aria-hidden><path d="M3.5 4h4.2l4.3 11.2L16.3 4h4.2l-6.6 16h-3.8z" fill="currentColor" /></svg>
-        <span className="absolute -right-1 -top-1 h-3 w-3 rounded-full border-2 border-white bg-gold" />
+    <span className="inline-flex items-center gap-2" aria-label="V Brand Packaging">
+      <span className={`relative grid h-8 w-8 place-items-center rounded-[9px] ${light ? "bg-white text-ink" : "bg-ink text-white"}`}>
+        <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" aria-hidden><path d="M3.5 4h4.2l4.3 11.2L16.3 4h4.2l-6.6 16h-3.8z" fill="currentColor" /></svg>
+        <span className={`absolute -right-1 -top-1 h-3 w-3 rounded-full border-2 bg-gold ${light ? "border-ink" : "border-white"}`} />
       </span>
       {!compact && (
-        <span className="flex flex-col leading-none">
-          <span className={`text-[19px] font-extrabold tracking-tight wide ${light ? "text-white" : "text-ink"}`}>VBrand</span>
-          <span className={`mt-0.5 text-[10.5px] font-semibold ${light ? "text-white/70" : "text-ink-3"}`}>Packaging & Printing</span>
+        <span className={`text-[22px] font-semibold leading-none tracking-[-0.03em] ${light ? "text-white" : "text-ink"}`}>
+          vbrand<span className="text-blue">.</span>
         </span>
       )}
     </span>
