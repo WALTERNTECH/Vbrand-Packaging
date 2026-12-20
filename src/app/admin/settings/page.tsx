@@ -1,0 +1,235 @@
+"use client";
+import { Suspense, useEffect, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import toast from "react-hot-toast";
+import { Eye, EyeOff, RefreshCw, Trash2 } from "lucide-react";
+import { callFn, notify, supabase } from "@/lib/supabase";
+import { loadCatalog, useApp } from "@/lib/store";
+import type { SecureSettings, Settings } from "@/lib/types";
+import { Field, Spinner } from "@/components/ui";
+
+const TABS = [
+  { id: "business", label: "Business" },
+  { id: "email", label: "Email alerts" },
+  { id: "payments", label: "M-Pesa payments" },
+  { id: "checkout", label: "Checkout rules" },
+  { id: "team", label: "Team" },
+] as const;
+type Tab = (typeof TABS)[number]["id"];
+
+function Secret({ value, onChange, placeholder }: { value: string; onChange: (v: string) => void; placeholder?: string }) {
+  const [show, setShow] = useState(false);
+  return (
+    <div className="relative">
+      <input className="input pr-12 font-mono text-sm" type={show ? "text" : "password"} value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} autoComplete="off" spellCheck={false} />
+      <button type="button" className="absolute right-2 top-1/2 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-lg text-ink-3 hover:bg-mist" onClick={() => setShow(!show)} aria-label={show ? "Hide" : "Show"}>{show ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}</button>
+    </div>
+  );
+}
+
+function SettingsPage() {
+  const params = useSearchParams();
+  const router = useRouter();
+  const session = useApp((s) => s.session);
+  const tab = (params.get("tab") as Tab) || "business";
+  const [s, setS] = useState<Settings | null>(null);
+  const [sec, setSec] = useState<SecureSettings | null>(null);
+  const [admins, setAdmins] = useState<{ user_id: string; email: string; role: string }[]>([]);
+  const [newAdmin, setNewAdmin] = useState("");
+  const [emails, setEmails] = useState("");
+  const [busy, setBusy] = useState<string | null>(null);
+
+  const load = async () => {
+    const [{ data: a }, { data: b }, { data: c }] = await Promise.all([
+      supabase.from("vb_settings").select("*").eq("id", 1).single(),
+      supabase.from("vb_secure_settings").select("*").eq("id", 1).single(),
+      supabase.from("vb_admins").select("user_id,email,role").order("created_at"),
+    ]);
+    setS(a as Settings); setSec(b as SecureSettings); setAdmins((c as any) || []);
+    setEmails(((a as Settings)?.notify_emails || []).join(", "));
+    // Keep email links pointing at wherever this dashboard is hosted.
+    const origin = window.location.origin;
+    if (a && /^https:\/\//.test(origin) && !/localhost|127\.0\.0\.1/.test(origin) && (a as Settings).site_url !== origin) {
+      await supabase.from("vb_settings").update({ site_url: origin }).eq("id", 1);
+    }
+  };
+  useEffect(() => { load(); }, []);
+
+  if (!s || !sec) return <div className="space-y-3"><div className="skel h-10 w-56 rounded-xl" /><div className="skel h-72 rounded-3xl" /></div>;
+  const set = (k: keyof Settings, v: any) => setS({ ...s, [k]: v });
+  const setSecure = (k: keyof SecureSettings, v: any) => setSec({ ...sec, [k]: v });
+
+  async function save(which: "public" | "secure" | "both") {
+    setBusy("save");
+    try {
+      if (which !== "secure") {
+        const list = emails.split(/[,\s;]+/).map((e) => e.trim().toLowerCase()).filter((e) => /.+@.+\..+/.test(e));
+        const { id: _id, updated_at: _u, ...row } = s as any;
+        const { error } = await supabase.from("vb_settings").update({ ...row, notify_emails: list, deposit_percent: Number(s!.deposit_percent) || 50, design_download_price: Number(s!.design_download_price) || 0, design_service_fee: Number(s!.design_service_fee) || 0 }).eq("id", 1);
+        if (error) throw error;
+      }
+      if (which !== "public") {
+        const { id: _id, updated_at: _u, internal_secret: _i, ...row } = sec as any;
+        const trimmed = Object.fromEntries(Object.entries(row).map(([k, v]) => [k, typeof v === "string" ? v.trim() || null : v]));
+        if (!trimmed.email_from) trimmed.email_from = "V Brand Packaging <onboarding@resend.dev>";
+        const { error } = await supabase.from("vb_secure_settings").update(trimmed).eq("id", 1);
+        if (error) throw error;
+      }
+      await Promise.all([load(), loadCatalog()]);
+      toast.success("Saved. Changes are live.");
+    } catch (e: any) { toast.error(e.message || "Couldn't save"); }
+    finally { setBusy(null); }
+  }
+
+  async function testEmail() {
+    setBusy("email");
+    await save("both");
+    const r: any = await notify("test");
+    setBusy(null);
+    const res = r?.results || [];
+    if (!res.length) return toast.error("Add an alert email first");
+    const failed = res.find((x: any) => x.status === "failed");
+    if (failed) return toast.error(`Email failed: ${failed.error}`);
+    if (res.some((x: any) => x.status === "skipped")) return toast.error("Add your Resend API key to send emails");
+    toast.success(`Test email sent to ${res.map((x: any) => x.to).join(", ")}`);
+  }
+  async function testMpesa() {
+    setBusy("mpesa");
+    await save("both");
+    try { const r: any = await callFn("vb-mpesa", {}, "test"); toast.success(r.message); }
+    catch (e: any) { toast.error(e.message); }
+    finally { setBusy(null); }
+  }
+  async function addAdmin() {
+    const { error } = await supabase.rpc("vb_add_admin", { p_email: newAdmin });
+    if (error) return toast.error(error.message);
+    setNewAdmin(""); toast.success("Team member added"); load();
+  }
+  async function removeAdmin(id: string) {
+    const { error } = await supabase.from("vb_admins").delete().eq("user_id", id);
+    if (error) return toast.error(error.message);
+    toast.success("Removed"); load();
+  }
+  async function newCode() {
+    const code = Array.from(crypto.getRandomValues(new Uint8Array(5))).map((b) => b.toString(16).padStart(2, "0")).join("").toUpperCase();
+    const { error } = await supabase.from("vb_secure_settings").update({ admin_setup_code: code }).eq("id", 1);
+    if (error) return toast.error(error.message);
+    setSecure("admin_setup_code", code); toast.success("New setup code created");
+  }
+
+  const SaveBar = ({ which, extra }: { which: "public" | "secure" | "both"; extra?: React.ReactNode }) => (
+    <div className="flex flex-wrap gap-2 pt-2">
+      <button className="btn btn-primary" onClick={() => save(which)} disabled={!!busy}>{busy === "save" && <Spinner />} Save</button>
+      {extra}
+    </div>
+  );
+
+  return (
+    <div className="space-y-6">
+      <div><h1 className="display-md text-[30px] lg:text-[38px]">Settings</h1><p className="text-ink-3">Everything here syncs to the customer app and emails instantly.</p></div>
+      <div className="no-scrollbar flex gap-1.5 overflow-x-auto">
+        {TABS.map((t) => <button key={t.id} onClick={() => router.replace(`/admin/settings?tab=${t.id}`, { scroll: false })} className={`shrink-0 rounded-full px-4 py-2.5 text-sm font-semibold ${tab === t.id ? "bg-ink text-white" : "bg-white text-ink-2 shadow-[inset_0_0_0_1px_var(--color-line)]"}`}>{t.label}</button>)}
+      </div>
+
+      <div className="max-w-3xl rounded-3xl bg-white p-5 shadow-[inset_0_0_0_1px_var(--color-line)] lg:p-7">
+        {tab === "business" && (
+          <div className="space-y-4">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Business name"><input className="input" value={s.business_name} onChange={(e) => set("business_name", e.target.value)} /></Field>
+              <Field label="Tagline"><input className="input" value={s.tagline || ""} onChange={(e) => set("tagline", e.target.value)} /></Field>
+              <Field label="Phone" hint="Shown to customers and in emails"><input className="input" inputMode="tel" value={s.phone || ""} onChange={(e) => set("phone", e.target.value)} placeholder="07xx xxx xxx" /></Field>
+              <Field label="WhatsApp number" hint="Turns on WhatsApp buttons across the app"><input className="input" inputMode="tel" value={s.whatsapp || ""} onChange={(e) => set("whatsapp", e.target.value)} placeholder="07xx xxx xxx" /></Field>
+              <Field label="Support email" hint="Customers reply to this address"><input className="input" type="email" value={s.support_email || ""} onChange={(e) => set("support_email", e.target.value)} /></Field>
+              <Field label="TikTok handle"><input className="input" value={s.tiktok || ""} onChange={(e) => set("tiktok", e.target.value.replace(/^@/, ""))} /></Field>
+              <Field label="Address" className="sm:col-span-2"><input className="input" value={s.address || ""} onChange={(e) => set("address", e.target.value)} /></Field>
+            </div>
+            <SaveBar which="public" />
+          </div>
+        )}
+
+        {tab === "email" && (
+          <div className="space-y-4">
+            <Field label="Send new-order alerts to" hint="Separate several addresses with commas. New orders, payments and sign-ups go here."><input className="input" value={emails} onChange={(e) => setEmails(e.target.value)} placeholder="orders@vbrand.co.ke, owner@gmail.com" /></Field>
+            <div className="rounded-2xl bg-mist p-4 text-sm text-ink-2">
+              Emails are sent with <b>Resend</b> (free for 3,000 emails a month). Create an account at resend.com, copy an API key and paste it below. To send from your own address (e.g. orders@vbrand.co.ke) verify your domain in Resend; until then, test emails only reach the email you signed up to Resend with.
+            </div>
+            <Field label="Resend API key"><Secret value={sec.resend_api_key || ""} onChange={(v) => setSecure("resend_api_key", v)} placeholder="re_..." /></Field>
+            <Field label="Send emails from" hint='Format: Name <address@yourdomain.com>'><input className="input" value={sec.email_from || ""} onChange={(e) => setSecure("email_from", e.target.value)} /></Field>
+            <SaveBar which="both" extra={<button className="btn btn-line" onClick={testEmail} disabled={!!busy}>{busy === "email" && <Spinner />} Send test email</button>} />
+          </div>
+        )}
+
+        {tab === "payments" && (
+          <div className="space-y-5">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="M-Pesa type"><select className="input" value={s.mpesa_type} onChange={(e) => set("mpesa_type", e.target.value)}><option value="paybill">Paybill</option><option value="till">Buy Goods (Till)</option></select></Field>
+              <Field label={s.mpesa_type === "till" ? "Store number (head office)" : "Paybill number"} hint={s.mpesa_type === "till" ? "Used as BusinessShortCode for the prompt" : "Shortcode customers pay to"}><input className="input tabular" inputMode="numeric" value={s.mpesa_shortcode || ""} onChange={(e) => set("mpesa_shortcode", e.target.value)} /></Field>
+              {s.mpesa_type === "till" && <Field label="Till number" hint="The till customers see"><input className="input tabular" inputMode="numeric" value={s.mpesa_till_number || ""} onChange={(e) => set("mpesa_till_number", e.target.value)} /></Field>}
+            </div>
+
+            <section className="rounded-2xl border border-line p-4">
+              <label className="flex items-center justify-between gap-4"><span><b>Pay with code</b><span className="block text-sm text-ink-3">Customers pay to your number, then enter the M-Pesa code. You confirm it in Orders.</span></span><input type="checkbox" checked={s.manual_payment_enabled} onChange={(e) => set("manual_payment_enabled", e.target.checked)} className="h-6 w-6 accent-blue" /></label>
+              {s.manual_payment_enabled && <Field label="Instructions shown to customers" className="mt-3"><textarea className="input" value={s.manual_payment_instructions || ""} onChange={(e) => set("manual_payment_instructions", e.target.value)} /></Field>}
+            </section>
+
+            <section className="rounded-2xl border border-line p-4">
+              <label className="flex items-center justify-between gap-4"><span><b>M-Pesa prompt (STK push)</b><span className="block text-sm text-ink-3">Customers get a PIN prompt on their phone and payment confirms automatically. Needs Daraja API keys.</span></span><input type="checkbox" checked={s.mpesa_stk_enabled} onChange={(e) => set("mpesa_stk_enabled", e.target.checked)} className="h-6 w-6 accent-blue" /></label>
+              <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                <Field label="Environment"><select className="input" value={sec.mpesa_env} onChange={(e) => setSecure("mpesa_env", e.target.value)}><option value="sandbox">Sandbox (testing)</option><option value="production">Production (live money)</option></select></Field>
+                <div />
+                <Field label="Consumer key"><Secret value={sec.mpesa_consumer_key || ""} onChange={(v) => setSecure("mpesa_consumer_key", v)} /></Field>
+                <Field label="Consumer secret"><Secret value={sec.mpesa_consumer_secret || ""} onChange={(v) => setSecure("mpesa_consumer_secret", v)} /></Field>
+                <Field label="Passkey" className="sm:col-span-2"><Secret value={sec.mpesa_passkey || ""} onChange={(v) => setSecure("mpesa_passkey", v)} /></Field>
+              </div>
+              <p className="mt-3 text-xs text-ink-3">Testing? Use Safaricom's sandbox shortcode 174379 with the sandbox passkey and keys from developer.safaricom.co.ke. Payment confirmations arrive automatically, no URL setup needed.</p>
+            </section>
+            <SaveBar which="both" extra={<button className="btn btn-line" onClick={testMpesa} disabled={!!busy}>{busy === "mpesa" && <Spinner />} Test connection</button>} />
+          </div>
+        )}
+
+        {tab === "checkout" && (
+          <div className="space-y-4">
+            <Field label="When customers pay for print orders">
+              <select className="input" value={s.print_payment_mode} onChange={(e) => set("print_payment_mode", e.target.value)}>
+                <option value="deposit">Deposit upfront, balance later</option>
+                <option value="full">Full amount upfront</option>
+                <option value="quote">No payment until we confirm the price</option>
+              </select>
+            </Field>
+            <div className="grid gap-4 sm:grid-cols-3">
+              {s.print_payment_mode === "deposit" && <Field label="Deposit %"><input className="input" inputMode="numeric" value={s.deposit_percent} onChange={(e) => set("deposit_percent", e.target.value)} /></Field>}
+              <Field label="Design download price" hint="0 makes downloads free"><input className="input" inputMode="decimal" value={s.design_download_price} onChange={(e) => set("design_download_price", e.target.value)} /></Field>
+              <Field label="Design service fee" hint="When V Brand designs or polishes"><input className="input" inputMode="decimal" value={s.design_service_fee} onChange={(e) => set("design_service_fee", e.target.value)} /></Field>
+            </div>
+            <SaveBar which="public" />
+          </div>
+        )}
+
+        {tab === "team" && (
+          <div className="space-y-5">
+            <ul className="divide-y divide-line rounded-2xl border border-line">
+              {admins.map((a) => (
+                <li key={a.user_id} className="flex items-center justify-between gap-3 px-4 py-3 text-sm">
+                  <span><b>{a.email}</b> <span className="text-ink-3">· {a.role}</span></span>
+                  {a.user_id !== session?.user.id && <button className="text-ink-3 hover:text-bad" onClick={() => removeAdmin(a.user_id)} aria-label="Remove"><Trash2 className="h-4 w-4" /></button>}
+                </li>
+              ))}
+            </ul>
+            <div>
+              <div className="field-label">Add a team member</div>
+              <div className="flex gap-2"><input className="input" type="email" value={newAdmin} onChange={(e) => setNewAdmin(e.target.value)} placeholder="Their account email" /><button className="btn btn-ink" onClick={addAdmin}>Add</button></div>
+              <p className="mt-1.5 text-xs text-ink-3">They must create a customer account first.</p>
+            </div>
+            <div className="rounded-2xl bg-mist p-4">
+              <div className="text-sm font-bold">Admin setup code</div>
+              <p className="mt-1 text-sm text-ink-3">Anyone signed in with this code can activate admin access at /admin. Change it after sharing.</p>
+              <div className="mt-3 flex items-center gap-3"><code className="rounded-lg bg-white px-3 py-2 text-lg font-bold tracking-widest">{sec.admin_setup_code}</code><button className="btn btn-line btn-sm" onClick={newCode}><RefreshCw className="h-4 w-4" /> New code</button></div>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export default function AdminSettings() { return <Suspense><SettingsPage /></Suspense>; }

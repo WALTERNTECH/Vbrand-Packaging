@@ -1,0 +1,131 @@
+export type Mockup = "bag" | "pouch" | "label" | "box" | "roll" | "cup";
+
+export type SizeOpt = { label: string; unit_price?: number | null };
+export type MaterialOpt = { label: string; add?: number | null };
+
+export type Product = {
+  id: string;
+  slug: string;
+  name: string;
+  category: string;
+  tagline: string | null;
+  description: string | null;
+  image_url: string | null;
+  gallery: string[];
+  mockup: Mockup;
+  unit_price: number;
+  unit_label: string;
+  min_qty: number;
+  qty_step: number;
+  sizes: SizeOpt[];
+  materials: MaterialOpt[];
+  lead_time: string | null;
+  canvas_w: number;
+  canvas_h: number;
+  active: boolean;
+  featured: boolean;
+  sort_order: number;
+};
+
+export type Settings = {
+  business_name: string;
+  tagline: string | null;
+  phone: string | null;
+  whatsapp: string | null;
+  support_email: string | null;
+  tiktok: string | null;
+  address: string | null;
+  notify_emails: string[];
+  currency: string;
+  print_payment_mode: "deposit" | "full" | "quote";
+  deposit_percent: number;
+  design_download_price: number;
+  design_service_fee: number;
+  mpesa_stk_enabled: boolean;
+  mpesa_type: "paybill" | "till";
+  mpesa_shortcode: string | null;
+  mpesa_till_number: string | null;
+  mpesa_account_ref: string | null;
+  manual_payment_enabled: boolean;
+  manual_payment_instructions: string | null;
+  site_url: string | null;
+};
+
+export type SecureSettings = {
+  mpesa_env: "sandbox" | "production";
+  mpesa_consumer_key: string | null;
+  mpesa_consumer_secret: string | null;
+  mpesa_passkey: string | null;
+  resend_api_key: string | null;
+  email_from: string;
+  admin_setup_code: string;
+};
+
+export type Profile = {
+  id: string;
+  email: string | null;
+  full_name: string;
+  phone: string | null;
+  business_name: string | null;
+  location: string | null;
+  created_at: string;
+};
+
+export type Design = {
+  id: string;
+  user_id: string;
+  product_id: string | null;
+  name: string;
+  canvas: any;
+  preview_url: string | null;
+  width: number | null;
+  height: number | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type OrderKind = "print" | "download" | "design_service";
+export type OrderStatus =
+  | "received" | "artwork_review" | "designing" | "approved" | "plate_making" | "printing"
+  | "converting" | "packing" | "ready" | "dispatched" | "delivered" | "completed" | "cancelled";
+export type PaymentStatus = "unpaid" | "pending" | "partial" | "paid" | "failed" | "not_required";
+
+export type Order = {
+  id: string;
+  order_no: string;
+  user_id: string | null;
+  kind: OrderKind;
+  design_id: string | null;
+  product_id: string | null;
+  product_name: string | null;
+  size: string | null;
+  material: string | null;
+  quantity: number;
+  unit_price: number;
+  subtotal: number;
+  design_fee: number;
+  total: number;
+  amount_due_now: number;
+  amount_paid: number;
+  status: OrderStatus;
+  payment_status: PaymentStatus;
+  payment_method: string | null;
+  mpesa_receipt: string | null;
+  mpesa_checkout_id: string | null;
+  payment_phone: string | null;
+  customer_name: string | null;
+  customer_phone: string | null;
+  customer_email: string | null;
+  business_name: string | null;
+  delivery_method: string | null;
+  delivery_location: string | null;
+  brief: string | null;
+  notes: string | null;
+  admin_notes: string | null;
+  preview_url: string | null;
+  print_file_url: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type OrderEvent = { id: number; order_id: string; status: string | null; title: string; note: string | null; created_at: string };
