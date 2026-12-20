@@ -49,6 +49,10 @@ export type Settings = {
   manual_payment_enabled: boolean;
   manual_payment_instructions: string | null;
   site_url: string | null;
+  adobe_express_client_id?: string | null;
+  imgly_license_key?: string | null;
+  polotno_api_key?: string | null;
+  canva_client_id?: string | null;
 };
 
 export type SecureSettings = {
@@ -59,6 +63,7 @@ export type SecureSettings = {
   resend_api_key: string | null;
   email_from: string;
   admin_setup_code: string;
+  canva_client_secret?: string | null;
 };
 
 export type Profile = {

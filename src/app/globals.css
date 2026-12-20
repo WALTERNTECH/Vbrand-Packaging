@@ -137,6 +137,22 @@ a.card-pop:hover, button.card-pop:hover { transform: translate(-3px, -3px); box-
           mask-image: linear-gradient(to bottom, transparent 0%, #000 25%, #000 55%, transparent 95%);
 }
 
+/* Dotted paper */
+.bg-dots {
+  background-color: #fff;
+  background-image: radial-gradient(rgba(25,25,25,.11) 1px, transparent 1.2px);
+  background-size: 18px 18px;
+}
+/* Faint box dielines (cut lines solid, fold lines dashed), like a print sheet */
+.bg-dieline {
+  background-color: #fcfbff;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='200' viewBox='0 0 240 200'%3E%3Cg fill='none' stroke='%23731eff' stroke-opacity='.10' stroke-width='1.2'%3E%3Cpath d='M40 60h60v80H40zM100 60h60v80h-60zM100 60l8-24h44l8 24M100 140l8 24h44l8-24M40 60l-16 10v60l16 10'/%3E%3Cpath d='M100 60v80M160 60v80' stroke-dasharray='4 4'/%3E%3Ccircle cx='200' cy='40' r='10'/%3E%3Cpath d='M190 40h20M200 30v20'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 240px 200px;
+}
+/* Soft CMYK glows used behind sections */
+.glow { position: absolute; border-radius: 9999px; filter: blur(70px); opacity: .45; pointer-events: none; }
+.glow-c { background: #bfe9ff; } .glow-m { background: #ffd1ea; } .glow-y { background: #fff3b0; } .glow-v { background: #e3d1ff; }
+
 /* Fade-up on scroll */
 .reveal { opacity: 0; transform: translateY(18px); transition: opacity .7s var(--ease-press), transform .7s var(--ease-press); }
 .reveal.in { opacity: 1; transform: none; }
@@ -174,6 +190,13 @@ select.input { appearance: none; background-image: url("data:image/svg+xml,%3Csv
   animation: colorbar 18s linear infinite;
 }
 @keyframes colorbar { to { transform: translateX(-50%); } }
+.vb-marquee { animation: colorbar 38s linear infinite; }
+@keyframes vb-float { 0%,100% { transform: translateY(0) rotate(var(--r, 0deg)); } 50% { transform: translateY(-10px) rotate(var(--r, 0deg)); } }
+.float { animation: vb-float 5s ease-in-out infinite; }
+@keyframes vb-shine { from { transform: translateX(-120%) skewX(-18deg); } to { transform: translateX(260%) skewX(-18deg); } }
+.shine { position: relative; overflow: hidden; }
+.shine::after { content: ""; position: absolute; inset: 0 auto 0 0; width: 40%; background: linear-gradient(90deg, transparent, rgba(255,255,255,.55), transparent); transform: translateX(-120%) skewX(-18deg); pointer-events: none; }
+.shine:hover::after { animation: vb-shine .9s ease; }
 
 .reg { width: 18px; height: 18px; border: 1.25px solid var(--color-ink); border-radius: 50%; position: relative; }
 .reg::before, .reg::after { content: ""; position: absolute; background: var(--color-ink); }

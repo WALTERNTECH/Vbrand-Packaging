@@ -2,7 +2,7 @@
 import { Circle, Ellipse, Group, Line, Polygon, Rect, Textbox, type FabricObject } from "fabric";
 import type { Mockup } from "./types";
 
-export const FONT = "Archivo Variable";
+export const FONT = "Archivo";
 
 export type Brand = { name: string; product: string; weight: string; phone?: string | null };
 

@@ -11,7 +11,7 @@ export default function Providers({ children }: { children: ReactNode }) {
     let alive = true;
     const started = Date.now();
     const finish = () => {
-      const wait = Math.max(0, 750 - (Date.now() - started));
+      const wait = Math.max(0, 1300 - (Date.now() - started));
       setTimeout(() => alive && useApp.getState().setBooted(), wait);
     };
     const failsafe = setTimeout(() => useApp.getState().setBooted(), 3500);
@@ -36,7 +36,8 @@ export default function Providers({ children }: { children: ReactNode }) {
         useApp.getState().setProfile(null);
         useApp.getState().setAdmin(false);
       } else if (session && (event === "SIGNED_IN" || event === "USER_UPDATED")) {
-        refreshProfile(session.user.id, session.user.email, session.user.user_metadata).catch(() => null);
+        // Deferred: calling Supabase inside this callback can stall the auth lock.
+        setTimeout(() => refreshProfile(session.user.id, session.user.email, session.user.user_metadata).catch(() => null), 0);
       }
     });
     return () => { alive = false; sub.subscription.unsubscribe(); clearTimeout(failsafe); };
@@ -51,8 +52,8 @@ export default function Providers({ children }: { children: ReactNode }) {
         position="top-center"
         toastOptions={{
           duration: 3800,
-          style: { borderRadius: 14, background: "#0a1b3f", color: "#fff", fontWeight: 600, fontSize: 14, padding: "12px 16px" },
-          success: { iconTheme: { primary: "#f5b700", secondary: "#0a1b3f" } },
+          style: { borderRadius: 10, background: "#191919", color: "#fff", fontWeight: 500, fontSize: 14, padding: "12px 16px", border: "1px solid #191919", boxShadow: "3px 3px 0 #731eff" },
+          success: { iconTheme: { primary: "#f5b700", secondary: "#191919" } },
         }}
       />
     </>

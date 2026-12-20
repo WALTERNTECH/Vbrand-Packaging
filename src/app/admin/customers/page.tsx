@@ -24,7 +24,7 @@ export default function Customers() {
     <div className="space-y-5">
       <div><h1 className="display-md text-[30px] lg:text-[38px]">Customers</h1><p className="text-ink-3">{num(rows.length)} accounts</p></div>
       <label className="relative block max-w-md"><Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-3" /><input className="input !pl-10" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name, business, phone, email" /></label>
-      <div className="overflow-hidden rounded-3xl bg-white shadow-[inset_0_0_0_1px_var(--color-line)]">
+      <div className="overflow-hidden rounded-[18px] bg-white border border-ink shadow-[3px_3px_0_#191919]">
         {customers === null ? <div className="space-y-2 p-4">{[0, 1, 2].map((i) => <div key={i} className="skel h-14 rounded-xl" />)}</div> : rows.length === 0 ? <p className="p-10 text-center text-ink-3">No customers yet. Sign-ups appear here instantly.</p> : (
           <ul className="divide-y divide-line">
             {rows.map((c) => {

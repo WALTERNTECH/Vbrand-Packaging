@@ -59,7 +59,7 @@ function Orders() {
         </select>
       </div>
 
-      <div className="overflow-hidden rounded-3xl bg-white shadow-[inset_0_0_0_1px_var(--color-line)]">
+      <div className="overflow-hidden rounded-[18px] bg-white border border-ink shadow-[3px_3px_0_#191919]">
         {orders === null ? <div className="space-y-2 p-4">{[0, 1, 2, 3].map((i) => <div key={i} className="skel h-14 rounded-xl" />)}</div> : list.length === 0 ? (
           <p className="p-10 text-center text-ink-3">No orders match these filters.</p>
         ) : (

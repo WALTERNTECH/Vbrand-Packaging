@@ -117,6 +117,8 @@ export default function Home() {
         </div>
       </section>
 
+      <div className="relative overflow-hidden bg-dots pb-14 lg:pb-24">
+      <div className="glow glow-c -left-24 top-10 h-72 w-72" aria-hidden /><div className="glow glow-y -right-24 top-[45%] h-72 w-72" aria-hidden />
       {/* ---------- Top categories (live catalogue) ---------- */}
       <section className="mx-auto max-w-[1440px] px-4 pt-10 lg:px-8 lg:pt-16">
         <Reveal><h2 className="sec-title">Top packaging categories</h2></Reveal>
@@ -160,6 +162,8 @@ export default function Home() {
         <Link href="/shop" className="btn btn-line mt-6 w-full sm:w-auto">View all materials <ArrowRight className="h-4 w-4" /></Link>
       </section>
 
+      </div>
+      <div className="relative border-y border-line bg-dieline pb-14 lg:pb-24">
       {/* ---------- Services ---------- */}
       <section className="mx-auto max-w-[1440px] px-4 pt-14 lg:px-8 lg:pt-24">
         <Reveal><h2 className="sec-title">VBrand&apos;s packaging services</h2></Reveal>
@@ -219,8 +223,9 @@ export default function Home() {
         </div>
       </section>
 
+      </div>
       {/* ---------- How your order is made ---------- */}
-      <section className="bg-lilac-band mt-14 lg:mt-24">
+      <section className="bg-lilac-band relative overflow-hidden"><div className="glow glow-m -right-20 top-0 h-80 w-80" aria-hidden />
         <div className="mx-auto max-w-[1440px] px-4 py-12 lg:px-8 lg:py-20">
           <Reveal><h2 className="sec-title">How your order is made</h2></Reveal>
           <p className="mt-3 max-w-[56ch] text-[15px] text-ink-3 lg:text-[16px]">Every order moves through these stages in our factory. You see the same stages on your order page as it happens.</p>
@@ -245,6 +250,8 @@ export default function Home() {
         </div>
       </section>
 
+      <div className="relative overflow-hidden bg-dots pb-4">
+      <div className="glow glow-v -left-32 top-1/3 h-96 w-96" aria-hidden />
       {/* ---------- Work for real clients ---------- */}
       <section className="mx-auto max-w-[1440px] px-4 pt-14 lg:px-8 lg:pt-24">
         <Reveal><h2 className="sec-title">Trusted by bakeries & food brands</h2></Reveal>
@@ -284,8 +291,9 @@ export default function Home() {
         </Reveal>
       </section>
 
+      </div>
       {/* ---------- Closing call to action ---------- */}
-      <section className="relative mt-16 overflow-hidden lg:mt-28">
+      <section className="bg-hero relative overflow-hidden"><div className="glow glow-c left-[10%] top-1/3 h-64 w-64" aria-hidden /><div className="glow glow-m right-[10%] top-1/4 h-64 w-64" aria-hidden />
         <div className="grid-floor" aria-hidden />
         <div className="relative mx-auto max-w-[1100px] px-4 py-16 lg:px-8 lg:py-24">
           <div className="flex justify-between gap-6 text-[26px] font-medium uppercase leading-[1.15] tracking-[-0.02em] text-ink sm:text-[48px] lg:text-[76px]">

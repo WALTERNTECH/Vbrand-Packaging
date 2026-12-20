@@ -21,7 +21,7 @@ export default function Emails() {
     <div className="space-y-5">
       <div><h1 className="display-md text-[30px] lg:text-[38px]">Email log</h1><p className="text-ink-3">Every welcome, order, payment and status email the system sends.</p></div>
       {skipped && <div className="rounded-2xl bg-warn-soft p-4 text-sm">Some emails were skipped because no sending key is set. <Link href="/admin/settings?tab=email" className="font-bold text-blue">Add it in Settings</Link>.</div>}
-      <div className="overflow-hidden rounded-3xl bg-white shadow-[inset_0_0_0_1px_var(--color-line)]">
+      <div className="overflow-hidden rounded-[18px] bg-white border border-ink shadow-[3px_3px_0_#191919]">
         {rows === null ? <div className="space-y-2 p-4">{[0, 1, 2].map((i) => <div key={i} className="skel h-12 rounded-xl" />)}</div> : rows.length === 0 ? <p className="p-10 text-center text-ink-3">No emails yet.</p> : (
           <ul className="divide-y divide-line">
             {rows.map((r) => (

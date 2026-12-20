@@ -160,7 +160,7 @@ export default function ProductsAdmin() {
       </div>
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {(products || []).map((p) => (
-          <article key={p.id} className={`overflow-hidden rounded-3xl bg-white shadow-[inset_0_0_0_1px_var(--color-line)] ${p.active ? "" : "opacity-60"}`}>
+          <article key={p.id} className={`overflow-hidden rounded-[18px] bg-white border border-ink shadow-[3px_3px_0_#191919] ${p.active ? "" : "opacity-60"}`}>
             <button className="block w-full text-left" onClick={() => setEdit(p)}>
               <div className="aspect-[5/3] bg-mist">{p.image_url && <img src={p.image_url} alt="" className="h-full w-full object-cover" />}</div>
               <div className="p-4">

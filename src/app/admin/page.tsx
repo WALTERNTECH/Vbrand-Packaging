@@ -22,20 +22,20 @@ function RevenueChart({ days }: { days: { date: Date; value: number; count: numb
   return (
     <div className="relative">
       <svg viewBox={`0 0 ${W} ${H}`} className="h-[200px] w-full" role="img" aria-label="Order value per day, last 30 days" onMouseLeave={() => setHover(null)}>
-        {ticks.map((t, i) => <line key={i} x1={0} x2={W} y1={(H - padB) * (1 - t / max)} y2={(H - padB) * (1 - t / max)} stroke="#e8ecf4" strokeWidth={1} />)}
+        {ticks.map((t, i) => <line key={i} x1={0} x2={W} y1={(H - padB) * (1 - t / max)} y2={(H - padB) * (1 - t / max)} stroke="#eeeaf5" strokeWidth={1} />)}
         {days.map((d, i) => {
           const bh = d.value > 0 ? Math.max(3, ((H - padB) * d.value) / max) : 0;
           const x = padL + i * bw + gap / 2, y = H - padB - bh;
           return (
             <g key={i} onMouseEnter={() => setHover(i)} onFocus={() => setHover(i)} tabIndex={0}>
               <rect x={x - gap / 2} y={0} width={bw} height={H - padB} fill="transparent" />
-              {bh > 0 && <path d={`M${x},${H - padB} V${y + 4} Q${x},${y} ${x + 4},${y} H${x + bw - gap - 4} Q${x + bw - gap},${y} ${x + bw - gap},${y + 4} V${H - padB} Z`} fill="#1440c8" opacity={hover == null || hover === i ? 1 : 0.45} />}
+              {bh > 0 && <path d={`M${x},${H - padB} V${y + 4} Q${x},${y} ${x + 4},${y} H${x + bw - gap - 4} Q${x + bw - gap},${y} ${x + bw - gap},${y + 4} V${H - padB} Z`} fill="#731eff" opacity={hover == null || hover === i ? 1 : 0.45} />}
             </g>
           );
         })}
-        <line x1={0} x2={W} y1={H - padB} y2={H - padB} stroke="#c9d1e0" strokeWidth={1} />
+        <line x1={0} x2={W} y1={H - padB} y2={H - padB} stroke="#c9c6d1" strokeWidth={1} />
         {[0, Math.floor(days.length / 2), days.length - 1].map((i) => (
-          <text key={i} x={padL + i * bw + bw / 2} y={H - 6} textAnchor={i === 0 ? "start" : i === days.length - 1 ? "end" : "middle"} fontSize={11} fill="#6b7896">{days[i].date.toLocaleDateString("en-KE", { day: "numeric", month: "short" })}</text>
+          <text key={i} x={padL + i * bw + bw / 2} y={H - 6} textAnchor={i === 0 ? "start" : i === days.length - 1 ? "end" : "middle"} fontSize={11} fill="#7f7f7f">{days[i].date.toLocaleDateString("en-KE", { day: "numeric", month: "short" })}</text>
         ))}
       </svg>
       {h && hover != null && (
@@ -96,7 +96,7 @@ export default function Overview() {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <div><h1 className="display-md text-[30px] lg:text-[38px]">Overview</h1><p className="text-ink-3">Last 30 days</p></div>
+        <div><h1 className="display-md text-[30px] lg:text-[38px]">Dashboard</h1><p className="text-ink-3">{new Date().getHours() < 12 ? "Good morning" : new Date().getHours() < 17 ? "Good afternoon" : "Good evening"}. Here is the last 30 days.</p></div>
         <Link href="/admin/orders" className="btn btn-primary btn-sm">All orders</Link>
       </div>
 
@@ -119,7 +119,7 @@ export default function Overview() {
           { label: "In production", value: num(stats.production), sub: "approved to dispatched" },
           { label: "Awaiting payment", value: num(stats.awaiting.length), sub: money(stats.awaiting.reduce((a, o) => a + Number(o.amount_due_now) - Number(o.amount_paid), 0), settings.currency) },
         ].map((k) => (
-          <div key={k.label} className="rounded-2xl bg-white p-4 shadow-[inset_0_0_0_1px_var(--color-line)] lg:p-5">
+          <div key={k.label} className="rounded-2xl bg-white p-4 border border-ink shadow-[3px_3px_0_#191919] lg:p-5">
             <div className="text-sm text-ink-3">{k.label}</div>
             <div className="mt-1 text-[22px] font-extrabold tabular wide lg:text-[26px]">{orders ? k.value : <span className="skel inline-block h-7 w-24 rounded" />}</div>
             <div className="mt-0.5 text-xs text-ink-3">{k.sub}</div>
@@ -135,11 +135,11 @@ export default function Overview() {
       )}
 
       <div className="grid gap-6 lg:grid-cols-[1.5fr_1fr]">
-        <section className="rounded-3xl bg-white p-5 shadow-[inset_0_0_0_1px_var(--color-line)]">
+        <section className="rounded-[18px] bg-white p-5 border border-ink shadow-[3px_3px_0_#191919]">
           <h2 className="font-bold">Order value per day</h2>
           <div className="mt-4">{orders ? <RevenueChart days={stats.days} /> : <div className="skel h-[200px] rounded-xl" />}</div>
         </section>
-        <section className="rounded-3xl bg-white p-5 shadow-[inset_0_0_0_1px_var(--color-line)]">
+        <section className="rounded-[18px] bg-white p-5 border border-ink shadow-[3px_3px_0_#191919]">
           <div className="flex items-center justify-between"><h2 className="font-bold">Print orders by stage</h2><Link href="/admin/board" className="text-sm font-semibold text-blue">Board</Link></div>
           <ul className="mt-4 space-y-2">
             {stats.byStatus.map(({ s, n }) => (
@@ -154,7 +154,7 @@ export default function Overview() {
       </div>
 
       <div className="grid gap-6 lg:grid-cols-[1.5fr_1fr]">
-        <section className="rounded-3xl bg-white p-5 shadow-[inset_0_0_0_1px_var(--color-line)]">
+        <section className="rounded-[18px] bg-white p-5 border border-ink shadow-[3px_3px_0_#191919]">
           <div className="flex items-center justify-between"><h2 className="font-bold">Latest orders</h2><span className="text-xs text-ink-3">Updates live</span></div>
           {orders && orders.length === 0 && <p className="mt-6 text-sm text-ink-3">No orders yet. They appear here the moment a customer sends one.</p>}
           <ul className="mt-3 divide-y divide-line">
@@ -169,7 +169,7 @@ export default function Overview() {
             ))}
           </ul>
         </section>
-        <section className="rounded-3xl bg-white p-5 shadow-[inset_0_0_0_1px_var(--color-line)]">
+        <section className="rounded-[18px] bg-white p-5 border border-ink shadow-[3px_3px_0_#191919]">
           <h2 className="font-bold">Most ordered</h2>
           {stats.top.length === 0 ? <p className="mt-4 text-sm text-ink-3">Shows once orders come in.</p> : (
             <ol className="mt-3 space-y-2.5">{stats.top.map(([name, n]) => <li key={name} className="flex justify-between text-sm"><span>{name}</span><span className="font-semibold tabular">{n}</span></li>)}</ol>

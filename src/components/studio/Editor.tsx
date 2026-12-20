@@ -5,11 +5,13 @@ import QRCode from "qrcode";
 import toast from "react-hot-toast";
 import {
   AlignCenter, AlignLeft, AlignRight, ArrowDown, ArrowUp, Bold, Copy, Italic, LayoutTemplate,
-  Minus, Package2, Palette, Plus, QrCode, Redo2, Shapes, Sparkles, Trash2, Type, Undo2, Upload, X, FlipHorizontal2, Crosshair,
+  Minus, Package2, Palette, Plus, QrCode, Redo2, Shapes, Sparkles, Trash2, Type, Undo2, Upload, X, FlipHorizontal2, Crosshair, Wand2,
 } from "lucide-react";
 import type { Product } from "@/lib/types";
-import { BLOCKS, buildBlock, FONT, starPoints, templatesFor, type BlockId, type Brand } from "@/lib/templates";
+import { BLOCKS, buildBlock, FONT, starPoints, TEMPLATES, templatesFor, type BlockId, type Brand } from "@/lib/templates";
 import { Spinner } from "../ui";
+import { useApp } from "@/lib/store";
+import { openProEditor, PRO_EDITORS, type ProEditor } from "@/lib/externalEditors";
 
 export type EditorApi = {
   exportPNG: (scale?: number) => string;
@@ -17,15 +19,15 @@ export type EditorApi = {
   isEmpty: () => boolean;
 };
 
-type Tool = "templates" | "text" | "shapes" | "blocks" | "uploads" | "ai" | "background";
+type Tool = "templates" | "text" | "shapes" | "blocks" | "uploads" | "ai" | "background" | "pro";
 
-const FONTS = ["Archivo Variable", "Montserrat", "Poppins", "Oswald", "Bebas Neue", "Anton", "Playfair Display", "Roboto Slab", "Lobster", "Pacifico", "Dancing Script"];
+const FONTS = ["Archivo", "Montserrat", "Poppins", "Oswald", "Bebas Neue", "Anton", "Playfair Display", "Roboto Slab", "Lobster", "Pacifico", "Dancing Script"];
 const GOOGLE_FONTS_HREF =
-  "https://fonts.googleapis.com/css2?family=Anton&family=Bebas+Neue&family=Dancing+Script:wght@700&family=Lobster&family=Montserrat:wght@400;600;800;900&family=Oswald:wght@500;700&family=Pacifico&family=Playfair+Display:ital,wght@0,700;0,900;1,700&family=Poppins:wght@400;600;800;900&family=Roboto+Slab:wght@400;800&display=swap";
+  "https://fonts.googleapis.com/css2?family=Archivo:wght@400..900&family=Anton&family=Bebas+Neue&family=Dancing+Script:wght@700&family=Lobster&family=Montserrat:wght@400;600;800;900&family=Oswald:wght@500;700&family=Pacifico&family=Playfair+Display:ital,wght@0,700;0,900;1,700&family=Poppins:wght@400;600;800;900&family=Roboto+Slab:wght@400;800&display=swap";
 const INK = ["#0a1b3f", "#ffffff", "#1440c8", "#f5b700", "#c8102e", "#e5007e", "#00a6e2", "#2e7d32", "#f26b1d", "#5b3a1e", "#151515", "#d4a843"];
 const BGS: { label: string; value: string | null }[] = [
   { label: "Clear film", value: null }, { label: "White", value: "#ffffff" }, { label: "Cream", value: "#f8f1e4" }, { label: "Kraft", value: "#c39a6b" },
-  { label: "Matte black", value: "#151515" }, { label: "Royal blue", value: "#1440c8" }, { label: "Bakery red", value: "#c8102e" }, { label: "Gold", value: "#f5b700" }, { label: "Green", value: "#2e7d32" },
+  { label: "Matte black", value: "#151515" }, { label: "Royal blue", value: "#1440c8" }, { label: "Violet", value: "#731eff" }, { label: "Bakery red", value: "#c8102e" }, { label: "Gold", value: "#f5b700" }, { label: "Green", value: "#2e7d32" },
 ];
 const EXTRA_PROPS = ["vbName"];
 
@@ -40,7 +42,7 @@ const TOOLS: { id: Tool; label: string; icon: any }[] = [
 ];
 
 function styleControls(o: FabricObject) {
-  o.set({ transparentCorners: false, cornerColor: "#ffffff", cornerStrokeColor: "#1440c8", borderColor: "#1440c8", cornerStyle: "circle", cornerSize: 12, touchCornerSize: 34, padding: 4, borderScaleFactor: 1.5 } as any);
+  o.set({ transparentCorners: false, cornerColor: "#ffffff", cornerStrokeColor: "#731eff", borderColor: "#731eff", cornerStyle: "circle", cornerSize: 12, touchCornerSize: 34, padding: 4, borderScaleFactor: 1.5 } as any);
 }
 
 /** Shrink large uploads so designs stay light enough to save and sync. */
@@ -57,8 +59,8 @@ async function downscale(src: string, max = 1600): Promise<string> {
 const readFile = (f: File) => new Promise<string>((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result)); r.onerror = rej; r.readAsDataURL(f); });
 
 export default function Editor({
-  product, initial, brand, onChange, apiRef, startTool,
-}: { product: Product; initial?: any; brand: Brand; onChange?: (json: any) => void; apiRef: MutableRefObject<EditorApi | null>; startTool?: Tool }) {
+  product, initial, brand, onChange, apiRef, startTool, startTemplate,
+}: { product: Product; initial?: any; brand: Brand; onChange?: (json: any) => void; apiRef: MutableRefObject<EditorApi | null>; startTool?: Tool; startTemplate?: string }) {
   const W = product.canvas_w, H = product.canvas_h;
   const elRef = useRef<HTMLCanvasElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
@@ -80,6 +82,10 @@ export default function Editor({
   const [aiStyle, setAiStyle] = useState("flat vector illustration");
   const [aiBusy, setAiBusy] = useState(false);
   const [qrText, setQrText] = useState("");
+  const settings = useApp((st) => st.settings);
+  const pros = PRO_EDITORS.filter((p) => !!(settings as any)[p.key]);
+  const [proBusy, setProBusy] = useState<ProEditor | null>(null);
+  const tools = pros.length ? [...TOOLS, { id: "pro" as Tool, label: "Pro editors", icon: Wand2 }] : TOOLS;
 
   // ---------- history ----------
   const snapshot = () => JSON.stringify((cv.current as any).toObject(EXTRA_PROPS));
@@ -136,7 +142,7 @@ export default function Editor({
       l.id = "vb-gfonts"; l.rel = "stylesheet"; l.href = GOOGLE_FONTS_HREF;
       document.head.appendChild(l);
     }
-    const c = new Canvas(elRef.current!, { preserveObjectStacking: true, selectionColor: "rgba(20,64,200,.08)", selectionBorderColor: "#1440c8", selectionLineWidth: 1.5, enableRetinaScaling: true, controlsAboveOverlay: true });
+    const c = new Canvas(elRef.current!, { preserveObjectStacking: true, selectionColor: "rgba(115,30,255,.08)", selectionBorderColor: "#731eff", selectionLineWidth: 1.5, enableRetinaScaling: true, controlsAboveOverlay: true });
     cv.current = c;
     const onSel = () => { setSel(c.getActiveObject() || null); };
     c.on("selection:created", onSel);
@@ -153,8 +159,11 @@ export default function Editor({
       h.lock = true;
       if (initial && (initial.objects?.length || initial.background)) {
         try { await c.loadFromJSON(initial); } catch (e) { console.warn("load design failed", e); }
+        const fixFont = (o: any) => { if (o.fontFamily === "Archivo Variable") o.set("fontFamily", "Archivo"); o._objects?.forEach(fixFont); };
+        c.getObjects().forEach(fixFont);
       } else {
-        const t = templatesFor(product.mockup)[0];
+        const t = startTemplate === "blank" ? null : (TEMPLATES.find((x) => x.id === startTemplate) || templatesFor(product.mockup)[0]);
+        if (startTemplate === "blank") c.backgroundColor = product.mockup === "bag" ? "" : "#ffffff";
         if (t) { c.backgroundColor = t.bg || ""; t.build(W, H, brand).forEach((o) => c.add(o)); }
       }
       if (!alive) return;
@@ -258,9 +267,21 @@ export default function Editor({
     if (had) toast("Template applied. Use Undo to go back.", { icon: "↩" });
     if (window.innerWidth < 1024) setTool(null);
   };
+  const startBlank = () => {
+    const c = cv.current; if (!c) return;
+    const had = c.getObjects().length > 0;
+    hist.current.lock = true;
+    c.getObjects().slice().forEach((o) => c.remove(o));
+    const v = product.mockup === "bag" ? null : "#ffffff";
+    c.backgroundColor = v || ""; setBg(v);
+    c.discardActiveObject(); c.requestRenderAll();
+    hist.current.lock = false; commit();
+    if (had) toast("Blank canvas. Use Undo to go back.", { icon: "↩" });
+    setTool("text");
+  };
   const addText = (kind: "h" | "s" | "b") => {
     const spec = kind === "h" ? { text: brand.name, size: W * 0.1, weight: 900 } : kind === "s" ? { text: brand.product, size: W * 0.06, weight: 700 } : { text: "Add your text here", size: W * 0.035, weight: 500 };
-    add(new Textbox(spec.text, { left: W / 2, top: H / 2, width: W * 0.8, fontSize: spec.size, fontWeight: spec.weight, fontFamily: FONT, fill: bg === "#151515" || bg === "#1440c8" ? "#ffffff" : "#0a1b3f", textAlign: "center", originX: "center", originY: "center" }));
+    add(new Textbox(spec.text, { left: W / 2, top: H / 2, width: W * 0.8, fontSize: spec.size, fontWeight: spec.weight, fontFamily: FONT, fill: bg === "#151515" || bg === "#1440c8" || bg === "#731eff" ? "#ffffff" : "#0a1b3f", textAlign: "center", originX: "center", originY: "center" }));
   };
   const addShape = (k: string) => {
     const s = W * 0.28, base = { left: W / 2, top: H / 2, originX: "center" as const, originY: "center" as const, fill: "#1440c8" };
@@ -331,6 +352,22 @@ export default function Editor({
       toast.error(e?.message || "Couldn't create artwork. Try again in a moment.");
     } finally { setAiBusy(false); }
   };
+  const openPro = async (id: ProEditor) => {
+    const key = (settings as any)[PRO_EDITORS.find((p) => p.id === id)!.key];
+    setProBusy(id);
+    try {
+      const url = await openProEditor(id, key, W, H);
+      if (url) {
+        const img = await FabricImage.fromURL(url, { crossOrigin: "anonymous" });
+        const s = Math.min(W / (img.width || 1), H / (img.height || 1));
+        img.set({ left: W / 2, top: H / 2, originX: "center", originY: "center", scaleX: s, scaleY: s, vbName: `pro-${id}` } as any);
+        add(img);
+        toast.success("Design placed on your packaging");
+      }
+    } catch (e: any) {
+      toast.error(e?.message || "That editor couldn't open. Check the key in Admin → Settings → Integrations.");
+    } finally { setProBusy(null); }
+  };
   const setBackground = (v: string | null) => { const c = cv.current!; c.backgroundColor = v || ""; setBg(v); c.requestRenderAll(); commit(); };
 
   const active = () => cv.current?.getActiveObjects() || [];
@@ -368,7 +405,7 @@ export default function Editor({
   };
   const toggleShadow = () => {
     const o: any = cv.current?.getActiveObject(); if (!o) return;
-    o.set("shadow", o.shadow ? null : new Shadow({ color: "rgba(10,27,63,.35)", blur: 14, offsetX: 4, offsetY: 6 }));
+    o.set("shadow", o.shadow ? null : new Shadow({ color: "rgba(25,25,25,.3)", blur: 14, offsetX: 4, offsetY: 6 }));
     cv.current!.requestRenderAll(); commit(); bump();
   };
 
@@ -383,6 +420,10 @@ export default function Editor({
     <div className="space-y-5 p-4">
       {tool === "templates" && (
         <div className="grid grid-cols-3 gap-2.5 lg:grid-cols-2">
+          <button onClick={startBlank} className="group text-left">
+            <div className="grid aspect-[3/4] place-items-center rounded-xl border-2 border-dashed border-line bg-white transition group-hover:border-blue group-hover:bg-blue-soft"><Plus className="h-7 w-7 text-blue" /></div>
+            <div className="mt-1.5 truncate text-xs font-semibold">Blank canvas</div>
+          </button>
           {templatesFor(product.mockup).map((t) => (
             <button key={t.id} onClick={() => applyTemplate(t.id)} className="group text-left">
               <div className={`grid aspect-[3/4] place-items-center overflow-hidden rounded-xl p-1.5 ring-1 ring-line transition group-hover:ring-2 group-hover:ring-blue ${t.bg ? "bg-mist" : "checker"}`}>
@@ -450,6 +491,17 @@ export default function Editor({
           <p className="text-xs text-ink-3">Takes 10–30 seconds. Artwork appears on your design and can be resized like any image.</p>
         </div>
       )}
+      {tool === "pro" && (
+        <div className="space-y-2.5">
+          {pros.map((p) => (
+            <button key={p.id} disabled={!!proBusy} onClick={() => openPro(p.id)} className="flex w-full items-center gap-3 rounded-xl border border-ink bg-white px-3 py-3 text-left shadow-[3px_3px_0_#191919] transition hover:-translate-y-0.5 disabled:opacity-60">
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-blue text-white">{proBusy === p.id ? <Spinner /> : <Wand2 className="h-5 w-5" />}</span>
+              <span><span className="block text-sm font-medium">{p.name}</span><span className="block text-xs text-ink-3">{p.blurb}</span></span>
+            </button>
+          ))}
+          <p className="text-xs text-ink-3">What you make there comes back onto this design as a layer, ready for the 3D preview and printing.</p>
+        </div>
+      )}
       {tool === "background" && (
         <div>
           <div className="grid grid-cols-3 gap-2">
@@ -504,7 +556,7 @@ export default function Editor({
             {s.textAlign === "left" ? <AlignLeft className="h-4 w-4" /> : s.textAlign === "right" ? <AlignRight className="h-4 w-4" /> : <AlignCenter className="h-4 w-4" />}
           </IconBtn>
           <Sep />
-          <Swatches value={s.fill} onPick={(c) => setProp("fill", c)} />
+          {Swatches({ value: s.fill, onPick: (c) => setProp("fill", c) })}
           <Sep />
           <label className="flex shrink-0 items-center gap-2 text-xs font-semibold text-ink-3">Spacing
             <input type="range" min={-100} max={600} step={10} value={s.charSpacing || 0} onChange={(e) => setProp("charSpacing", Number(e.target.value))} className="w-20 accent-blue" />
@@ -518,7 +570,7 @@ export default function Editor({
       {isShape && (
         <>
           <span className="shrink-0 text-xs font-semibold text-ink-3">Fill</span>
-          <Swatches value={typeof s.fill === "string" ? s.fill : undefined} onPick={(c) => setProp(s.type === "line" ? "stroke" : "fill", c)} />
+          {Swatches({ value: typeof s.fill === "string" ? s.fill : undefined, onPick: (c) => setProp(s.type === "line" ? "stroke" : "fill", c) })}
           {s.type === "rect" && (
             <label className="ml-1 flex shrink-0 items-center gap-2 text-xs font-semibold text-ink-3">Corners
               <input type="range" min={0} max={Math.min(s.width, s.height) / 2} value={s.rx || 0} onChange={(e) => { setProp("rx", Number(e.target.value)); setProp("ry", Number(e.target.value)); }} className="w-20 accent-blue" />
@@ -552,7 +604,7 @@ export default function Editor({
 
       {/* Desktop tool rail + panel */}
       <aside className="hidden w-[84px] shrink-0 flex-col items-center gap-1 border-r border-line bg-white py-3 lg:flex">
-        {TOOLS.map((t) => (
+        {tools.map((t) => (
           <button key={t.id} onClick={() => setTool(tool === t.id ? null : t.id)} className={`flex w-[70px] flex-col items-center gap-1 rounded-xl py-2.5 text-[11px] font-semibold transition ${tool === t.id ? "bg-blue-soft text-blue-deep" : "text-ink-3 hover:bg-mist hover:text-ink"}`}>
             <t.icon className="h-5 w-5" /> {t.label}
           </button>
@@ -560,7 +612,7 @@ export default function Editor({
       </aside>
       {tool && (
         <section className="hidden w-[300px] shrink-0 overflow-y-auto border-r border-line bg-white lg:block">
-          <div className="flex items-center justify-between px-4 pt-4"><div className="font-bold">{TOOLS.find((t) => t.id === tool)?.label}</div><button onClick={() => setTool(null)} className="grid h-8 w-8 place-items-center rounded-lg hover:bg-mist" aria-label="Close panel"><X className="h-4 w-4" /></button></div>
+          <div className="flex items-center justify-between px-4 pt-4"><div className="font-bold">{tools.find((t) => t.id === tool)?.label}</div><button onClick={() => setTool(null)} className="grid h-8 w-8 place-items-center rounded-lg hover:bg-mist" aria-label="Close panel"><X className="h-4 w-4" /></button></div>
           {panel}
         </section>
       )}
@@ -578,7 +630,7 @@ export default function Editor({
           <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2" style={{ width: box.w, height: box.h }}>
             <div className="proof h-full w-full">
               <span className="mark tl" /><span className="mark tr" /><span className="mark bl" /><span className="mark br" />
-              <div className={`h-full w-full overflow-hidden shadow-[0_20px_50px_-20px_rgba(10,27,63,.35)] ${bg ? "" : "checker"}`}>
+              <div className={`h-full w-full overflow-hidden shadow-[0_20px_50px_-20px_rgba(25,25,25,.3)] ${bg ? "" : "checker"}`}>
                 <canvas ref={elRef} />
               </div>
               <div className="pointer-events-none absolute inset-[4.5%] rounded-sm border border-dashed border-blue/40" aria-hidden />
@@ -590,12 +642,12 @@ export default function Editor({
         {/* Mobile panel + tool bar */}
         {tool && (
           <div className="absolute inset-x-0 bottom-[72px] z-20 max-h-[52%] overflow-y-auto rounded-t-3xl border-t border-line bg-white shadow-[0_-16px_40px_-12px_rgba(10,27,63,.25)] lg:hidden">
-            <div className="sticky top-0 flex items-center justify-between bg-white px-4 pt-3"><div className="font-bold">{TOOLS.find((t) => t.id === tool)?.label}</div><button onClick={() => setTool(null)} className="grid h-8 w-8 place-items-center rounded-lg bg-mist" aria-label="Close panel"><X className="h-4 w-4" /></button></div>
+            <div className="sticky top-0 flex items-center justify-between bg-white px-4 pt-3"><div className="font-bold">{tools.find((t) => t.id === tool)?.label}</div><button onClick={() => setTool(null)} className="grid h-8 w-8 place-items-center rounded-lg bg-mist" aria-label="Close panel"><X className="h-4 w-4" /></button></div>
             {panel}
           </div>
         )}
         <nav className="no-scrollbar flex h-[72px] shrink-0 items-center gap-1 overflow-x-auto border-t border-line bg-white px-2 lg:hidden">
-          {TOOLS.map((t) => (
+          {tools.map((t) => (
             <button key={t.id} onClick={() => setTool(tool === t.id ? null : t.id)} className={`flex min-w-[64px] flex-col items-center gap-1 rounded-xl px-2 py-2 text-[11px] font-semibold ${tool === t.id ? "bg-blue-soft text-blue-deep" : "text-ink-3"}`}>
               <t.icon className="h-5 w-5" /> {t.label}
             </button>

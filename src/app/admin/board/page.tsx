@@ -37,7 +37,7 @@ export default function Board() {
         {cols.map((s) => {
           const items = print.filter((o) => o.status === s);
           return (
-            <section key={s} className="w-[280px] shrink-0 rounded-3xl bg-white p-3 shadow-[inset_0_0_0_1px_var(--color-line)]">
+            <section key={s} className="w-[280px] shrink-0 rounded-[18px] bg-white p-3 border border-ink shadow-[3px_3px_0_#191919]">
               <div className="flex items-center justify-between px-1.5 py-1"><h2 className="text-sm font-bold">{STATUS_LABEL[s]}</h2><span className="rounded-full bg-mist px-2 py-0.5 text-xs font-bold tabular">{items.length}</span></div>
               <div className="mt-2 space-y-2">
                 {items.length === 0 && <div className="rounded-2xl border border-dashed border-line px-3 py-6 text-center text-xs text-ink-3">Nothing here</div>}

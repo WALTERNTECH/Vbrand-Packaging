@@ -2,7 +2,7 @@
 import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import toast from "react-hot-toast";
-import { Eye, EyeOff, RefreshCw, Trash2 } from "lucide-react";
+import { CheckCircle2, Circle, Copy, Eye, EyeOff, RefreshCw, Trash2, UserPlus } from "lucide-react";
 import { callFn, notify, supabase } from "@/lib/supabase";
 import { loadCatalog, useApp } from "@/lib/store";
 import type { SecureSettings, Settings } from "@/lib/types";
@@ -13,7 +13,8 @@ const TABS = [
   { id: "email", label: "Email alerts" },
   { id: "payments", label: "M-Pesa payments" },
   { id: "checkout", label: "Checkout rules" },
-  { id: "team", label: "Team" },
+  { id: "integrations", label: "Design integrations" },
+  { id: "team", label: "Team & logins" },
 ] as const;
 type Tab = (typeof TABS)[number]["id"];
 
@@ -34,8 +35,10 @@ function SettingsPage() {
   const tab = (params.get("tab") as Tab) || "business";
   const [s, setS] = useState<Settings | null>(null);
   const [sec, setSec] = useState<SecureSettings | null>(null);
-  const [admins, setAdmins] = useState<{ user_id: string; email: string; role: string }[]>([]);
+  const [admins, setAdmins] = useState<{ user_id: string; email: string; role: string; full_name?: string | null; must_change_password?: boolean }[]>([]);
   const [newAdmin, setNewAdmin] = useState("");
+  const [staff, setStaff] = useState({ name: "", email: "", password: "", role: "staff" });
+  const [created, setCreated] = useState<{ email: string; password: string } | null>(null);
   const [emails, setEmails] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
 
@@ -43,7 +46,7 @@ function SettingsPage() {
     const [{ data: a }, { data: b }, { data: c }] = await Promise.all([
       supabase.from("vb_settings").select("*").eq("id", 1).single(),
       supabase.from("vb_secure_settings").select("*").eq("id", 1).single(),
-      supabase.from("vb_admins").select("user_id,email,role").order("created_at"),
+      supabase.from("vb_admins").select("user_id,email,role,full_name,must_change_password").order("created_at"),
     ]);
     setS(a as Settings); setSec(b as SecureSettings); setAdmins((c as any) || []);
     setEmails(((a as Settings)?.notify_emails || []).join(", "));
@@ -105,8 +108,20 @@ function SettingsPage() {
     if (error) return toast.error(error.message);
     setNewAdmin(""); toast.success("Team member added"); load();
   }
+  const tempPassword = () => { const a = "ABCDEFGHJKMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789"; const r = crypto.getRandomValues(new Uint8Array(12)); let x = ""; r.forEach((b) => (x += a[b % a.length])); return `Vb-${x.slice(0, 4)}-${x.slice(4, 8)}-${x.slice(8)}`; };
+  async function createStaff() {
+    if (!staff.name.trim()) return toast.error("Enter their name");
+    const password = staff.password || tempPassword();
+    setBusy("staff");
+    const { error } = await supabase.rpc("vb_admin_create_staff", { p_email: staff.email, p_password: password, p_name: staff.name, p_role: staff.role });
+    setBusy(null);
+    if (error) return toast.error(error.message);
+    setCreated({ email: staff.email.trim().toLowerCase(), password });
+    setStaff({ name: "", email: "", password: "", role: "staff" });
+    toast.success("Login created"); load();
+  }
   async function removeAdmin(id: string) {
-    const { error } = await supabase.from("vb_admins").delete().eq("user_id", id);
+    const { error } = await supabase.rpc("vb_admin_remove", { p_user: id });
     if (error) return toast.error(error.message);
     toast.success("Removed"); load();
   }
@@ -128,10 +143,10 @@ function SettingsPage() {
     <div className="space-y-6">
       <div><h1 className="display-md text-[30px] lg:text-[38px]">Settings</h1><p className="text-ink-3">Everything here syncs to the customer app and emails instantly.</p></div>
       <div className="no-scrollbar flex gap-1.5 overflow-x-auto">
-        {TABS.map((t) => <button key={t.id} onClick={() => router.replace(`/admin/settings?tab=${t.id}`, { scroll: false })} className={`shrink-0 rounded-full px-4 py-2.5 text-sm font-semibold ${tab === t.id ? "bg-ink text-white" : "bg-white text-ink-2 shadow-[inset_0_0_0_1px_var(--color-line)]"}`}>{t.label}</button>)}
+        {TABS.map((t) => <button key={t.id} onClick={() => router.replace(`/admin/settings?tab=${t.id}`, { scroll: false })} className={`shrink-0 rounded-lg border px-3.5 py-2 text-[14px] transition ${tab === t.id ? "border-ink bg-ink text-white" : "border-[#c9c6d1] bg-white text-ink-2 hover:border-ink"}`}>{t.label}</button>)}
       </div>
 
-      <div className="max-w-3xl rounded-3xl bg-white p-5 shadow-[inset_0_0_0_1px_var(--color-line)] lg:p-7">
+      <div className="max-w-3xl rounded-[20px] border border-ink bg-white p-5 shadow-[4px_4px_0_#191919] lg:p-7">
         {tab === "business" && (
           <div className="space-y-4">
             <div className="grid gap-4 sm:grid-cols-2">
@@ -205,26 +220,79 @@ function SettingsPage() {
           </div>
         )}
 
-        {tab === "team" && (
+        {tab === "integrations" && (
           <div className="space-y-5">
-            <ul className="divide-y divide-line rounded-2xl border border-line">
+            <div className="rounded-2xl bg-lilac p-4 text-sm text-ink-2">
+              Paste a key and press Save. The editor appears in the Design Studio under <b>Pro editors</b> straight away; remove the key to turn it off. Whatever customers make there comes back onto the VBrand canvas, so the 3D preview, orders and print files work as usual.
+            </div>
+            {([
+              { name: "Adobe Express Embed SDK", where: "developer.adobe.com → Adobe Express Embed SDK → create a project, then copy the Client ID. Add this site's address to the project's allowed domains.", field: "adobe_express_client_id", label: "Client ID", live: true },
+              { name: "IMG.LY CreativeEditor SDK", where: "img.ly → sign up → Dashboard → copy your licence key (a free trial key works for testing).", field: "imgly_license_key", label: "Licence key", live: true },
+              { name: "Canva Connect API", where: "canva.dev → Your integrations → create a Connect integration. Needs Canva's review before customers can use it.", field: "canva_client_id", label: "Client ID", live: false },
+              { name: "Polotno SDK", where: "polotno.com → Cabinet → copy your API key.", field: "polotno_api_key", label: "API key", live: false },
+            ] as const).map((x) => {
+              const v = (s as any)[x.field] as string | null;
+              return (
+                <section key={x.field} className="rounded-2xl border border-ink p-4 shadow-[3px_3px_0_#191919]">
+                  <div className="flex items-start justify-between gap-3">
+                    <div><div className="font-medium">{x.name}</div><p className="mt-0.5 text-xs text-ink-3">{x.where}</p></div>
+                    <span className={`flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-xs ${v && x.live ? "bg-ok/15 text-ok" : v ? "bg-gold/20 text-ink-2" : "bg-mist text-ink-3"}`}>
+                      {v && x.live ? <CheckCircle2 className="h-3.5 w-3.5" /> : <Circle className="h-3.5 w-3.5" />}
+                      {v && x.live ? "Connected" : v ? "Key saved · connector coming" : "Not connected"}
+                    </span>
+                  </div>
+                  <Field label={x.label} className="mt-3"><Secret value={v || ""} onChange={(val) => set(x.field as keyof Settings, val.trim() || null)} /></Field>
+                  {x.field === "canva_client_id" && <Field label="Client secret" className="mt-3"><Secret value={sec.canva_client_secret || ""} onChange={(val) => setSecure("canva_client_secret", val)} /></Field>}
+                </section>
+              );
+            })}
+            <SaveBar which="both" />
+          </div>
+        )}
+
+        {tab === "team" && (
+          <div className="space-y-6">
+            <ul className="divide-y divide-line rounded-2xl border border-ink">
               {admins.map((a) => (
                 <li key={a.user_id} className="flex items-center justify-between gap-3 px-4 py-3 text-sm">
-                  <span><b>{a.email}</b> <span className="text-ink-3">· {a.role}</span></span>
-                  {a.user_id !== session?.user.id && <button className="text-ink-3 hover:text-bad" onClick={() => removeAdmin(a.user_id)} aria-label="Remove"><Trash2 className="h-4 w-4" /></button>}
+                  <span className="flex min-w-0 items-center gap-3">
+                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-lilac text-xs font-semibold uppercase">{(a.full_name || a.email).slice(0, 2)}</span>
+                    <span className="min-w-0"><b className="block truncate font-medium">{a.full_name || a.email}</b><span className="block truncate text-xs text-ink-3">{a.email} · {a.role}{a.must_change_password ? " · hasn't signed in yet" : ""}</span></span>
+                  </span>
+                  {a.user_id !== session?.user.id && a.role !== "owner" && <button className="grid h-9 w-9 place-items-center rounded-lg text-ink-3 hover:bg-bad/10 hover:text-bad" onClick={() => removeAdmin(a.user_id)} aria-label={`Remove ${a.email}`}><Trash2 className="h-4 w-4" /></button>}
                 </li>
               ))}
             </ul>
-            <div>
-              <div className="field-label">Add a team member</div>
-              <div className="flex gap-2"><input className="input" type="email" value={newAdmin} onChange={(e) => setNewAdmin(e.target.value)} placeholder="Their account email" /><button className="btn btn-ink" onClick={addAdmin}>Add</button></div>
-              <p className="mt-1.5 text-xs text-ink-3">They must create a customer account first.</p>
-            </div>
-            <div className="rounded-2xl bg-mist p-4">
-              <div className="text-sm font-bold">Admin setup code</div>
+
+            <section className="rounded-2xl border border-line p-4">
+              <div className="flex items-center gap-2 font-medium"><UserPlus className="h-4 w-4 text-blue" /> Create a staff login</div>
+              <p className="mt-1 text-sm text-ink-3">They sign in at /admin with this email and temporary password, then choose their own password.</p>
+              <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                <Field label="Name"><input className="input" value={staff.name} onChange={(e) => setStaff({ ...staff, name: e.target.value })} /></Field>
+                <Field label="Email"><input className="input" type="email" value={staff.email} onChange={(e) => setStaff({ ...staff, email: e.target.value })} /></Field>
+                <Field label="Temporary password" hint="Leave empty to generate one"><input className="input font-mono" value={staff.password} onChange={(e) => setStaff({ ...staff, password: e.target.value })} autoComplete="new-password" /></Field>
+                <Field label="Access"><select className="input" value={staff.role} onChange={(e) => setStaff({ ...staff, role: e.target.value })}><option value="staff">Staff: orders and production</option><option value="admin">Admin: everything, incl. team</option></select></Field>
+              </div>
+              <button className="btn btn-primary mt-4" onClick={createStaff} disabled={!!busy || !staff.email}>{busy === "staff" && <Spinner />} Create login</button>
+              {created && (
+                <div className="mt-4 rounded-xl border border-ink bg-lilac p-3 text-sm">
+                  <div className="font-medium">Share these once. They must change the password when they sign in.</div>
+                  <div className="mt-2 font-mono">{created.email}<br />{created.password}</div>
+                  <button className="btn btn-line btn-sm mt-2" onClick={() => { navigator.clipboard?.writeText(`${location.origin}/admin\n${created.email}\n${created.password}`); toast.success("Copied"); }}><Copy className="h-4 w-4" /> Copy</button>
+                </div>
+              )}
+            </section>
+
+            <details className="rounded-2xl bg-mist p-4">
+              <summary className="cursor-pointer text-sm font-medium">Other ways to add people</summary>
+              <div className="mt-3">
+                <div className="field-label">Give an existing customer account admin access</div>
+                <div className="flex gap-2"><input className="input" type="email" value={newAdmin} onChange={(e) => setNewAdmin(e.target.value)} placeholder="Their account email" /><button className="btn btn-ink" onClick={addAdmin}>Add</button></div>
+              </div>
+              <div className="mt-4 text-sm font-medium">Admin setup code</div>
               <p className="mt-1 text-sm text-ink-3">Anyone signed in with this code can activate admin access at /admin. Change it after sharing.</p>
               <div className="mt-3 flex items-center gap-3"><code className="rounded-lg bg-white px-3 py-2 text-lg font-bold tracking-widest">{sec.admin_setup_code}</code><button className="btn btn-line btn-sm" onClick={newCode}><RefreshCw className="h-4 w-4" /> New code</button></div>
-            </div>
+            </details>
           </div>
         )}
       </div>

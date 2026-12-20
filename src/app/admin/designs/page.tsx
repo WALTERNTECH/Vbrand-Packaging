@@ -19,7 +19,7 @@ export default function DesignsAdmin() {
     <div className="space-y-5">
       <div><h1 className="display-md text-[30px] lg:text-[38px]">Designs</h1><p className="text-ink-3">Everything customers have saved, including designs not ordered yet. Good leads to follow up.</p></div>
       {designs === null ? <div className="grid grid-cols-2 gap-4 md:grid-cols-4 xl:grid-cols-6">{Array.from({ length: 6 }).map((_, i) => <div key={i} className="skel aspect-[3/4] rounded-2xl" />)}</div> :
-        designs.length === 0 ? <p className="rounded-3xl bg-white p-10 text-center text-ink-3 shadow-[inset_0_0_0_1px_var(--color-line)]">No saved designs yet.</p> : (
+        designs.length === 0 ? <p className="rounded-[18px] bg-white p-10 text-center text-ink-3 border border-ink shadow-[3px_3px_0_#191919]">No saved designs yet.</p> : (
           <div className="grid grid-cols-2 gap-4 md:grid-cols-4 xl:grid-cols-6">
             {designs.map((d) => (
               <a key={d.id} href={d.preview_url || "#"} target="_blank" rel="noreferrer" className="group">

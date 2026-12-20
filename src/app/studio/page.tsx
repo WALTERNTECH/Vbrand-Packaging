@@ -5,7 +5,8 @@ import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import toast from "react-hot-toast";
-import { ArrowLeft, Check, CheckCircle2, Download, FileDown, Factory, Brush, Upload, Truck, Store, PencilRuler } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, CheckCircle2, Download, FileDown, Factory, Brush, Upload, Truck, Store, PencilRuler, Sparkles, LayoutTemplate, Plus } from "lucide-react";
+import { BAG_TYPES, MATERIALS } from "@/lib/packaging";
 import type { Order, Product } from "@/lib/types";
 import { requireAuth, useApp } from "@/lib/store";
 import { notify, supabase, uploadDataUrl } from "@/lib/supabase";
@@ -19,6 +20,7 @@ import PaymentPanel from "@/components/PaymentPanel";
 import { Field, Spinner, Stepper } from "@/components/ui";
 
 const Editor = dynamic(() => import("@/components/studio/Editor"), { ssr: false, loading: () => <div className="grid h-full place-items-center bg-mist"><Spinner className="h-6 w-6 text-blue" /></div> });
+const TemplateGallery = dynamic(() => import("@/components/studio/TemplateGallery"), { ssr: false, loading: () => <div className="skel h-64 rounded-2xl" /> });
 const Mockup3D = dynamic(() => import("@/components/Mockup3D"), { ssr: false, loading: () => <div className="skel h-full w-full rounded-3xl" /> });
 
 type Step = "product" | "design" | "preview" | "details" | "pay" | "done" | "brief";
@@ -59,6 +61,9 @@ function Studio() {
   const [busy, setBusy] = useState<string | null>(null);
   const [orderId, setOrderId] = useState<string | null>(null);
   const [restored, setRestored] = useState(false);
+  const [startWith, setStartWith] = useState<"template" | "scratch" | "upload">(start === "scratch" ? "scratch" : start === "upload" ? "upload" : "template");
+  const [tpl, setTpl] = useState<string | undefined>(undefined);
+  const galleryRef = useRef<HTMLDivElement>(null);
   const apiRef = useRef<EditorApi | null>(null);
   const { order, setOrder } = useOrder(orderId);
   const initDone = useRef(false);
@@ -115,7 +120,8 @@ function Studio() {
     return () => clearTimeout(t);
   }, [json, product, designName, designId, mode, orderId]);
 
-  function pick(p: Product, go = true) {
+  function pick(p: Product, go = true, template?: string) {
+    setTpl(template ?? (startWith === "template" ? undefined : "blank"));
     setProduct(p);
     setSize((s) => (p.sizes.some((x) => x.label === s) ? s : p.sizes[0]?.label || ""));
     setMaterial((m) => (p.materials.some((x) => x.label === m) ? m : p.materials[0]?.label || ""));
@@ -256,9 +262,9 @@ function Studio() {
         <ol className="hidden flex-1 items-center justify-center gap-2 md:flex">
           {flow.map((f, i) => (
             <li key={f.key} className="flex items-center gap-2">
-              <span className={`grid h-7 w-7 place-items-center rounded-full text-xs font-bold tabular ${i < idx ? "bg-ink text-white" : i === idx ? "bg-blue text-white" : "bg-mist text-ink-3"}`}>{i < idx ? <Check className="h-3.5 w-3.5" /> : i + 1}</span>
-              <span className={`text-sm font-semibold ${i === idx ? "text-ink" : "text-ink-3"}`}>{f.label}</span>
-              {i < flow.length - 1 && <span className="mx-1 h-px w-8 bg-line" />}
+              <motion.span animate={{ scale: i === idx ? 1.12 : 1 }} className={`grid h-7 w-7 place-items-center rounded-full border text-xs font-semibold tabular transition-colors ${i < idx ? "border-ink bg-ink text-white" : i === idx ? "border-ink bg-blue text-white shadow-[2px_2px_0_#191919]" : "border-[#c9c6d1] bg-white text-ink-3"}`}>{i < idx ? <Check className="h-3.5 w-3.5" /> : i + 1}</motion.span>
+              <span className={`text-sm ${i === idx ? "font-medium text-ink" : "text-ink-3"}`}>{f.label}</span>
+              {i < flow.length - 1 && <span className="relative mx-1 h-[2px] w-10 overflow-hidden rounded-full bg-line"><motion.span className="absolute inset-y-0 left-0 bg-ink" initial={false} animate={{ width: i < idx ? "100%" : "0%" }} transition={{ duration: 0.5 }} /></span>}
             </li>
           ))}
         </ol>
@@ -276,6 +282,7 @@ function Studio() {
           {step === "preview" && <button className="btn btn-primary btn-sm btn-shine" onClick={() => go("details")}>Looks good</button>}
         </div>
       </div>
+      <div className="h-[3px] bg-transparent md:hidden"><motion.div className="h-full bg-blue" initial={false} animate={{ width: `${((idx + 1) / flow.length) * 100}%` }} transition={{ duration: 0.5, ease: [0.3, 0.7, 0.2, 1] }} /></div>
     </div>
   );
 
@@ -286,25 +293,138 @@ function Studio() {
         <motion.div key={step} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.25 }}>
           {/* ---------- 1. product ---------- */}
           {step === "product" && (
-            <div className="mx-auto max-w-[1280px] px-4 py-8 lg:px-8 lg:py-12">
-              <h1 className="display text-[28px] lg:text-[40px]">{start === "upload" ? "What should we print your artwork on?" : "What are you designing?"}</h1>
-              <p className="mt-2 text-[16px] text-ink-3">Pick the packaging. You can change size and material later.</p>
-              <div className="mt-8 grid grid-cols-2 gap-4 md:grid-cols-3 lg:gap-6">
-                {products.map((p) => (
-                  <button key={p.slug} onClick={() => pick(p)} className="group text-left">
-                    <div className="aspect-square overflow-hidden rounded-[18px] bg-mist ring-blue transition group-hover:ring-2">
-                      {p.image_url && <img src={p.image_url} alt="" className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.04]" />}
+            <div>
+              {/* Hero: how do you want to start? */}
+              <section className="bg-hero relative overflow-hidden">
+                <div className="grid-floor" aria-hidden />
+                <div className="glow glow-v -right-20 top-0 h-80 w-80" aria-hidden />
+                <div className="relative mx-auto max-w-[1280px] px-4 pb-10 pt-8 lg:px-8 lg:pb-14 lg:pt-12">
+                  <div className="grid items-center gap-8 lg:grid-cols-[1.1fr_.9fr]">
+                    <div>
+                      <span className="inline-flex items-center gap-2 rounded-full border border-ink bg-white px-3 py-1 text-[13px]"><Sparkles className="h-3.5 w-3.5 text-blue" /> Design Studio</span>
+                      <h1 className="display mt-4 text-[30px] leading-[1.2] lg:text-[46px]">{start === "upload" ? "What should we print your artwork on?" : <>Create packaging<br />people want to pick up</>}</h1>
+                      <p className="mt-3 max-w-[48ch] text-[16px] text-ink-3">Choose how to start, pick your pack, and see it in 3D before we print.</p>
                     </div>
-                    <div className="mt-3 font-bold">{p.name}</div>
-                    <div className="text-sm text-ink-3">{p.category}</div>
-                  </button>
-                ))}
-              </div>
-              {/* full navigation on purpose: the studio picks its mode when it loads */}
-              <a href="/studio?start=service" className="mt-10 flex items-center gap-4 rounded-2xl bg-blue-soft p-5">
-                <PencilRuler className="h-6 w-6 shrink-0 text-blue" />
-                <span><b>No design yet?</b> <span className="text-ink-2">Our designers create it for you for {money(settings.design_service_fee, settings.currency)}.</span></span>
-              </a>
+                    <div className="relative hidden h-[240px] lg:block" aria-hidden>
+                      {[
+                        { src: "/media/img/pouch-kraft.webp", c: "left-[4%] top-[10%] w-[34%]", r: "-6deg", d: "0s" },
+                        { src: "/media/img/breadbag-loaf.webp", c: "left-[33%] top-0 w-[36%] z-10", r: "3deg", d: "1.2s" },
+                        { src: "/media/img/pouch-gold.webp", c: "right-[2%] top-[14%] w-[32%]", r: "7deg", d: "2.1s" },
+                      ].map((x) => (
+                        <img key={x.src} src={x.src} alt="" className={`float absolute aspect-[4/5] rounded-2xl border border-ink object-cover shadow-[4px_4px_0_#191919] ${x.c}`} style={{ ["--r" as any]: x.r, animationDelay: x.d }} />
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="mt-8 grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+                    {([
+                      { k: "template", t: "Use a template", s: "Ready-made, fully editable", icon: LayoutTemplate, tint: "#f3ecff" },
+                      { k: "scratch", t: "Start from scratch", s: "A blank canvas, your rules", icon: Plus, tint: "#e8f7ff" },
+                      { k: "upload", t: "Upload artwork", s: "Have a finished file?", icon: Upload, tint: "#fff7d6" },
+                    ] as const).map((o, i) => (
+                      <motion.button key={o.k} onClick={() => { setStartWith(o.k); if (o.k !== "upload") galleryRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }); }}
+                        initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.05 + i * 0.06 }}
+                        className={`shine relative flex min-h-[128px] flex-col items-start rounded-[16px] border border-ink p-4 text-left transition-all ${startWith === o.k ? "shadow-[4px_4px_0_#731eff] -translate-y-0.5" : "shadow-[3px_3px_0_#191919] hover:-translate-y-0.5"}`}
+                        style={{ background: o.tint }} aria-pressed={startWith === o.k}>
+                        <span className={`grid h-10 w-10 place-items-center rounded-xl border border-ink ${startWith === o.k ? "bg-blue text-white" : "bg-white"}`}><o.icon className="h-5 w-5" /></span>
+                        <span className="mt-auto pt-3 text-[16px] font-medium leading-tight lg:text-[18px]">{o.t}</span>
+                        <span className="text-[13px] text-ink-3">{o.s}</span>
+                        {startWith === o.k && <motion.span layoutId="startPick" className="absolute right-3 top-3 grid h-6 w-6 place-items-center rounded-full bg-ink text-white"><Check className="h-3.5 w-3.5" /></motion.span>}
+                      </motion.button>
+                    ))}
+                    {/* full navigation on purpose: the studio picks its mode when it loads */}
+                    <motion.a href="/studio?start=service" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.23 }}
+                      className="shine flex min-h-[128px] flex-col items-start rounded-[16px] border border-ink bg-ink p-4 text-white shadow-[3px_3px_0_#731eff] transition hover:-translate-y-0.5">
+                      <span className="grid h-10 w-10 place-items-center rounded-xl bg-white text-ink"><PencilRuler className="h-5 w-5" /></span>
+                      <span className="mt-auto pt-3 text-[16px] font-medium leading-tight lg:text-[18px]">We design it</span>
+                      <span className="text-[13px] text-white/60">From {money(settings.design_service_fee, settings.currency)}</span>
+                    </motion.a>
+                  </div>
+                </div>
+              </section>
+
+              {/* Pick the packaging */}
+              <section className="bg-dots">
+                <div className="mx-auto max-w-[1280px] px-4 py-10 lg:px-8 lg:py-14">
+                  <div className="flex flex-wrap items-end justify-between gap-3">
+                    <div>
+                      <div className="text-[13px] uppercase tracking-[.16em] text-blue">Step 1</div>
+                      <h2 className="sec-title mt-1">Pick your packaging</h2>
+                    </div>
+                    <span className="rounded-full border border-ink bg-white px-3 py-1 text-[13px]">
+                      Opens with: <b className="font-medium">{startWith === "template" ? "a template" : startWith === "scratch" ? "a blank canvas" : "your upload"}</b>
+                    </span>
+                  </div>
+                  <div className="mt-6 grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4 lg:gap-5">
+                    {products.map((p, i) => {
+                      const from = Math.min(...[p.unit_price, ...p.sizes.map((x) => Number(x.unit_price ?? p.unit_price))]);
+                      return (
+                        <motion.button key={p.slug} onClick={() => pick(p)} className="card-pop group text-left"
+                          initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.05 + i * 0.05, duration: 0.4 }}>
+                          <div className="relative aspect-square overflow-hidden border-b border-ink bg-mist">
+                            {p.image_url && <img src={p.image_url} alt="" className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.07] group-hover:rotate-[-1deg]" />}
+                            <span className="absolute left-2.5 top-2.5 rounded-full border border-ink bg-white px-2.5 py-0.5 text-[12px]">{p.category}</span>
+                            <span className="absolute inset-x-3 bottom-3 flex translate-y-3 items-center justify-center gap-1.5 rounded-lg bg-ink py-2 text-[13px] text-white opacity-0 transition group-hover:translate-y-0 group-hover:opacity-100">
+                              {startWith === "upload" ? "Upload artwork" : startWith === "scratch" ? "Open blank canvas" : "Start designing"} <ArrowRight className="h-3.5 w-3.5" />
+                            </span>
+                          </div>
+                          <div className="flex items-center justify-between gap-2 p-3 lg:p-4">
+                            <span className="min-w-0"><span className="block truncate text-[15px] font-medium">{p.name}</span><span className="block text-[13px] text-ink-3">From {money(from, settings.currency)} / {p.unit_label === "pc" ? "pc" : p.unit_label}</span></span>
+                            <span className="arrow-box hidden shrink-0 sm:grid"><ArrowRight className="h-4 w-4" /></span>
+                          </div>
+                        </motion.button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </section>
+
+              {/* Template gallery */}
+              <section ref={galleryRef} className="scroll-mt-28 border-y border-line bg-dieline">
+                <div className="mx-auto max-w-[1280px] px-4 py-10 lg:px-8 lg:py-14">
+                  <div className="text-[13px] uppercase tracking-[.16em] text-blue">Or start from a design</div>
+                  <h2 className="sec-title mt-1">Templates & blank canvas</h2>
+                  <p className="mt-2 max-w-[60ch] text-[15px] text-ink-3">Every template is fully editable: change the words, colours, fonts and add your logo. Or open a blank canvas and build it your way.</p>
+                  <div className="mt-6"><TemplateGallery products={products} business={profile?.business_name} onPick={(p, t) => { setStartWith(t === "blank" ? "scratch" : "template"); pick(p, true, t); }} /></div>
+                </div>
+              </section>
+
+              {/* Bag types & materials */}
+              <section className="bg-white">
+                <div className="mx-auto max-w-[1280px] px-4 py-10 lg:px-8 lg:py-14">
+                  <div className="text-[13px] uppercase tracking-[.16em] text-blue">Not sure what you need?</div>
+                  <h2 className="sec-title mt-1">Bag types brands use</h2>
+                  <div className="no-scrollbar -mx-4 mt-6 flex snap-x gap-4 overflow-x-auto px-4 pb-2 lg:mx-0 lg:grid lg:grid-cols-4 lg:overflow-visible lg:px-0">
+                    {BAG_TYPES.map((b) => {
+                      const p = products.find((x) => x.slug === b.slug);
+                      return (
+                        <button key={b.name} disabled={!p} onClick={() => p && pick(p)} className="tile group w-[70%] shrink-0 snap-start text-left sm:w-[44%] lg:w-auto">
+                          <div className="aspect-[4/3] overflow-hidden rounded-t-[11px] bg-mist"><img src={b.img} alt={b.name} loading="lazy" className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.06]" /></div>
+                          <div className="p-3.5">
+                            <div className="flex items-center justify-between gap-2"><span className="text-[16px] font-medium">{b.name}</span><ArrowRight className="h-4 w-4 shrink-0 text-ink-3 transition group-hover:translate-x-0.5 group-hover:text-ink" /></div>
+                            <div className="text-[13px] text-ink-3">{b.use}</div>
+                            <ul className="mt-2.5 flex flex-wrap gap-1.5">{b.points.map((x) => <li key={x} className="rounded-md bg-lilac px-2 py-0.5 text-[12px] text-ink-2">{x}</li>)}</ul>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <h2 className="sec-title mt-12">Materials & finishes</h2>
+                  <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-7">
+                    {MATERIALS.map((m) => (
+                      <div key={m.name} className="tile group overflow-hidden">
+                        <div className="shine h-20 border-b border-[#c9c6d1]" style={{ background: m.swatch }} />
+                        <div className="p-3">
+                          <div className="text-[14px] font-medium">{m.name}</div>
+                          <div className="text-[12px] leading-snug text-ink-3">{m.feel}</div>
+                          <div className="mt-1.5 text-[12px] leading-snug text-ink-2">Best for: {m.best}</div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </section>
             </div>
           )}
 
@@ -318,7 +438,7 @@ function Studio() {
                 </div>
               )}
               <div className={restored ? "h-[calc(100%-36px)]" : "h-full"}>
-                <Editor key={`${product.slug}-${editorKey}`} product={product} initial={json} brand={brand} apiRef={apiRef} onChange={setJson} startTool={start === "upload" ? "uploads" : undefined} />
+                <Editor key={`${product.slug}-${editorKey}`} product={product} initial={json} brand={brand} apiRef={apiRef} onChange={setJson} startTemplate={tpl} startTool={startWith === "upload" ? "uploads" : tpl === "blank" ? "text" : undefined} />
               </div>
             </div>
           )}
