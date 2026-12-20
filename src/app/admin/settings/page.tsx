@@ -75,7 +75,9 @@ function SettingsPage() {
       if (which !== "public") {
         const { id: _id, updated_at: _u, internal_secret: _i, ...row } = sec as any;
         const trimmed = Object.fromEntries(Object.entries(row).map(([k, v]) => [k, typeof v === "string" ? v.trim() || null : v]));
-        if (!trimmed.email_from) trimmed.email_from = "V Brand Packaging <onboarding@resend.dev>";
+        if (!trimmed.email_provider) trimmed.email_provider = "gmail";
+        if (typeof trimmed.smtp_pass === "string") trimmed.smtp_pass = trimmed.smtp_pass.replace(/\s+/g, "");
+        if (!trimmed.email_from || (trimmed.email_provider === "gmail" && /resend\.dev/.test(String(trimmed.email_from)))) trimmed.email_from = `${s!.business_name || "V Brand Packaging"} <${trimmed.smtp_user || "onboarding@resend.dev"}>`;
         const { error } = await supabase.from("vb_secure_settings").update(trimmed).eq("id", 1);
         if (error) throw error;
       }
@@ -94,7 +96,7 @@ function SettingsPage() {
     if (!res.length) return toast.error("Add an alert email first");
     const failed = res.find((x: any) => x.status === "failed");
     if (failed) return toast.error(`Email failed: ${failed.error}`);
-    if (res.some((x: any) => x.status === "skipped")) return toast.error("Add your Resend API key to send emails");
+    if (res.some((x: any) => x.status === "skipped")) return toast.error("Add your Gmail address and app password (or a Resend key) first");
     toast.success(`Test email sent to ${res.map((x: any) => x.to).join(", ")}`);
   }
   async function testMpesa() {
@@ -166,11 +168,42 @@ function SettingsPage() {
         {tab === "email" && (
           <div className="space-y-4">
             <Field label="Send new-order alerts to" hint="Separate several addresses with commas. New orders, payments and sign-ups go here."><input className="input" value={emails} onChange={(e) => setEmails(e.target.value)} placeholder="orders@vbrand.co.ke, owner@gmail.com" /></Field>
-            <div className="rounded-2xl bg-mist p-4 text-sm text-ink-2">
-              Emails are sent with <b>Resend</b> (free for 3,000 emails a month). Create an account at resend.com, copy an API key and paste it below. To send from your own address (e.g. orders@vbrand.co.ke) verify your domain in Resend; until then, test emails only reach the email you signed up to Resend with.
+            <div className="rounded-2xl border border-ink bg-white p-4 shadow-[3px_3px_0_#191919]">
+              <div className="text-sm font-medium">What gets sent automatically</div>
+              <ul className="mt-2 grid gap-1.5 text-sm text-ink-2 sm:grid-cols-2">
+                {["6-digit code to confirm a new account", "Sign-in code and password-reset code", "Welcome email after sign-up", "Design request received, with the brief", "Order received and payment confirmed", "Every production stage update"].map((t) => <li key={t} className="flex gap-2"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-ok" />{t}</li>)}
+              </ul>
             </div>
-            <Field label="Resend API key"><Secret value={sec.resend_api_key || ""} onChange={(v) => setSecure("resend_api_key", v)} placeholder="re_..." /></Field>
-            <Field label="Send emails from" hint='Format: Name <address@yourdomain.com>'><input className="input" value={sec.email_from || ""} onChange={(e) => setSecure("email_from", e.target.value)} /></Field>
+            <div className="flex gap-2">
+              {[["gmail", "Gmail account"], ["resend", "Resend"]].map(([id, label]) => (
+                <button key={id} type="button" onClick={() => setSecure("email_provider", id)} className={`rounded-full border border-ink px-4 py-2 text-sm ${(sec.email_provider || "gmail") === id ? "bg-ink text-white" : "bg-white hover:bg-mist"}`}>{label}</button>
+              ))}
+            </div>
+            {(sec.email_provider || "gmail") === "gmail" ? (
+              <>
+                <div className="rounded-2xl bg-mist p-4 text-sm text-ink-2">
+                  Sends from your Gmail inbox to any customer. Free, up to about 500 emails a day.
+                  <ol className="mt-2 list-decimal space-y-1 pl-5">
+                    <li>Sign in to the Gmail account at <b>myaccount.google.com</b> and turn on <b>2-Step Verification</b>.</li>
+                    <li>Open <b>myaccount.google.com/apppasswords</b>, type a name such as "VBrand site" and press Create.</li>
+                    <li>Copy the 16-letter app password and paste it below. Your normal Gmail password won&apos;t work here.</li>
+                  </ol>
+                </div>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <Field label="Gmail address"><input className="input" type="email" value={sec.smtp_user || ""} onChange={(e) => setSecure("smtp_user", e.target.value)} placeholder="vbrand.africa@gmail.com" /></Field>
+                  <Field label="App password" hint="16 letters, spaces are fine"><Secret value={sec.smtp_pass || ""} onChange={(v) => setSecure("smtp_pass", v)} placeholder="abcd efgh ijkl mnop" /></Field>
+                </div>
+                <Field label="Sender name" hint='What customers see, e.g. V Brand Packaging <vbrand.africa@gmail.com>'><input className="input" value={sec.email_from || ""} onChange={(e) => setSecure("email_from", e.target.value)} /></Field>
+              </>
+            ) : (
+              <>
+                <div className="rounded-2xl bg-mist p-4 text-sm text-ink-2">
+                  <b>Resend</b> is free for 3,000 emails a month. Create an account at resend.com and copy an API key. Verify your own domain in Resend (e.g. orders@vbrand.co.ke); until then emails only reach the address you signed up to Resend with.
+                </div>
+                <Field label="Resend API key"><Secret value={sec.resend_api_key || ""} onChange={(v) => setSecure("resend_api_key", v)} placeholder="re_..." /></Field>
+                <Field label="Send emails from" hint='Format: Name <address@yourdomain.com>'><input className="input" value={sec.email_from || ""} onChange={(e) => setSecure("email_from", e.target.value)} /></Field>
+              </>
+            )}
             <SaveBar which="both" extra={<button className="btn btn-line" onClick={testEmail} disabled={!!busy}>{busy === "email" && <Spinner />} Send test email</button>} />
           </div>
         )}

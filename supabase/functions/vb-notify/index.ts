@@ -69,20 +69,20 @@ Deno.serve(async (req) => {
           kind: "admin_order", to: admins, orderId: o.id, once: true, secure, replyTo: o.customer_email,
           subject: `New ${o.kind === "print" ? "print order" : o.kind === "download" ? "design purchase" : "design request"} ${o.order_no} — ${money(o.total, cur)}`,
           html: layout({
-            brand, title: `New order ${o.order_no}`,
+            brand, title: o.kind === "design_service" ? `New design request ${o.order_no}` : `New order ${o.order_no}`,
             intro: `${esc2(o.customer_name || "A customer")} ${o.business_name ? `(${esc2(o.business_name)}) ` : ""}just placed an order. Payment: <b>${esc2(String(o.payment_status).replace("_", " "))}</b>.`,
-            body: orderTable(o, cur) + customerTable(o) + (o.print_file_url ? `<p style="margin:14px 0 0;font-size:13px"><a href="${esc2(o.print_file_url)}" style="color:#0b3aa4;font-weight:700">Download print file</a></p>` : ""),
+            body: orderTable(o, cur) + customerTable(o) + (o.print_file_url ? `<p style="margin:14px 0 0;font-size:13px"><a href="${esc2(o.print_file_url)}" style="color:#731eff;font-weight:700">Download print file</a></p>` : ""),
             cta: { label: "Open in admin", url: link(`/admin/orders?o=${o.id}`) },
           }),
         });
         const custRes = o.customer_email ? await sendEmail({
           kind: "customer_order", to: [o.customer_email], orderId: o.id, once: true, secure, replyTo,
-          subject: `We've received your order ${o.order_no}`,
+          subject: o.kind === "design_service" ? `Design request received — ${o.order_no}` : `We've received your order ${o.order_no}`,
           html: layout({
-            brand, title: `Order ${o.order_no} received`,
-            intro: due > 0 ? `Thank you! To start production please complete payment of <b>${money(due, cur)}</b>. You can pay from your order page anytime.` :
+            brand, title: o.kind === "design_service" ? "Your design request is in" : `Order ${o.order_no} received`,
+            intro: o.kind === "design_service" ? (due > 0 ? `Thanks for your brief! Pay the design fee of <b>${money(due, cur)}</b> and our designers start right away. You'll get a first draft to approve, usually within 2 working days.` : "Thanks for your brief! Our designers are on it and will send you a first draft to approve, usually within 2 working days.") : due > 0 ? `Thank you! To start production please complete payment of <b>${money(due, cur)}</b>. You can pay from your order page anytime.` :
               o.kind === "download" ? "Your design is ready to download from your account." : "Thank you! Our team is reviewing your artwork and will update you at every stage.",
-            body: orderTable(o, cur),
+            body: orderTable(o, cur) + (o.kind === "design_service" && o.brief ? `<p style="margin:16px 0 0;font-size:13px;color:#46506a"><b>Your brief</b><br>${esc2(o.brief).slice(0, 600)}</p>` : ""),
             cta: { label: due > 0 ? "Pay & track order" : "Track your order", url: link(`/orders/${o.id}`) },
           }),
         }) : [];

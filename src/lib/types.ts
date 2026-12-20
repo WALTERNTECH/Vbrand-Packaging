@@ -62,6 +62,11 @@ export type SecureSettings = {
   mpesa_passkey: string | null;
   resend_api_key: string | null;
   email_from: string;
+  email_provider?: "gmail" | "resend";
+  smtp_host?: string | null;
+  smtp_port?: number | null;
+  smtp_user?: string | null;
+  smtp_pass?: string | null;
   admin_setup_code: string;
   canva_client_secret?: string | null;
 };

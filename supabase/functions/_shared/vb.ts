@@ -1,5 +1,6 @@
 // Shared helpers for V Brand edge functions (copied into each function folder on deploy).
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.49.4";
+import nodemailer from "npm:nodemailer@6.9.16";
 
 export const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -68,11 +69,11 @@ const esc = (s: unknown) =>
 // ---------- Branded email layout ----------
 export function layout(opts: { title: string; intro: string; body?: string; cta?: { label: string; url: string }; footer?: string; brand?: string }) {
   const brand = esc(opts.brand || "V Brand Packaging");
-  return `<!doctype html><html><body style="margin:0;background:#f4f6fb;font-family:Inter,Segoe UI,Arial,sans-serif;color:#0b1530">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f6fb;padding:32px 12px"><tr><td align="center">
+  return `<!doctype html><html><body style="margin:0;background:#f3efff;font-family:Poppins,Segoe UI,Arial,sans-serif;color:#0b1530">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f3efff;padding:32px 12px"><tr><td align="center">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:16px;overflow:hidden;border:1px solid #e6e9f2">
-<tr><td style="background:#0b3aa4;padding:22px 28px">
-  <span style="font-size:22px;font-weight:900;letter-spacing:-0.5px;color:#ffffff">V<span style="color:#f5b800">Brand</span></span>
+<tr><td style="background:#191919;padding:22px 28px;border-bottom:4px solid #731eff">
+  <span style="font-size:24px;font-weight:700;letter-spacing:-0.5px;color:#ffffff">vbrand<span style="color:#f5b800">.</span></span>
   <span style="font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#c9d6ff;margin-left:8px">Packaging</span>
 </td></tr>
 <tr><td style="padding:30px 28px 8px">
@@ -80,7 +81,7 @@ export function layout(opts: { title: string; intro: string; body?: string; cta?
   <p style="margin:0;font-size:15px;line-height:1.6;color:#46506a">${opts.intro}</p>
 </td></tr>
 ${opts.body ? `<tr><td style="padding:18px 28px 0">${opts.body}</td></tr>` : ""}
-${opts.cta ? `<tr><td style="padding:26px 28px 6px"><a href="${esc(opts.cta.url)}" style="display:inline-block;background:#0b3aa4;color:#ffffff;text-decoration:none;font-weight:700;font-size:14px;padding:14px 26px;border-radius:10px">${esc(opts.cta.label)}</a></td></tr>` : ""}
+${opts.cta ? `<tr><td style="padding:26px 28px 6px"><a href="${esc(opts.cta.url)}" style="display:inline-block;background:#731eff;color:#ffffff;text-decoration:none;font-weight:700;font-size:14px;padding:14px 26px;border-radius:999px">${esc(opts.cta.label)}</a></td></tr>` : ""}
 <tr><td style="padding:28px;font-size:12px;line-height:1.6;color:#8a93ab;border-top:1px solid #eef0f6;margin-top:24px">
   ${opts.footer ? esc(opts.footer) + "<br>" : ""}${brand} · Growing together. Printing the future.
 </td></tr>
@@ -134,8 +135,13 @@ export async function sendEmail(args: {
   secure: Record<string, any>;
   replyTo?: string | null;
 }) {
-  const key = args.secure?.resend_api_key || Deno.env.get("RESEND_API_KEY");
-  const from = args.secure?.email_from || "V Brand Packaging <onboarding@resend.dev>";
+  const sec = args.secure || {};
+  const smtpUser = String(sec.smtp_user || "").trim(), smtpPass = String(sec.smtp_pass || "").replace(/\s+/g, "");
+  const useSmtp = sec.email_provider !== "resend" && !!smtpUser && !!smtpPass;
+  const key = useSmtp ? "smtp" : sec.resend_api_key || Deno.env.get("RESEND_API_KEY");
+  const from = sec.email_from || "V Brand Packaging <onboarding@resend.dev>";
+  const senderName = (from.match(/^\s*"?([^"<]+?)"?\s*</)?.[1] || "V Brand Packaging").trim();
+  const mailer = useSmtp ? smtpTransport(sec, smtpUser, smtpPass) : null;
   const results: { to: string; status: string; error?: string }[] = [];
   for (const raw of args.to) {
     const to = (raw || "").trim().toLowerCase();
@@ -147,11 +153,17 @@ export async function sendEmail(args: {
       if (prior && prior.length) { results.push({ to, status: "duplicate" }); continue; }
     }
     if (!key) {
-      await db.from("vb_email_log").insert({ kind: args.kind, to_email: to, subject: args.subject, order_id: args.orderId ?? null, status: "skipped", error: "No Resend API key configured in Admin → Settings → Email" });
+      await db.from("vb_email_log").insert({ kind: args.kind, to_email: to, subject: args.subject, order_id: args.orderId ?? null, status: "skipped", error: "No email account set up in Admin → Settings → Email" });
       results.push({ to, status: "skipped" });
       continue;
     }
     try {
+      if (mailer) {
+        const info = await mailer.sendMail({ from: { name: senderName, address: smtpUser }, to, subject: args.subject, html: args.html, ...(args.replyTo ? { replyTo: args.replyTo } : {}) });
+        await db.from("vb_email_log").insert({ kind: args.kind, to_email: to, subject: args.subject, order_id: args.orderId ?? null, status: "sent", provider_id: info?.messageId ?? null });
+        results.push({ to, status: "sent" });
+        continue;
+      }
       const r = await fetch("https://api.resend.com/emails", {
         method: "POST",
         headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
@@ -174,4 +186,16 @@ export function adminRecipients(settings: Record<string, any>) {
   const list: string[] = Array.isArray(settings?.notify_emails) ? settings.notify_emails : [];
   const all = [...list, settings?.support_email].filter(Boolean) as string[];
   return [...new Set(all.map((e) => e.trim().toLowerCase()))];
+}
+
+// Gmail (or any SMTP mailbox). Supabase blocks ports 25/587, so 465 with TLS is used.
+function smtpTransport(sec: Record<string, any>, user: string, pass: string) {
+  const host = String(sec.smtp_host || "smtp.gmail.com").trim();
+  const port = Number(sec.smtp_port) === 587 ? 465 : Number(sec.smtp_port) || 465;
+  return nodemailer.createTransport({ host, port, secure: port === 465, auth: { user, pass }, connectionTimeout: 15000, greetingTimeout: 10000 });
+}
+
+/** True when either Gmail/SMTP or Resend can send. */
+export function emailReady(sec: Record<string, any>) {
+  return (sec?.email_provider !== "resend" && !!sec?.smtp_user && !!sec?.smtp_pass) || !!sec?.resend_api_key || !!Deno.env.get("RESEND_API_KEY");
 }
