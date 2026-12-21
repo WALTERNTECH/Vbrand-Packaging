@@ -36,7 +36,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
     return () => { document.body.style.overflow = prev; };
   }, [menu]);
 
-  if (path.startsWith("/admin") || path.startsWith("/canva/")) return <>{children}</>;
+  if (path === "/" || path.startsWith("/admin") || path.startsWith("/canva/")) return <>{children}</>;
   const inStudio = path.startsWith("/studio");
   const active = (href: string) => href.split("?")[0] !== "/studio" && path.startsWith(href.split("?")[0]);
   const wa = waLink(settings.whatsapp || settings.phone, "Hello V Brand, I'd like to order packaging.");
