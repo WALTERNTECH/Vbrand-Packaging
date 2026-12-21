@@ -2,161 +2,107 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import {
-  ArrowRight, BadgeCheck, ChevronDown, Coffee, Croissant, Cylinder, Factory, Mail, MapPin, Menu, PaintRoller,
-  Phone, Play, Printer, ShoppingCart, Sprout, UserRound, X,
-} from "lucide-react";
+import { ArrowRight, Cake, Check, ChevronDown, Coffee, Cylinder, Factory, Mail, MapPin, Menu, PaintRoller, Phone, Printer, ShoppingCart, Sprout, X } from "lucide-react";
 import { useApp } from "@/lib/store";
-import LazyVideo from "@/components/LazyVideo";
-import BrandLogo, { BrandMark } from "@/components/landing/BrandLogo";
-import { CONTACT, LANDING_PROCESS, LANDING_PRODUCTS, type LandingItem } from "@/lib/landing";
+import BrandLogo from "@/components/landing/BrandLogo";
+import { CONTACT, LANDING_PRODUCTS, type LandingItem } from "@/lib/landing";
+import { fira, firaCond, script } from "./landing-fonts";
 
-const NAVY = "#0a2a6e";
-const fade = { initial: { opacity: 0, y: 22 }, whileInView: { opacity: 1, y: 0 }, viewport: { once: true, margin: "-60px" }, transition: { duration: 0.55, ease: [0.22, 1, 0.36, 1] } } as const;
+// Colours sampled from the client's mockup.
+const NAVY = "#012056";
 
 const MENU: { label: string; href?: string; items?: { label: string; href: string }[] }[] = [
   { label: "Home", href: "/" },
-  { label: "About Us", items: [{ label: "Our capabilities", href: "#about" }, { label: "Industries we serve", href: "#industries" }, { label: "See us at work", href: "#gallery" }] },
-  { label: "Our Products", items: [{ label: "All products & prices", href: "/shop" }, ...LANDING_PRODUCTS.map((p) => ({ label: p.name, href: p.href }))] },
-  { label: "Our Services", items: [{ label: "Design your pack online", href: "/studio" }, { label: "Upload your artwork", href: "/studio?start=upload" }, { label: "We design it for you", href: "/studio?start=service" }, { label: "Track an order", href: "/orders" }] },
-  { label: "Industries", href: "#industries" },
-  { label: "Our Gallery", href: "#gallery" },
+  { label: "About Us", items: [{ label: "Our Printing Capabilities", href: "#capabilities" }, { label: "Industries We Serve", href: "#industries" }, { label: "Contact Us", href: "#contact" }] },
+  { label: "Our Products", items: [{ label: "All Products", href: "/shop" }, ...LANDING_PRODUCTS.map((p) => ({ label: p.name, href: p.href }))] },
+  { label: "Our Services", items: [{ label: "Design Studio", href: "/studio" }, { label: "Upload Artwork", href: "/studio?start=upload" }, { label: "Design Service", href: "/studio?start=service" }, { label: "Track Order", href: "/orders" }] },
+  { label: "Industries", items: ["Bakeries", "Food & Beverages", "Retail", "Manufacturing", "Agriculture"].map((n) => ({ label: n, href: "#industries" })) },
+  { label: "Our Gallery", href: "#products" },
   { label: "Contact Us", href: "#contact" },
 ];
+const PRINTING = [{ name: ["Screen", "Printing"], icon: PaintRoller }, { name: ["Flexographic", "Printing"], icon: Cylinder }, { name: ["Digital", "Printing"], icon: Printer }];
+const INDUSTRIES = [{ name: ["Bakeries"], icon: Cake }, { name: ["Food &", "Beverages"], icon: Coffee }, { name: ["Retail"], icon: ShoppingCart }, { name: ["Manufacturing"], icon: Factory }, { name: ["Agriculture"], icon: Sprout }];
 
-const PRINTING = [
-  { name: ["Screen", "Printing"], icon: PaintRoller },
-  { name: ["Flexographic", "Printing"], icon: Cylinder },
-  { name: ["Digital", "Printing"], icon: Printer },
-];
-const INDUSTRIES = [
-  { name: "Bakeries", icon: Croissant },
-  { name: "Food & Beverages", icon: Coffee },
-  { name: "Retail", icon: ShoppingCart },
-  { name: "Manufacturing", icon: Factory },
-  { name: "Agriculture", icon: Sprout },
-];
-const HERO_PACKS = [
-  { img: "/media/img/breadbag-loaf.webp", r: -6, y: 18 },
-  { img: "/media/img/pouch-kraft.webp", r: 3, y: -6 },
-  { img: "/media/img/printed-rolls.webp", r: -2, y: 26 },
-  { img: "/media/img/pouch-silver.webp", r: 5, y: 4 },
-];
+const up = { initial: { opacity: 0, y: 18 }, whileInView: { opacity: 1, y: 0 }, viewport: { once: true, margin: "-40px" }, transition: { duration: 0.5 } } as const;
 
-function Seal() {
+function Btn({ href, children, dark = false, size = "md", target }: { href: string; children: React.ReactNode; dark?: boolean; size?: "sm" | "md" | "lg"; target?: string }) {
+  const s = { sm: "h-[36px] px-4 text-[15px] rounded-[9px]", md: "h-[42px] px-5 text-[16px] rounded-[10px]", lg: "h-[50px] px-7 text-[19px] rounded-[13px]" }[size];
   return (
-    <motion.div initial={{ scale: 0, rotate: -40 }} animate={{ scale: 1, rotate: -8 }} transition={{ delay: 0.7, type: "spring", stiffness: 160, damping: 12 }}
-      className="absolute -top-2 right-1 z-20 h-[104px] w-[104px] lg:-top-6 lg:right-2 lg:h-[150px] lg:w-[150px]">
-      <svg viewBox="0 0 160 160" className="h-full w-full drop-shadow-[0_10px_18px_rgba(0,0,0,.35)]" aria-hidden>
-        <defs><linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#ffe27a" /><stop offset=".5" stopColor="#f5b800" /><stop offset="1" stopColor="#b77d00" /></linearGradient></defs>
-        <path d="M80 4l12 10 15-4 6 14 15 3-1 15 12 9-7 13 7 13-12 9 1 15-15 3-6 14-15-4-12 10-12-10-15 4-6-14-15-3 1-15-12-9 7-13-7-13 12-9-1-15 15-3 6-14 15 4z" fill="url(#gold)" />
-        <circle cx="80" cy="80" r="56" fill={NAVY} stroke="#ffe27a" strokeWidth="3" />
-      </svg>
-      <div className="absolute inset-0 grid place-items-center text-center leading-none">
-        <div>
-          <div className="text-[30px] font-[800] text-[#ffc21a] lg:text-[44px]">11+</div>
-          <div className="text-[13px] font-semibold text-white lg:text-[18px]">Years</div>
-          <div className="mt-0.5 text-[8px] font-medium tracking-wide text-[#ffe27a] lg:text-[11px]">of Excellence</div>
-        </div>
+    <a href={href} target={target} rel={target ? "noreferrer" : undefined}
+      className={`inline-flex items-center gap-2 font-semibold transition hover:brightness-110 active:translate-y-px ${s} ${dark ? "bg-[#032250] text-white" : "bg-[#fec300] text-[#0b1d45]"}`}>
+      {children} <ArrowRight className={size === "lg" ? "h-5 w-5" : "h-4 w-4"} strokeWidth={2.5} />
+    </a>
+  );
+}
+
+function Title({ children, sub }: { children: React.ReactNode; sub: string }) {
+  return (
+    <div className="border-l-[5px] border-[#fec300] pl-4">
+      <h2 className="text-[28px] font-bold leading-[1.05] text-[#0b1d45] lg:text-[30px]">{children}</h2>
+      <p className="mt-2 text-[15px] leading-snug text-[#1f2d4f] lg:text-[16px]">{sub}</p>
+    </div>
+  );
+}
+
+function Card({ p }: { p: LandingItem }) {
+  return (
+    <Link href={p.href} className="group block overflow-hidden rounded-[8px] bg-white shadow-[0_4px_14px_-6px_rgba(1,32,86,.35)] transition hover:-translate-y-1 hover:shadow-[0_12px_24px_-10px_rgba(1,32,86,.5)]">
+      <div className="aspect-[191/136] overflow-hidden bg-white">
+        {p.video
+          ? <video src={p.video} poster={p.img} autoPlay muted loop playsInline className="h-full w-full object-cover" />
+          : <img src={p.img} alt={p.name} loading="lazy" className="h-full w-full object-cover transition duration-500 group-hover:scale-105" />}
       </div>
-    </motion.div>
+      <div className="flex h-[36px] items-center justify-center whitespace-nowrap bg-[#0d2a66] px-1 text-[14px] font-semibold text-white sm:text-[16px] xl:text-[17px]">{p.name}</div>
+    </Link>
   );
 }
 
-function BoxArt() {
-  return (
-    <svg viewBox="0 0 200 160" className="h-full w-full" aria-hidden>
-      <defs><linearGradient id="kraft" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#e2b98a" /><stop offset="1" stopColor="#b98551" /></linearGradient></defs>
-      {[[22, 70, 0.9], [96, 54, 1], [60, 96, 1.1]].map(([x, y, s], i) => (
-        <g key={i} transform={`translate(${x} ${y}) scale(${s})`}>
-          <path d="M0 18l36-18 36 18-36 18z" fill="#f0cfa6" />
-          <path d="M0 18v40l36 18V36z" fill="url(#kraft)" />
-          <path d="M72 18v40L36 76V36z" fill="#a87443" />
-          <path d="M18 9l36 18" stroke="#8d5e33" strokeWidth="1.5" opacity=".5" />
-        </g>
-      ))}
-    </svg>
-  );
-}
-
-function ProductCard({ p, i }: { p: LandingItem; i: number }) {
-  const [play, setPlay] = useState(false);
-  return (
-    <motion.div {...fade} transition={{ ...fade.transition, delay: i * 0.06 }}>
-      <Link href={p.href} onMouseEnter={() => setPlay(true)} onMouseLeave={() => setPlay(false)}
-        className="group relative block overflow-hidden rounded-[14px] border border-[#d9e2f5] bg-white shadow-[0_10px_30px_-18px_rgba(10,42,110,.55)] transition hover:-translate-y-1 hover:shadow-[0_18px_40px_-18px_rgba(10,42,110,.7)]">
-        <div className="relative aspect-[4/3.4] overflow-hidden bg-[linear-gradient(160deg,#f3f7ff,#dfe8fb)]">
-          {p.img ? <img src={p.img} alt="" loading="lazy" className="h-full w-full object-cover transition duration-700 group-hover:scale-105" /> : <div className="h-full w-full p-4"><BoxArt /></div>}
-          {play && p.video && <video src={p.video} autoPlay muted loop playsInline className="absolute inset-0 h-full w-full object-cover" />}
-          {p.video && (
-            <button type="button" aria-label={`Play ${p.name} video`} onClick={(e) => { e.preventDefault(); setPlay(!play); }}
-              className="absolute bottom-2 right-2 grid h-8 w-8 place-items-center rounded-full bg-white/90 text-[#0a2a6e] shadow transition group-hover:scale-110">
-              {play ? <X className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5 fill-current" />}
-            </button>
-          )}
-        </div>
-        <div className="bg-[#0a2a6e] whitespace-nowrap px-1 py-2.5 text-center text-[12.5px] font-semibold text-white transition group-hover:bg-[#1e4fd8] sm:text-[14px]">{p.name}</div>
-      </Link>
-    </motion.div>
-  );
-}
+const WaIcon = ({ className }: { className: string }) => (
+  <svg viewBox="0 0 24 24" className={className} aria-hidden><path fill="currentColor" d="M12 2a10 10 0 00-8.6 15.1L2 22l5-1.3A10 10 0 1012 2zm0 18.2a8.2 8.2 0 01-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1112 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 01-3.3-2.9c-.2-.4.3-.4.8-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 00-.7.3 3 3 0 00-.9 2.2 5.2 5.2 0 001.1 2.7 11.8 11.8 0 004.5 4c1.7.7 2.3.8 3.2.6a2.7 2.7 0 001.8-1.3 2.2 2.2 0 00.2-1.3c-.1-.1-.3-.2-.5-.3z" /></svg>
+);
 
 export default function Home() {
-  const settings = useApp((s) => s.settings);
-  const session = useApp((s) => s.session);
   const openAuth = useApp((s) => s.openAuth);
+  const session = useApp((s) => s.session);
   const [drawer, setDrawer] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
-  const [scrolled, setScrolled] = useState(false);
-  const email = settings.support_email || "vbrand.africa@gmail.com";
-  const wa = `https://wa.me/${CONTACT.wa}?text=${encodeURIComponent("Hello VBrand, I'd like a quotation for packaging.")}`;
-
-  useEffect(() => {
-    const on = () => setScrolled(window.scrollY > 40);
-    on(); window.addEventListener("scroll", on, { passive: true });
-    return () => window.removeEventListener("scroll", on);
-  }, []);
+  const wa = `https://wa.me/${CONTACT.wa}?text=${encodeURIComponent("Hello VBrand, I'd like a quotation.")}`;
   useEffect(() => { document.body.style.overflow = drawer ? "hidden" : ""; return () => { document.body.style.overflow = ""; }; }, [drawer]);
 
   return (
-    <div className="min-h-dvh overflow-x-hidden bg-white text-[#0b1530]">
-      {/* Contact bar */}
-      <div className="bg-[#0a2a6e] text-white">
-        <div className="mx-auto flex h-9 max-w-[1320px] items-center gap-4 px-4 text-[12px] lg:h-10 lg:px-8 lg:text-[14px]">
-          <a href={`tel:${CONTACT.tel}`} className="flex items-center gap-1.5 font-medium"><Phone className="h-3.5 w-3.5" />{CONTACT.phone}</a>
-          <span className="hidden opacity-40 sm:inline">|</span>
-          <a href={`mailto:${email}`} className="hidden items-center gap-1.5 sm:flex"><Mail className="h-3.5 w-3.5" />{email}</a>
-          <span className="hidden opacity-40 md:inline">|</span>
-          <span className="hidden items-center gap-1.5 md:flex"><MapPin className="h-3.5 w-3.5" />{CONTACT.city}</span>
-          <span className="ml-auto hidden font-semibold italic lg:block">Crafting Packaging that Elevates your Brands.</span>
-          <span className="ml-auto flex items-center gap-1.5 sm:hidden"><MapPin className="h-3.5 w-3.5" />Nairobi</span>
+    <div className={`${fira.className} ${firaCond.variable} ${script.variable} min-h-dvh overflow-x-hidden bg-white text-[#0b1d45]`}>
+      {/* Top bar */}
+      <div style={{ background: NAVY }} className="text-white">
+        <div className="mx-auto flex h-9 max-w-[1536px] items-center px-4 text-[13px] lg:h-10 lg:px-10 lg:text-[16px]">
+          <a href={`tel:${CONTACT.tel}`} className="flex items-center gap-2 font-medium"><Phone className="h-4 w-4 fill-white" strokeWidth={0} />{CONTACT.phone}</a>
+          <span className="mx-4 hidden opacity-70 sm:block">|</span>
+          <a href={`mailto:${CONTACT.email}`} className="hidden items-center gap-2 sm:flex"><Mail className="h-4 w-4" />{CONTACT.email}</a>
+          <span className="mx-4 hidden opacity-70 md:block">|</span>
+          <span className="hidden items-center gap-2 md:flex"><MapPin className="h-4 w-4 fill-white text-[#012056]" />{CONTACT.city}</span>
+          <span className="ml-auto hidden font-semibold italic xl:block">{CONTACT.tagline}</span>
+          <span className="ml-auto flex items-center gap-1.5 sm:hidden"><MapPin className="h-3.5 w-3.5 fill-white text-[#012056]" />{CONTACT.city}</span>
         </div>
       </div>
 
       {/* Header */}
-      <header className={`sticky top-0 z-40 bg-white transition-shadow ${scrolled ? "shadow-[0_6px_24px_-12px_rgba(10,42,110,.45)]" : ""}`}>
-        <div className="mx-auto flex h-16 max-w-[1320px] items-center gap-4 px-4 lg:h-[76px] lg:px-8">
-          <Link href="/" aria-label="VBrand home" className="shrink-0"><BrandLogo /></Link>
-          <nav className="mx-auto hidden items-center gap-6 xl:flex" aria-label="Main">
+      <header className="sticky top-0 z-40 bg-white shadow-[0_2px_10px_-6px_rgba(1,32,86,.4)]">
+        <div className="mx-auto flex h-[64px] max-w-[1536px] items-center gap-4 px-4 lg:h-[75px] lg:px-10">
+          <Link href="/" aria-label="VBrand home" className="relative z-10 shrink-0"><BrandLogo /></Link>
+          <nav className="ml-auto mr-6 hidden items-center gap-9 xl:flex" aria-label="Main">
             {MENU.map((m) => m.items ? (
               <div key={m.label} className="group relative">
-                <button className="flex items-center gap-1 py-6 text-[15px] font-medium hover:text-[#1e4fd8]">{m.label}<ChevronDown className="h-4 w-4 transition group-hover:rotate-180" /></button>
-                <div className="invisible absolute left-1/2 top-full w-60 -translate-x-1/2 translate-y-2 rounded-xl border border-[#d9e2f5] bg-white p-2 opacity-0 shadow-[0_18px_40px_-16px_rgba(10,42,110,.5)] transition group-hover:visible group-hover:translate-y-0 group-hover:opacity-100">
-                  {m.items.map((it) => <Link key={it.label} href={it.href} className="block rounded-lg px-3 py-2 text-[14px] hover:bg-[#eef3ff] hover:text-[#1e4fd8]">{it.label}</Link>)}
+                <button className="flex items-center gap-1 py-6 text-[17px] font-medium text-[#0b1d45] hover:text-[#1d4fc4]">{m.label}<ChevronDown className="h-4 w-4" strokeWidth={2.4} /></button>
+                <div className="invisible absolute left-1/2 top-full w-56 -translate-x-1/2 rounded-[10px] border border-[#dbe2f3] bg-white p-1.5 opacity-0 shadow-[0_14px_30px_-12px_rgba(1,32,86,.45)] transition group-hover:visible group-hover:opacity-100">
+                  {m.items.map((it) => <Link key={it.label} href={it.href} className="block rounded-[7px] px-3 py-2 text-[15px] hover:bg-[#e8eefe]">{it.label}</Link>)}
                 </div>
               </div>
             ) : (
-              <Link key={m.label} href={m.href!} className={`relative py-6 text-[15px] font-medium hover:text-[#1e4fd8] ${m.label === "Home" ? "after:absolute after:bottom-4 after:left-0 after:h-[3px] after:w-full after:rounded after:bg-[#ffc21a]" : ""}`}>{m.label}</Link>
+              <Link key={m.label} href={m.href!} className={`relative py-6 text-[17px] font-medium text-[#0b1d45] hover:text-[#1d4fc4] ${m.label === "Home" ? "font-semibold after:absolute after:bottom-[18px] after:left-0 after:h-[3px] after:w-full after:bg-[#fec300]" : ""}`}>{m.label}</Link>
             ))}
           </nav>
           <div className="ml-auto flex items-center gap-2 xl:ml-0">
-            {session ? (
-              <Link href="/account" aria-label="Your account" className="hidden h-10 w-10 place-items-center rounded-full border border-[#d9e2f5] text-[#0a2a6e] hover:bg-[#eef3ff] sm:grid"><UserRound className="h-5 w-5" /></Link>
-            ) : (
-              <button onClick={() => openAuth("signin")} className="hidden px-2 text-[14px] font-medium text-[#0a2a6e] hover:text-[#1e4fd8] sm:block">Log in</button>
-            )}
-            <a href="#contact" className="hidden items-center gap-2 rounded-full bg-[#ffc21a] px-5 py-3 text-[15px] font-semibold text-[#0a2a6e] shadow-[0_8px_20px_-8px_rgba(245,184,0,.9)] transition hover:-translate-y-0.5 hover:bg-[#ffcf3f] md:flex">Request a Quotation <ArrowRight className="h-4 w-4" /></a>
-            <button className="grid h-10 w-10 place-items-center rounded-lg text-[#0a2a6e] xl:hidden" onClick={() => setDrawer(true)} aria-label="Open menu"><Menu className="h-6 w-6" /></button>
+            <span className="hidden md:block"><Btn href="#contact">Request a Quotation</Btn></span>
+            <button className="grid h-10 w-10 place-items-center text-[#0b1d45] xl:hidden" onClick={() => setDrawer(true)} aria-label="Open menu"><Menu className="h-7 w-7" /></button>
           </div>
         </div>
       </header>
@@ -165,109 +111,94 @@ export default function Home() {
       <AnimatePresence>
         {drawer && (
           <>
-            <motion.div className="fixed inset-0 z-50 bg-[#061a4a]/60" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setDrawer(false)} />
+            <motion.div className="fixed inset-0 z-50 bg-[#012056]/60" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setDrawer(false)} />
             <motion.aside className="fixed inset-y-0 right-0 z-50 flex w-[86%] max-w-[360px] flex-col bg-white" initial={{ x: "100%" }} animate={{ x: 0 }} exit={{ x: "100%" }} transition={{ type: "spring", stiffness: 320, damping: 34 }}>
               <div className="flex h-16 items-center justify-between border-b border-[#e6ecf8] px-4"><BrandLogo size="sm" /><button onClick={() => setDrawer(false)} aria-label="Close menu" className="grid h-10 w-10 place-items-center"><X className="h-6 w-6" /></button></div>
               <div className="flex-1 overflow-y-auto p-3">
                 {MENU.map((m) => m.items ? (
                   <div key={m.label} className="border-b border-[#eef2fa]">
-                    <button onClick={() => setOpen(open === m.label ? null : m.label)} className="flex w-full items-center justify-between px-2 py-3.5 text-[16px] font-medium">{m.label}<ChevronDown className={`h-5 w-5 transition ${open === m.label ? "rotate-180" : ""}`} /></button>
-                    {open === m.label && <div className="pb-2">{m.items.map((it) => <Link key={it.label} href={it.href} onClick={() => setDrawer(false)} className="block rounded-lg px-4 py-2.5 text-[15px] text-[#46506a] hover:bg-[#eef3ff]">{it.label}</Link>)}</div>}
+                    <button onClick={() => setOpen(open === m.label ? null : m.label)} className="flex w-full items-center justify-between px-2 py-3.5 text-[17px] font-medium">{m.label}<ChevronDown className={`h-5 w-5 transition ${open === m.label ? "rotate-180" : ""}`} /></button>
+                    {open === m.label && <div className="pb-2">{m.items.map((it) => <Link key={it.label} href={it.href} onClick={() => setDrawer(false)} className="block rounded-lg px-4 py-2.5 text-[15px] text-[#3b4766] hover:bg-[#e8eefe]">{it.label}</Link>)}</div>}
                   </div>
                 ) : (
-                  <Link key={m.label} href={m.href!} onClick={() => setDrawer(false)} className="block border-b border-[#eef2fa] px-2 py-3.5 text-[16px] font-medium">{m.label}</Link>
+                  <Link key={m.label} href={m.href!} onClick={() => setDrawer(false)} className="block border-b border-[#eef2fa] px-2 py-3.5 text-[17px] font-medium">{m.label}</Link>
                 ))}
-                <Link href={session ? "/account" : "#"} onClick={(e) => { setDrawer(false); if (!session) { e.preventDefault(); openAuth("signin"); } }} className="block px-2 py-3.5 text-[16px] font-medium text-[#1e4fd8]">{session ? "My account" : "Log in"}</Link>
+                <button onClick={() => { setDrawer(false); if (!session) openAuth("signin"); else location.href = "/account"; }} className="block px-2 py-3.5 text-[16px] font-medium text-[#1d4fc4]">{session ? "My account" : "Log in"}</button>
               </div>
-              <div className="border-t border-[#e6ecf8] p-4"><a href="#contact" onClick={() => setDrawer(false)} className="flex items-center justify-center gap-2 rounded-full bg-[#ffc21a] py-3.5 font-semibold text-[#0a2a6e]">Request a Quotation <ArrowRight className="h-4 w-4" /></a></div>
+              <div className="border-t border-[#e6ecf8] p-4"><a href="#contact" onClick={() => setDrawer(false)} className="flex h-12 items-center justify-center gap-2 rounded-[12px] bg-[#fec300] font-semibold text-[#0b1d45]">Request a Quotation <ArrowRight className="h-4 w-4" /></a></div>
             </motion.aside>
           </>
         )}
       </AnimatePresence>
 
       {/* Hero */}
-      <section className="relative overflow-hidden bg-[#061a4a]">
-        <LazyVideo src="/media/v/hero-reel.mp4" poster="/media/v/hero-reel.jpg" eager className="absolute inset-0 h-full w-full object-cover opacity-60" />
-        <div className="absolute inset-0 bg-[linear-gradient(90deg,#061a4a_0%,rgba(10,42,110,.94)_38%,rgba(10,42,110,.55)_62%,rgba(10,42,110,.25)_100%)] max-lg:bg-[linear-gradient(180deg,rgba(6,26,74,.96)_0%,rgba(10,42,110,.88)_55%,rgba(10,42,110,.6)_100%)]" />
-        <svg className="absolute -left-20 top-0 h-full w-[60%] opacity-[0.07]" viewBox="0 0 400 400" preserveAspectRatio="none" aria-hidden><path d="M0 0h400L200 400z" fill="#fff" /></svg>
-        <div className="relative mx-auto grid max-w-[1320px] items-center gap-8 px-4 pb-10 pt-10 lg:grid-cols-[1.15fr_1fr] lg:gap-6 lg:px-8 lg:pb-16 lg:pt-14">
-          <div className="text-white">
-            <motion.h1 initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6 }} className="text-[31px] font-[800] leading-[1.08] tracking-[-0.02em] min-[400px]:text-[34px] sm:text-[52px] lg:text-[50px] xl:text-[60px]">
-              <span className="whitespace-nowrap">Premium Packaging</span> <span className="block whitespace-nowrap text-[#ffc21a]">Solutions in Kenya</span>
+      <section className="relative overflow-hidden bg-[#032360]">
+        {/* White wave under the logo, as on the mockup */}
+        <svg className="absolute left-0 top-0 z-[1] hidden h-[42px] w-[330px] lg:block" viewBox="0 0 330 42" preserveAspectRatio="none" aria-hidden>
+          <path d="M0 0h330c-40 0-70 30-170 36C90 40 40 42 0 42z" fill="#fff" />
+        </svg>
+        <div className="relative mx-auto max-w-[1536px] lg:h-[382px]">
+          <img src="/media/mock/hero-packs.webp" alt="VBrand packaging: printed bags, bread bags, coffee bags, labels and boxes"
+            className="w-full object-cover max-lg:aspect-[936/382] lg:absolute lg:inset-y-0 lg:right-0 lg:h-full lg:w-[61%] lg:[mask-image:linear-gradient(90deg,transparent,#000_14%)]" />
+          <div className="relative z-[2] px-4 pb-9 pt-8 text-white lg:absolute lg:inset-y-0 lg:left-0 lg:flex lg:w-[48%] lg:flex-col lg:justify-center lg:px-10 lg:pb-0 lg:pt-6 max-lg:bg-[#032360]">
+            <motion.h1 initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }} className="text-[34px] font-bold leading-[1.08] tracking-[-0.01em] min-[400px]:text-[37px] sm:text-[50px] xl:text-[62px]">
+              <span className="block whitespace-nowrap">Premium Packaging</span>
+              <span className="block whitespace-nowrap text-[#fec300]">Solutions in Kenya</span>
             </motion.h1>
-            <motion.p initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15, duration: 0.6 }} className="mt-4 max-w-[520px] text-[16px] leading-relaxed text-white/85 lg:text-[19px]">
+            <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.15 }} className="mt-3 max-w-[560px] text-[17px] leading-[1.35] sm:text-[19px] xl:text-[21px]">
               High-quality, affordable and innovative packaging materials for your business and brand.
             </motion.p>
-            <motion.ul initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.3 }} className="mt-5 flex flex-wrap gap-x-6 gap-y-2.5 text-[15px] font-medium">
-              {["Superior Quality", "Fast Turnaround", "Competitive Prices"].map((t) => <li key={t} className="flex items-center gap-2"><BadgeCheck className="h-5 w-5 fill-[#ffc21a] text-[#0a2a6e]" />{t}</li>)}
+            <motion.ul initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.25 }} className="mt-4 flex flex-wrap gap-x-7 gap-y-2.5 text-[15px] font-medium sm:text-[17px]">
+              {["Superior Quality", "Fast Turnaround", "Competitive Prices"].map((t) => (
+                <li key={t} className="flex items-center gap-2"><span className="grid h-[22px] w-[22px] place-items-center rounded-full bg-[#f7cf20]"><Check className="h-3.5 w-3.5 text-[#032360]" strokeWidth={3.5} /></span>{t}</li>
+              ))}
             </motion.ul>
-            <motion.div initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.4 }} className="mt-7 flex flex-wrap gap-3">
-              <a href="#contact" className="inline-flex items-center gap-2 rounded-full bg-[#ffc21a] px-7 py-3.5 text-[16px] font-semibold text-[#0a2a6e] shadow-[0_10px_26px_-8px_rgba(245,184,0,.9)] transition hover:-translate-y-0.5">Get a Quote Today <ArrowRight className="h-5 w-5" /></a>
-              <Link href="/studio" className="inline-flex items-center gap-2 rounded-full border border-white/40 px-6 py-3.5 text-[16px] font-medium text-white backdrop-blur transition hover:bg-white/10">Design online</Link>
-            </motion.div>
-          </div>
-
-          <div className="relative h-[270px] sm:h-[340px] lg:h-[430px]">
-            <Seal />
-            <div className="absolute inset-x-0 bottom-0 flex items-end justify-center gap-2 sm:gap-3">
-              {HERO_PACKS.map((p, i) => (
-                <motion.div key={p.img} initial={{ opacity: 0, y: 60 }} animate={{ opacity: 1, y: p.y }} transition={{ delay: 0.25 + i * 0.12, duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
-                  style={{ rotate: p.r }} className={`relative overflow-hidden rounded-[14px] border-[3px] border-white bg-white shadow-[0_24px_40px_-16px_rgba(0,0,0,.6)] ${i % 2 ? "h-[190px] w-[25%] sm:h-[250px] lg:h-[330px]" : "h-[160px] w-[23%] sm:h-[210px] lg:h-[280px]"}`}>
-                  <motion.img src={p.img} alt="" className="h-full w-full object-cover" animate={{ scale: [1, 1.06, 1] }} transition={{ duration: 7 + i, repeat: Infinity, ease: "easeInOut" }} />
-                  {i === 1 && <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#0a2a6e] to-transparent p-2 pt-8"><BrandLogo light size="sm" /></div>}
-                </motion.div>
-              ))}
-            </div>
-            <div className="absolute inset-x-6 bottom-[-14px] h-6 rounded-[50%] bg-black/40 blur-xl" />
+            <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.35 }} className="mt-7"><Btn href="#contact" size="lg">Get a Quote Today</Btn></motion.div>
           </div>
         </div>
       </section>
 
-      {/* Products */}
-      <section className="relative bg-[linear-gradient(180deg,#f2f6ff,#ffffff)] py-12 lg:py-16">
-        <div className="mx-auto grid max-w-[1320px] gap-8 px-4 lg:grid-cols-[230px_1fr] lg:px-8">
-          <motion.div {...fade}>
-            <div className="border-l-4 border-[#ffc21a] pl-4">
-              <h2 className="text-[30px] font-[800] leading-[1.05] text-[#0a2a6e] lg:text-[36px]">Our<br className="max-lg:hidden" /> Products</h2>
-              <p className="mt-3 text-[15px] text-[#46506a]">A complete range of packaging solutions for every need.</p>
-            </div>
-            <Link href="/shop" className="mt-5 inline-flex items-center gap-2 rounded-full bg-[#0a2a6e] px-5 py-2.5 text-[14px] font-semibold text-white transition hover:bg-[#1e4fd8]">Explore Our Products <ArrowRight className="h-4 w-4" /></Link>
+      {/* Our Products */}
+      <section id="products" className="scroll-mt-24 bg-[#e8eefe]">
+        <div className="mx-auto grid max-w-[1536px] items-center gap-6 px-4 py-7 lg:grid-cols-[250px_1fr] lg:px-10 lg:py-5">
+          <motion.div {...up}>
+            <Title sub="A complete range of packaging solutions for every need.">Our<br className="max-lg:hidden" /> Products</Title>
+            <div className="mt-4 lg:pl-0"><Btn href="/shop" dark size="sm">Explore Our Products</Btn></div>
           </motion.div>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:gap-4 xl:grid-cols-6">
-            {LANDING_PRODUCTS.map((p, i) => <ProductCard key={p.name} p={p} i={i} />)}
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6 xl:gap-3">
+            {LANDING_PRODUCTS.map((p, i) => <motion.div key={p.name} {...up} transition={{ ...up.transition, delay: i * 0.05 }}><Card p={p} /></motion.div>)}
           </div>
         </div>
       </section>
 
-      {/* Printing + industries */}
-      <section id="about" className="scroll-mt-24 border-y border-[#e6ecf8] bg-white py-12 lg:py-14">
-        <div className="mx-auto grid max-w-[1320px] gap-10 px-4 lg:grid-cols-2 lg:gap-0 lg:px-8">
-          <div className="grid gap-6 lg:grid-cols-[200px_1fr] lg:border-r lg:border-[#e6ecf8] lg:pr-8">
-            <motion.div {...fade} className="border-l-4 border-[#ffc21a] pl-4">
-              <h2 className="text-[26px] font-[800] leading-[1.1] text-[#0a2a6e]">Our Printing Capabilities</h2>
-              <p className="mt-2 text-[14px] text-[#46506a]">Vibrant, durable print on every pack.</p>
-              <a href="#gallery" className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-[#ffc21a] px-4 py-2 text-[13px] font-semibold text-[#0a2a6e]">Learn More <ArrowRight className="h-3.5 w-3.5" /></a>
+      {/* Printing capabilities + industries */}
+      <section id="capabilities" className="scroll-mt-24 bg-[#f3f6fe]">
+        <div className="mx-auto grid max-w-[1536px] gap-8 px-4 py-8 lg:px-10 lg:py-5 xl:grid-cols-[1fr_auto_1.08fr] xl:gap-7">
+          <div className="grid gap-6 md:grid-cols-[250px_1fr] md:items-center">
+            <motion.div {...up}>
+              <Title sub="State-of-the-art printing for vibrant and durable packaging.">Our Printing Capabilities</Title>
+              <div className="mt-3"><Btn href="/shop" size="sm">Learn More</Btn></div>
             </motion.div>
-            <div className="grid grid-cols-3 divide-x divide-[#e6ecf8]">
+            <div className="grid grid-cols-3 divide-x divide-[#c9d3ea]">
               {PRINTING.map(({ name, icon: Icon }, i) => (
-                <motion.div key={name[0]} {...fade} transition={{ ...fade.transition, delay: i * 0.1 }} className="group flex flex-col items-center px-2 text-center">
-                  <span className="grid h-[72px] w-[72px] place-items-center rounded-full bg-[#0a2a6e] text-white shadow-[0_10px_24px_-10px_rgba(10,42,110,.8)] transition group-hover:scale-110 group-hover:bg-[#1e4fd8] lg:h-[84px] lg:w-[84px]"><Icon className="h-8 w-8 lg:h-9 lg:w-9" /></span>
-                  <span className="mt-3 text-[14px] font-semibold leading-tight text-[#0a2a6e] lg:text-[16px]">{name[0]}<br />{name[1]}</span>
+                <motion.div key={name[0]} {...up} transition={{ ...up.transition, delay: i * 0.08 }} className="flex flex-col items-center px-2 text-center">
+                  <span className="grid h-[64px] w-[64px] place-items-center rounded-full bg-[#001e50] text-white lg:h-[74px] lg:w-[74px]"><Icon className="h-8 w-8 lg:h-9 lg:w-9" /></span>
+                  <span className="mt-2.5 text-[15px] font-semibold leading-tight text-[#0b1d45] lg:text-[18px]">{name[0]}<br />{name[1]}</span>
                 </motion.div>
               ))}
             </div>
           </div>
-          <div id="industries" className="grid scroll-mt-24 gap-6 lg:grid-cols-[160px_1fr] lg:pl-8">
-            <motion.div {...fade} className="border-l-4 border-[#ffc21a] pl-4">
-              <h2 className="text-[26px] font-[800] leading-[1.1] text-[#0a2a6e]">Industries We Serve</h2>
-              <p className="mt-2 text-[14px] text-[#46506a]">Trusted by businesses across sectors.</p>
-              <a href="#contact" className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-[#ffc21a] px-4 py-2 text-[13px] font-semibold text-[#0a2a6e]">Partner With Us <ArrowRight className="h-3.5 w-3.5" /></a>
+          <div className="hidden w-px bg-[#c9d3ea] xl:block" />
+          <div id="industries" className="grid scroll-mt-24 gap-6 md:grid-cols-[250px_1fr] md:items-center">
+            <motion.div {...up}>
+              <Title sub="Trusted by businesses across various sectors.">Industries We Serve</Title>
+              <div className="mt-3"><Btn href="#contact" size="sm">Partner With Us</Btn></div>
             </motion.div>
-            <div className="grid grid-cols-5 gap-0.5">
+            <div className="grid grid-cols-5 divide-x divide-[#c9d3ea]">
               {INDUSTRIES.map(({ name, icon: Icon }, i) => (
-                <motion.div key={name} {...fade} transition={{ ...fade.transition, delay: i * 0.08 }} className="group flex flex-col items-center text-center">
-                  <span className="grid h-14 w-14 place-items-center rounded-2xl bg-[#eef3ff] text-[#0a2a6e] transition group-hover:-translate-y-1 group-hover:bg-[#0a2a6e] group-hover:text-[#ffc21a] lg:h-16 lg:w-16"><Icon className="h-7 w-7 lg:h-8 lg:w-8" /></span>
-                  <span className="mt-2 text-[10px] font-semibold leading-tight tracking-[-0.01em] text-[#0a2a6e] sm:text-[12.5px] lg:text-[10.5px] xl:text-[11.5px]">{name}</span>
+                <motion.div key={name[0]} {...up} transition={{ ...up.transition, delay: i * 0.06 }} className="flex flex-col items-center px-1 text-center">
+                  <Icon className="h-9 w-9 text-[#012056] lg:h-11 lg:w-11" strokeWidth={1.8} />
+                  <span className="mt-2 text-[11px] font-medium leading-tight tracking-[-0.01em] text-[#0b1d45] sm:text-[14px] xl:text-[13.5px] 2xl:text-[14.5px]">{name.map((n, j) => <span key={j} className="block">{n}</span>)}</span>
                 </motion.div>
               ))}
             </div>
@@ -275,68 +206,22 @@ export default function Home() {
         </div>
       </section>
 
-      {/* See us at work */}
-      <section id="gallery" className="scroll-mt-24 bg-[#061a4a] py-12 text-white lg:py-16">
-        <div className="mx-auto max-w-[1320px] px-4 lg:px-8">
-          <motion.div {...fade} className="flex flex-wrap items-end justify-between gap-3">
-            <h2 className="border-l-4 border-[#ffc21a] pl-4 text-[28px] font-[800] leading-tight lg:text-[36px]">See us at work</h2>
-            <Link href="/studio" className="inline-flex items-center gap-2 text-[15px] font-semibold text-[#ffc21a]">Design your pack <ArrowRight className="h-4 w-4" /></Link>
+      {/* Let's Grow Together */}
+      <section id="contact" className="relative scroll-mt-20 overflow-hidden text-white" style={{ background: NAVY }}>
+        <img src="/media/mock/handshake.webp" alt="" className="absolute inset-y-0 left-0 hidden h-full w-[330px] object-cover [mask-image:linear-gradient(90deg,#000_55%,transparent)] lg:block" />
+        <div className="relative mx-auto grid max-w-[1536px] items-center gap-6 px-4 py-9 lg:min-h-[148px] lg:grid-cols-[auto_auto_auto_1fr] lg:gap-0 lg:py-5 lg:pl-[310px] lg:pr-10">
+          <motion.div {...up} className="lg:pr-8">
+            <h2 className="text-[38px] font-bold leading-none lg:whitespace-nowrap lg:text-[44px]" style={{ fontFamily: "var(--font-fira-cond)" }}>Let&apos;s <span className="text-[#fec300]">Grow Together</span></h2>
+            <p className="mt-2 text-[16px] lg:text-[18px]">Get in touch for a free consultation and quotation.</p>
           </motion.div>
-          <div className="mt-7 grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
-            {LANDING_PROCESS.map((v, i) => (
-              <motion.div key={v.name} {...fade} transition={{ ...fade.transition, delay: i * 0.08 }} className="group relative aspect-[3/4] overflow-hidden rounded-[16px] ring-1 ring-white/10">
-                <LazyVideo src={v.video} poster={v.poster} className="h-full w-full object-cover transition duration-700 group-hover:scale-105" />
-                <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#061a4a] via-[#061a4a]/60 to-transparent p-3 pt-12">
-                  <span className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#ffc21a]">0{i + 1}</span>
-                  <div className="text-[15px] font-semibold lg:text-[18px]">{v.name}</div>
-                </div>
-              </motion.div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* Let's grow together */}
-      <section id="contact" className="relative scroll-mt-20 overflow-hidden bg-[linear-gradient(100deg,#0a2a6e,#123a9a_55%,#0a2a6e)] text-white">
-        <BrandMark light className="pointer-events-none absolute -left-10 -top-10 h-[260px] w-[260px] opacity-[0.07]" />
-        <div className="relative mx-auto grid max-w-[1320px] items-center gap-6 px-4 py-10 lg:grid-cols-[1.2fr_auto_auto_1fr] lg:gap-8 lg:px-8 lg:py-12">
-          <motion.div {...fade}>
-            <h2 className="text-[34px] font-[800] leading-tight lg:text-[44px]">Let&apos;s <span className="text-[#ffc21a]">Grow Together</span></h2>
-            <p className="mt-1 text-[15px] text-white/80 lg:text-[17px]">Free consultation and quotation.</p>
-          </motion.div>
-          <motion.a {...fade} href={wa} target="_blank" rel="noreferrer" className="flex items-center gap-3 lg:border-l lg:border-white/20 lg:pl-8">
-            <span className="grid h-14 w-14 shrink-0 place-items-center rounded-full bg-[#25d366] shadow-[0_8px_20px_-6px_rgba(37,211,102,.8)]">
-              <svg viewBox="0 0 24 24" className="h-8 w-8 fill-white" aria-hidden><path d="M12 2a10 10 0 00-8.6 15.1L2 22l5-1.3A10 10 0 1012 2zm0 18.2a8.2 8.2 0 01-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1112 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 01-3.3-2.9c-.2-.4.3-.4.8-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 00-.7.3 3 3 0 00-.9 2.2 5.2 5.2 0 001.1 2.7 11.8 11.8 0 004.5 4c1.7.7 2.3.8 3.2.6a2.7 2.7 0 001.8-1.3 2.2 2.2 0 00.2-1.3c-.1-.1-.3-.2-.5-.3z" /></svg>
-            </span>
-            <span><span className="block text-[14px] text-white/80">Chat on WhatsApp</span><span className="block text-[26px] font-[800] leading-tight lg:text-[30px]">{CONTACT.phone}</span></span>
+          <motion.a {...up} href={wa} target="_blank" rel="noreferrer" className="flex items-center gap-3 lg:border-l lg:border-white/40 lg:px-8">
+            <span className="grid h-[54px] w-[54px] shrink-0 place-items-center rounded-full bg-[#25d366] text-white"><WaIcon className="h-8 w-8" /></span>
+            <span><span className="block text-[16px] lg:text-[18px]">Chat on WhatsApp</span><span className="block text-[30px] font-bold leading-tight lg:text-[34px]">{CONTACT.phone}</span></span>
           </motion.a>
-          <motion.div {...fade} className="flex flex-wrap gap-3">
-            <a href={wa} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-full bg-[#ffc21a] px-7 py-3.5 text-[16px] font-semibold text-[#0a2a6e] transition hover:-translate-y-0.5">Contact Us <ArrowRight className="h-5 w-5" /></a>
-            <a href={`tel:${CONTACT.tel}`} className="inline-flex items-center gap-2 rounded-full border border-white/40 px-5 py-3.5 font-medium transition hover:bg-white/10"><Phone className="h-4 w-4" /> Call</a>
-          </motion.div>
-          <motion.p {...fade} className="text-[24px] font-semibold italic leading-snug text-white/90 lg:-rotate-3 lg:border-l lg:border-white/20 lg:pl-8 lg:text-[26px]">Crafting Packaging that Elevates your Brands.</motion.p>
+          <motion.div {...up} className="lg:px-8"><Btn href={wa} target="_blank" size="lg">Contact Us</Btn></motion.div>
+          <motion.p {...up} className="text-[28px] leading-[1.15] text-white lg:max-w-[250px] lg:-rotate-6 lg:justify-self-end lg:border-l lg:border-white/40 lg:pl-7 lg:text-[27px]" style={{ fontFamily: "var(--font-script)" }}>{CONTACT.tagline}</motion.p>
         </div>
       </section>
-
-      {/* Footer line */}
-      <footer className="bg-[#061a4a] text-white/70">
-        <div className="mx-auto flex max-w-[1320px] flex-col items-center justify-between gap-3 px-4 py-6 text-[13px] sm:flex-row lg:px-8">
-          <BrandLogo light size="sm" />
-          <div className="flex flex-wrap justify-center gap-x-5 gap-y-1">
-            <Link href="/shop" className="hover:text-white">Products</Link>
-            <Link href="/studio" className="hover:text-white">Design Studio</Link>
-            <Link href="/orders" className="hover:text-white">Track Order</Link>
-            <a href={`mailto:${email}`} className="hover:text-white">{email}</a>
-          </div>
-          <span>© {new Date().getFullYear()} VBrand Packaging</span>
-        </div>
-      </footer>
-
-      {/* Floating WhatsApp */}
-      <a href={wa} target="_blank" rel="noreferrer" aria-label="Chat with VBrand on WhatsApp" style={{ marginBottom: "env(safe-area-inset-bottom)" }}
-        className="fixed bottom-5 right-4 z-40 grid h-14 w-14 place-items-center rounded-full bg-[#25d366] text-white shadow-[0_10px_26px_-6px_rgba(0,0,0,.45)] transition hover:scale-105 lg:bottom-8 lg:right-8">
-        <svg viewBox="0 0 24 24" className="h-8 w-8 fill-white" aria-hidden><path d="M12 2a10 10 0 00-8.6 15.1L2 22l5-1.3A10 10 0 1012 2zm4.5 12.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 01-3.3-2.9c-.2-.4.3-.4.8-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 00-.7.3 3 3 0 00-.9 2.2 5.2 5.2 0 001.1 2.7 11.8 11.8 0 004.5 4c1.7.7 2.3.8 3.2.6a2.7 2.7 0 001.8-1.3 2.2 2.2 0 00.2-1.3c-.1-.1-.3-.2-.5-.3z" /></svg>
-      </a>
     </div>
   );
 }

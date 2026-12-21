@@ -19,7 +19,7 @@ export function BrandMark({ className = "h-10 w-10", light = false }: { classNam
 }
 
 export default function BrandLogo({ light = false, size = "md" }: { light?: boolean; size?: "sm" | "md" | "lg" }) {
-  const s = { sm: ["h-8 w-8", "text-[19px]", "text-[8px]"], md: ["h-11 w-11", "text-[26px]", "text-[10px]"], lg: ["h-16 w-16", "text-[40px]", "text-[14px]"] }[size];
+  const s = { sm: ["h-8 w-8", "text-[19px]", "text-[8px]"], md: ["h-[52px] w-[52px]", "text-[30px]", "text-[11.5px]"], lg: ["h-16 w-16", "text-[40px]", "text-[14px]"] }[size];
   return (
     <span className="inline-flex items-center gap-2" aria-label="VBrand Packaging">
       <BrandMark className={s[0]} light={light} />
