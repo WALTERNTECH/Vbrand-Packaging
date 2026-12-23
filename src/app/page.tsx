@@ -109,7 +109,12 @@ function Home() {
         <div className="relative mx-auto max-w-[1536px] lg:h-[400px]">
           <motion.div style={{ y: imgY, scale: imgScale }} initial={{ opacity: 0, scale: 1.04 }} animate={{ opacity: 1 }} transition={{ duration: 0.9 }}
             className="overflow-hidden max-lg:aspect-[936/382] lg:absolute lg:inset-y-0 lg:right-0 lg:w-[61%] lg:[mask-image:linear-gradient(90deg,transparent,#000_14%)]">
-            <img src="/media/mock/hero-packs.webp" alt="VBrand packaging: printed bags, bread bags, coffee bags, labels and boxes" className="h-full w-full object-cover" />
+            <div className="relative h-full w-full">
+              <video src="/media/v/hero-factory.mp4" poster="/media/mock/hero-factory.jpg" autoPlay muted loop playsInline preload="auto" aria-hidden className="absolute inset-0 h-full w-full object-cover" />
+              <div aria-hidden className="hero-air pointer-events-none absolute inset-0 overflow-hidden">{[0, 1, 2, 3, 4, 5, 6, 7].map((k) => <span key={k} />)}</div>
+              <img src="/media/mock/hero-products.webp" alt="VBrand packaging: printed bags, bread bags, coffee bags, labels and boxes" className="absolute inset-0 h-full w-full object-cover" />
+              <div aria-hidden className="hero-sheen pointer-events-none absolute inset-0" />
+            </div>
           </motion.div>
           <div className="relative z-[2] bg-[#032360] px-4 pb-10 pt-8 text-white lg:absolute lg:inset-y-0 lg:left-0 lg:flex lg:w-[46%] lg:flex-col lg:justify-center lg:bg-transparent lg:px-10 lg:pb-0 lg:pt-6">
             <h1 className="text-[34px] font-bold leading-[1.08] tracking-[-0.01em] min-[400px]:text-[38px] sm:text-[50px] lg:text-[40px] lg:whitespace-nowrap xl:text-[48px] 2xl:text-[52px]">

@@ -232,3 +232,26 @@ select.input { appearance: none; background-image: url("data:image/svg+xml,%3Csv
 html { scroll-behavior: smooth; }
 .border-ink { border-color: #dbe2f3 !important; }
 [class*="shadow-[3px_3px_0_#191919]"], [class*="shadow-[4px_4px_0_#191919]"] { box-shadow: 0 8px 24px -14px rgba(1,32,86,.35) !important; }
+
+/* Hero: light sweeping across the products only */
+.hero-sheen{-webkit-mask:url(/media/mock/hero-products.webp) center/cover no-repeat;mask:url(/media/mock/hero-products.webp) center/cover no-repeat;background:linear-gradient(105deg,transparent 35%,rgba(255,255,255,.55) 48%,rgba(255,255,255,.08) 55%,transparent 62%) no-repeat;background-size:250% 100%;animation:hero-sheen 7s cubic-bezier(.45,0,.2,1) 1.2s infinite;mix-blend-mode:soft-light}
+@keyframes hero-sheen{0%{background-position:130% 0}45%,100%{background-position:-60% 0}}
+@media (prefers-reduced-motion:reduce){.hero-sheen{animation:none}}
+
+/* Hero: factory lights drifting behind the products */
+.hero-air{mix-blend-mode:screen}
+.hero-air::before{content:"";position:absolute;inset:-20% -10%;background:linear-gradient(100deg,transparent 30%,rgba(190,215,255,.28) 45%,transparent 60%);animation:hero-beam 9s ease-in-out infinite alternate}
+.hero-air::after{content:"";position:absolute;inset:0;background:radial-gradient(60% 50% at 70% 10%,rgba(200,225,255,.35),transparent 70%);animation:hero-glow 6s ease-in-out infinite alternate}
+.hero-air span{position:absolute;border-radius:9999px;background:radial-gradient(circle,rgba(235,244,255,.9),rgba(170,205,255,.25) 45%,transparent 70%);filter:blur(2px);animation:hero-bokeh 14s ease-in-out infinite}
+.hero-air span:nth-child(1){width:70px;height:70px;left:28%;top:8%;animation-duration:13s}
+.hero-air span:nth-child(2){width:46px;height:46px;left:52%;top:20%;animation-duration:11s;animation-delay:-3s}
+.hero-air span:nth-child(3){width:90px;height:90px;left:70%;top:4%;animation-duration:16s;animation-delay:-6s;opacity:.7}
+.hero-air span:nth-child(4){width:34px;height:34px;left:62%;top:38%;animation-duration:10s;animation-delay:-2s}
+.hero-air span:nth-child(5){width:56px;height:56px;left:85%;top:28%;animation-duration:15s;animation-delay:-8s}
+.hero-air span:nth-child(6){width:28px;height:28px;left:40%;top:30%;animation-duration:9s;animation-delay:-5s}
+.hero-air span:nth-child(7){width:64px;height:64px;left:15%;top:22%;animation-duration:17s;animation-delay:-11s;opacity:.6}
+.hero-air span:nth-child(8){width:40px;height:40px;left:93%;top:10%;animation-duration:12s;animation-delay:-4s}
+@keyframes hero-bokeh{0%,100%{transform:translate(0,0) scale(1);opacity:.25}50%{transform:translate(-60px,18px) scale(1.25);opacity:.85}}
+@keyframes hero-beam{0%{transform:translateX(-25%)}100%{transform:translateX(25%)}}
+@keyframes hero-glow{0%{opacity:.5}100%{opacity:1}}
+@media (prefers-reduced-motion:reduce){.hero-air *,.hero-air::before,.hero-air::after{animation:none}}
