@@ -1,16 +1,26 @@
-// Home page content, word for word from the client's mockup.
-// Videos: drop each AI video into public/media/v/ and set `video` on its category.
-// The card then plays the video in place of the still image.
+// Home page content. Wording follows the client's mockup.
+// AI videos: drop each MP4 into public/media/v/ and set `video` on its product or process step.
+// A product card with a video plays it in place of the still image.
 
 export type LandingItem = { name: string; img: string; video?: string; href: string };
 
 export const LANDING_PRODUCTS: LandingItem[] = [
-  { name: "Polythene Bags", img: "/media/mock/polythene-bags.webp", href: "/shop" },
-  { name: "Bread Bags", img: "/media/mock/bread-bags.webp", href: "/shop" },
-  { name: "Labels & Stickers", img: "/media/mock/labels-stickers.webp", href: "/shop" },
-  { name: "Coffee Bags", img: "/media/mock/coffee-bags.webp", href: "/shop" },
-  { name: "Die-Cut Boxes", img: "/media/mock/die-cut-boxes.webp", href: "/shop" },
-  { name: "Packaging Pouches", img: "/media/mock/packaging-pouches.webp", href: "/shop" },
+  { name: "Polythene Bags", img: "/media/mock/polythene-bags.webp", href: "/shop?p=plain-bags-bulk" },
+  { name: "Bread Bags", img: "/media/mock/bread-bags.webp", href: "/shop?p=printed-bread-bags" },
+  { name: "Labels & Stickers", img: "/media/mock/labels-stickers.webp", href: "/shop?p=custom-labels" },
+  { name: "Coffee Bags", img: "/media/mock/coffee-bags.webp", href: "/shop?p=coffee-bags" },
+  { name: "Die-Cut Boxes", img: "/media/mock/die-cut-boxes.webp", href: "/shop?p=die-cut-boxes" },
+  { name: "Packaging Pouches", img: "/media/mock/packaging-pouches.webp", href: "/shop?p=foil-ziplock-pouches" },
+  { name: "Polysacks", img: "/media/mock/polysacks.webp", href: "/shop?p=polysacks" },
+];
+
+// "From design to delivery" video wall. Replace each `video` with the AI video for that step.
+export const PROCESS: { title: string; video: string; poster: string }[] = [
+  { title: "Plate making & printing", video: "/media/v/printing.mp4", poster: "/media/v/printing.jpg" },
+  { title: "Roll film", video: "/media/v/rolls.mp4", poster: "/media/v/rolls.jpg" },
+  { title: "Bag making", video: "/media/v/bagmaking.mp4", poster: "/media/v/bagmaking.jpg" },
+  { title: "Counting & packing", video: "/media/v/packing.mp4", poster: "/media/v/packing.jpg" },
+  { title: "Inside VBrand", video: "/media/v/brand-film.mp4", poster: "/media/v/brand-film.jpg" },
 ];
 
 export const CONTACT = {
@@ -21,3 +31,13 @@ export const CONTACT = {
   city: "Nairobi, Kenya",
   tagline: "Crafting Packaging that Elevates your Brands.",
 };
+
+export const MENU: { label: string; href?: string; items?: { label: string; href: string }[] }[] = [
+  { label: "Home", href: "/" },
+  { label: "About Us", items: [{ label: "Our Printing Capabilities", href: "/#capabilities" }, { label: "Industries We Serve", href: "/#industries" }, { label: "Reviews", href: "/#reviews" }, { label: "Contact Us", href: "/#contact" }] },
+  { label: "Our Products", items: [{ label: "All Products", href: "/shop" }, ...LANDING_PRODUCTS.map((p) => ({ label: p.name, href: p.href }))] },
+  { label: "Our Services", items: [{ label: "Order & pay online", href: "/shop" }, { label: "Request a Quotation", href: "/#contact" }, { label: "Track My Order", href: "/orders" }, { label: "Our Process", href: "/#process" }] },
+  { label: "Industries", items: ["Bakeries", "Food & Beverages", "Retail", "Manufacturing", "Agriculture"].map((n) => ({ label: n, href: "/#industries" })) },
+  { label: "Our Gallery", href: "/#process" },
+  { label: "Contact Us", href: "/#contact" },
+];

@@ -1,9 +1,12 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Brush, Clock, FileUp, MessageCircle } from "lucide-react";
-import type { Product } from "@/lib/types";
-import { useApp } from "@/lib/store";
+import toast from "react-hot-toast";
+import { ArrowLeft, CheckCircle2, Clock, FileUp, MessageCircle, ShoppingBag } from "lucide-react";
+import type { Order, Product } from "@/lib/types";
+import { requireAuth, useApp } from "@/lib/store";
+import { notify, supabase } from "@/lib/supabase";
+import PaymentPanel from "./PaymentPanel";
 import { money, num, quote, waLink } from "@/lib/format";
 import { Sheet, Stepper } from "./ui";
 
@@ -15,7 +18,7 @@ export function Chips<T extends string>({ options, value, onChange }: { options:
           key={o}
           type="button"
           onClick={() => onChange(o)}
-          className={`rounded-lg border px-3.5 py-2 text-left text-[14px] transition-all ${o === value ? "border-ink bg-ink text-white" : "border-[#c9c6d1] bg-white text-ink hover:border-ink"}`}
+          className={`rounded-[10px] px-3.5 py-2 text-left text-[14px] font-medium transition-all ${o === value ? "bg-[#012056] text-white" : "bg-[#e8eefe] text-[#0b1d45] hover:bg-[#d9e3fd]"}`}
           aria-pressed={o === value}
         >
           {o}
@@ -31,6 +34,12 @@ export default function ProductSheet({ product, onClose }: { product: Product | 
   const [size, setSize] = useState("");
   const [material, setMaterial] = useState("");
   const [qty, setQty] = useState(0);
+  const profile = useApp((s) => s.profile);
+  const [step, setStep] = useState<"pick" | "details" | "pay" | "done">("pick");
+  const [order, setOrder] = useState<Order | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [c, setC] = useState({ name: "", phone: "", business: "", delivery: "pickup", location: "", notes: "" });
+  const [file, setFile] = useState<File | null>(null);
 
   useEffect(() => {
     if (!product) return;
@@ -38,12 +47,38 @@ export default function ProductSheet({ product, onClose }: { product: Product | 
     setSize(product.sizes[0]?.label || "");
     setMaterial(product.materials[0]?.label || "");
     setQty(product.min_qty);
+    setStep("pick"); setOrder(null); setFile(null);
   }, [product]);
+  useEffect(() => { if (profile) setC((v) => ({ ...v, name: v.name || profile.full_name || "", phone: v.phone || profile.phone || "", business: v.business || profile.business_name || "" })); }, [profile]);
+  useEffect(() => { if (step === "pay" && order && ["paid", "partial", "not_required"].includes(order.payment_status)) setStep("done"); }, [order, step]);
+
+  async function place() {
+    if (!p) return;
+    if (c.name.trim().length < 2 || c.phone.replace(/\D/g, "").length < 9) return toast.error("Add your name and phone number");
+    if (c.delivery === "delivery" && c.location.trim().length < 3) return toast.error("Add a delivery location");
+    setBusy(true);
+    try {
+      const { data: u } = await supabase.auth.getUser();
+      let artwork: string | null = null;
+      if (file && u.user) {
+        const path = `${u.user.id}/artwork-${Date.now()}-${file.name.replace(/[^\w.]+/g, "")}`;
+        const up = await supabase.storage.from("vb-designs").upload(path, file, { upsert: true, contentType: file.type });
+        if (up.error) throw up.error;
+        artwork = supabase.storage.from("vb-designs").getPublicUrl(path).data.publicUrl;
+      }
+      const { data, error } = await supabase.rpc("vb_create_order", { p: { kind: "print", product_id: p.id, size, material, quantity: qty, delivery_method: c.delivery, delivery_location: c.delivery === "delivery" ? c.location : null, notes: c.notes, customer_name: c.name, customer_phone: c.phone, business_name: c.business, preview_url: artwork, print_file_url: artwork } });
+      if (error) throw error;
+      const o = data as Order;
+      notify("order_created", { order_id: o.id });
+      setOrder(o);
+      setStep(Number(o.amount_due_now) > 0 ? "pay" : "done");
+    } catch (e: any) { toast.error(e.message || "Could not place the order"); }
+    finally { setBusy(false); }
+  }
 
   const p = product;
   const q = p ? quote(p, settings, { kind: "print", size, material, qty }) : null;
   const gallery = p ? (p.gallery.length ? p.gallery : p.image_url ? [p.image_url] : []) : [];
-  const params = p ? new URLSearchParams({ product: p.slug, size, material, qty: String(qty) }).toString() : "";
   const wa = p ? waLink(settings.whatsapp || settings.phone, `Hello V Brand, I'd like a quote: ${p.name}, ${size}, ${material}, ${num(qty)} ${p.unit_label}.`) : null;
 
   return (
@@ -66,11 +101,12 @@ export default function ProductSheet({ product, onClose }: { product: Product | 
           </div>
 
           <div className="flex flex-col p-5 lg:p-7">
-            <div className="text-sm font-semibold text-blue">{p.category}</div>
+            <div className="text-sm font-semibold text-[#1d4fc4]">{p.category}</div>
             <h2 className="display-md mt-1 text-[28px]">{p.name}</h2>
             {p.description && <p className="mt-3 text-[15px] leading-relaxed text-ink-2">{p.description}</p>}
             {p.lead_time && <p className="mt-3 flex items-center gap-2 text-sm text-ink-3"><Clock className="h-4 w-4" /> Ready in {p.lead_time}</p>}
 
+            {step === "pick" && (<>
             {p.sizes.length > 0 && (
               <div className="mt-6">
                 <div className="field-label">Size</div>
@@ -98,12 +134,39 @@ export default function ProductSheet({ product, onClose }: { product: Product | 
               )}
             </div>
 
-            <div className="mt-6 grid gap-2.5 sm:grid-cols-2">
-              <Link href={`/studio?${params}`} className="btn btn-primary btn-lg btn-shine" onClick={onClose}><Brush className="h-5 w-5" /> Design this</Link>
-              <Link href={`/studio?${params}&start=upload`} className="btn btn-line btn-lg" onClick={onClose}><FileUp className="h-5 w-5" /> Upload artwork</Link>
-            </div>
-            {wa && (
-              <a href={wa} target="_blank" rel="noreferrer" className="btn btn-soft mt-2.5 w-full"><MessageCircle className="h-4 w-4" /> Ask about this on WhatsApp</a>
+            <button className="btn btn-primary btn-lg mt-6 w-full" onClick={() => requireAuth(() => setStep("details"), "Sign in so we can track your order and send your invoice.")}><ShoppingBag className="h-5 w-5" /> Order now</button>
+            {wa && <a href={wa} target="_blank" rel="noreferrer" className="btn btn-ink mt-2.5 w-full"><MessageCircle className="h-4 w-4" /> Ask about this on WhatsApp</a>}
+            </>)}
+
+            {step === "details" && (
+              <div className="mt-6 space-y-3">
+                <button onClick={() => setStep("pick")} className="flex items-center gap-1 text-sm font-semibold text-[#1d4fc4]"><ArrowLeft className="h-4 w-4" /> Change size or quantity</button>
+                <div className="rounded-[12px] bg-[#e8eefe] p-3 text-[14px]"><b>{num(qty)} {p.unit_label}</b> · {[size, material].filter(Boolean).join(" · ")} · <b>{money(q.subtotal, settings.currency)}</b></div>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <label className="block"><span className="field-label">Your name</span><input className="input" value={c.name} onChange={(e) => setC({ ...c, name: e.target.value })} autoComplete="name" /></label>
+                  <label className="block"><span className="field-label">Phone (M-Pesa)</span><input className="input" inputMode="tel" value={c.phone} onChange={(e) => setC({ ...c, phone: e.target.value })} autoComplete="tel" placeholder="0712 345 678" /></label>
+                </div>
+                <label className="block"><span className="field-label">Business name</span><input className="input" value={c.business} onChange={(e) => setC({ ...c, business: e.target.value })} /></label>
+                <div><span className="field-label">Collection</span><Chips options={["Pick up in Nairobi", "Deliver to me"]} value={c.delivery === "delivery" ? "Deliver to me" : "Pick up in Nairobi"} onChange={(v) => setC({ ...c, delivery: v === "Deliver to me" ? "delivery" : "pickup" })} /></div>
+                {c.delivery === "delivery" && <label className="block"><span className="field-label">Delivery location</span><input className="input" value={c.location} onChange={(e) => setC({ ...c, location: e.target.value })} placeholder="Town, street, building" /></label>}
+                <label className="flex cursor-pointer items-center gap-3 rounded-[12px] border border-dashed border-[#b9c6e6] p-3 text-[14px] hover:bg-[#f3f6fe]"><FileUp className="h-5 w-5 text-[#1d4fc4]" /><span className="flex-1">{file ? file.name : "Attach your logo or artwork (optional)"}</span><input type="file" accept="image/*,.pdf,.ai,.eps,.svg" className="hidden" onChange={(e) => setFile(e.target.files?.[0] || null)} /></label>
+                <label className="block"><span className="field-label">Notes for our team (optional)</span><textarea className="input min-h-[80px]" value={c.notes} onChange={(e) => setC({ ...c, notes: e.target.value })} placeholder="Colours, text, deadline…" /></label>
+                <button className="btn btn-primary btn-lg w-full" disabled={busy} onClick={place}>{busy ? "Placing order…" : "Place order & pay"}</button>
+              </div>
+            )}
+
+            {step === "pay" && order && <div className="mt-6"><PaymentPanel order={order} onChange={setOrder} /></div>}
+
+            {step === "done" && order && (
+              <div className="mt-6 rounded-[16px] bg-[#e8eefe] p-5 text-center">
+                <CheckCircle2 className="mx-auto h-12 w-12 text-[#10845a]" />
+                <h3 className="mt-2 text-[22px] font-bold">Order {order.order_no} received</h3>
+                <p className="mt-1 text-[15px] text-[#3b4766]">{order.payment_status === "paid" || order.payment_status === "partial" ? "Payment received. Your invoice is on its way to your email." : "We'll confirm your quotation shortly."}</p>
+                <div className="mt-4 grid gap-2 sm:grid-cols-2">
+                  <Link href={`/orders/${order.id}`} className="btn btn-ink" onClick={onClose}>Track this order</Link>
+                  <button className="btn btn-primary" onClick={onClose}>Keep shopping</button>
+                </div>
+              </div>
             )}
           </div>
         </div>

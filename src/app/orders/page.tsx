@@ -38,7 +38,7 @@ export default function OrdersPage() {
       ) : orders === null ? (
         <div className="mt-8 space-y-3">{[0, 1, 2].map((i) => <div key={i} className="skel h-24 rounded-2xl" />)}</div>
       ) : orders.length === 0 ? (
-        <div className="mt-8"><Empty icon={<Package className="h-6 w-6" />} title="No orders yet" body="Design your packaging and send it to V Brand. It will show up here." action={<Link href="/studio" className="btn btn-primary">Start a design</Link>} /></div>
+        <div className="mt-8"><Empty icon={<Package className="h-6 w-6" />} title="No orders yet" body="Order your packaging online and it will show up here." action={<Link href="/shop" className="btn btn-primary">Browse products</Link>} /></div>
       ) : (
         <ul className="mt-8 divide-y divide-line border-y border-line">
           {orders.map((o) => (

@@ -1,6 +1,7 @@
 "use client";
 import { Suspense, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { motion } from "framer-motion";
 import { ArrowRight } from "lucide-react";
 import { useApp } from "@/lib/store";
 import { money, num } from "@/lib/format";
@@ -15,48 +16,43 @@ function Shop() {
   const cats = useMemo(() => ["All", ...Array.from(new Set(products.map((p) => p.category)))], [products]);
   const list = cat === "All" ? products : products.filter((p) => p.category === cat);
   const open = products.find((p) => p.slug === params.get("p")) || null;
-
   const setOpen = (slug: string | null) => router.replace(slug ? `/shop?p=${slug}` : "/shop", { scroll: false });
 
   return (
     <div>
-      <div className="bg-hero relative overflow-hidden">
-        <div className="grid-floor" aria-hidden />
-        <div className="relative mx-auto max-w-[1440px] px-4 pb-6 pt-8 lg:px-8 lg:pb-8 lg:pt-14">
-          <h1 className="display text-[32px] lg:text-[46px]">Packaging <span className="text-blue">products</span></h1>
-          <p className="mt-2 max-w-[56ch] text-[15px] text-ink-3 lg:text-[16px]">Prices are per piece (or per kg for roll film) and drop as your quantity grows. Pick one to see your total.</p>
+      <section className="relative overflow-hidden bg-[#012056] text-white">
+        <div className="pointer-events-none absolute -right-20 -top-28 h-80 w-80 rounded-full bg-[#1d4fc4]/40 blur-3xl" />
+        <div className="relative mx-auto max-w-[1536px] px-4 py-10 lg:px-10 lg:py-14">
+          <motion.h1 initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} className="text-[34px] font-bold leading-tight lg:text-[50px]">Our <span className="text-[#fec300]">Products</span></motion.h1>
+          <p className="mt-2 max-w-[60ch] text-[16px] text-white/85 lg:text-[18px]">Pick a product, choose size and quantity, then order and pay with M-Pesa.</p>
           <div className="no-scrollbar -mx-4 mt-6 flex gap-2 overflow-x-auto px-4 lg:mx-0 lg:px-0">
             {cats.map((c) => (
-              <button key={c} onClick={() => setCat(c)} className={`shrink-0 rounded-lg border px-4 py-2 text-[14px] transition ${c === cat ? "border-ink bg-ink text-white" : "border-[#c9c6d1] bg-white text-ink hover:border-ink"}`}>
-                {c}
-              </button>
+              <button key={c} onClick={() => setCat(c)} className={`shrink-0 rounded-[10px] px-4 py-2.5 text-[15px] font-semibold transition ${c === cat ? "bg-[#fec300] text-[#0b1d45]" : "bg-white/10 text-white hover:bg-white/20"}`}>{c}</button>
             ))}
           </div>
         </div>
-      </div>
+      </section>
 
-      <div className="mx-auto max-w-[1440px] px-4 pb-16 pt-4 lg:px-8 lg:pb-24">
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4 lg:gap-5">
-          {list.map((p) => {
+      <div className="mx-auto max-w-[1536px] px-4 py-8 lg:px-10 lg:py-12">
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4 lg:gap-6">
+          {list.map((p, i) => {
             const from = Math.min(...[p.unit_price, ...p.sizes.map((x) => Number(x.unit_price ?? p.unit_price))]);
             return (
-              <button key={p.slug} onClick={() => setOpen(p.slug)} className="card-pop group flex flex-col text-left">
-                <div className="relative aspect-square overflow-hidden border-b border-ink bg-mist">
-                  {p.image_url && <img src={p.image_url} alt={p.name} loading="lazy" className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.05]" />}
-                  {p.featured && <span className="absolute left-2.5 top-2.5 rounded-md border border-ink bg-white px-2 py-0.5 text-[12px] font-medium text-ink">Popular</span>}
+              <motion.button key={p.slug} initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.04 }} onClick={() => setOpen(p.slug)}
+                className="group flex flex-col overflow-hidden rounded-[16px] bg-white text-left shadow-[0_8px_24px_-14px_rgba(1,32,86,.35)] ring-1 ring-[#e3e9f6] transition duration-300 hover:-translate-y-1.5 hover:shadow-[0_22px_40px_-18px_rgba(1,32,86,.5)]">
+                <div className="relative aspect-square overflow-hidden bg-white">
+                  {p.image_url && <img src={p.image_url} alt={p.name} loading="lazy" className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.06]" />}
+                  {p.featured && <span className="absolute left-2.5 top-2.5 rounded-md bg-[#fec300] px-2 py-0.5 text-[12px] font-bold text-[#0b1d45]">Popular</span>}
                 </div>
                 <div className="flex flex-1 flex-col p-3 lg:p-4">
-                  <div className="text-[15px] font-medium leading-snug lg:text-[17px]">{p.name}</div>
-                  <div className="mt-1 line-clamp-2 text-[13px] text-ink-3 lg:text-[14px]">{p.tagline}</div>
+                  <div className="text-[15px] font-semibold leading-snug lg:text-[17px]">{p.name}</div>
+                  <div className="mt-1 line-clamp-2 text-[13px] text-[#66728f] lg:text-[14px]">{p.tagline}</div>
                   <div className="mt-auto flex items-end justify-between gap-2 pt-3">
-                    <div className="text-[13px] lg:text-[14px]">
-                      <span className="font-semibold tabular">From {money(from, settings.currency)}</span>
-                      <span className="block text-ink-3">per {p.unit_label} · min {num(p.min_qty)}</span>
-                    </div>
-                    <span className="arrow-box hidden sm:grid"><ArrowRight className="h-4 w-4" /></span>
+                    <div className="text-[13px] lg:text-[14px]"><span className="font-bold tabular">From {money(from, settings.currency)}</span><span className="block text-[#66728f]">per {p.unit_label} · min {num(p.min_qty)}</span></div>
+                    <span className="hidden h-9 w-9 place-items-center rounded-[10px] bg-[#012056] text-white transition group-hover:bg-[#fec300] group-hover:text-[#0b1d45] sm:grid"><ArrowRight className="h-4 w-4" /></span>
                   </div>
                 </div>
-              </button>
+              </motion.button>
             );
           })}
         </div>

@@ -82,16 +82,8 @@ export function Sheet({
 
 export function Logo({ compact = false, light = false }: { compact?: boolean; light?: boolean }) {
   return (
-    <span className="inline-flex items-center gap-2" aria-label="V Brand Packaging">
-      <span className={`relative grid h-8 w-8 place-items-center rounded-[9px] ${light ? "bg-white text-ink" : "bg-ink text-white"}`}>
-        <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" aria-hidden><path d="M3.5 4h4.2l4.3 11.2L16.3 4h4.2l-6.6 16h-3.8z" fill="currentColor" /></svg>
-        <span className={`absolute -right-1 -top-1 h-3 w-3 rounded-full border-2 bg-gold ${light ? "border-ink" : "border-white"}`} />
-      </span>
-      {!compact && (
-        <span className={`text-[22px] font-semibold leading-none tracking-[-0.03em] ${light ? "text-white" : "text-ink"}`}>
-          vbrand<span className="text-blue">.</span>
-        </span>
-      )}
+    <span className={`inline-flex items-center ${light ? "rounded-lg bg-white px-2 py-1" : ""}`} aria-label="V Brand Packaging">
+      <img src="/media/brand/logo.webp" alt="VBrand Packaging" width={727} height={240} className={compact ? "h-8 w-auto" : "h-10 w-auto lg:h-11"} />
     </span>
   );
 }

@@ -16,12 +16,12 @@ function Account() {
   const booted = useApp((s) => s.booted);
   const openAuth = useApp((s) => s.openAuth);
   const params = useSearchParams();
-  const [f, setF] = useState({ full_name: "", phone: "", business_name: "", location: "" });
+  const [f, setF] = useState({ full_name: "", phone: "", business_name: "", location: "", anniversary: "", wa_opt_in: true });
   const [designs, setDesigns] = useState<Design[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [pw, setPw] = useState("");
 
-  useEffect(() => { if (profile) setF({ full_name: profile.full_name || "", phone: profile.phone || "", business_name: profile.business_name || "", location: profile.location || "" }); }, [profile]);
+  useEffect(() => { if (profile) setF({ full_name: profile.full_name || "", phone: profile.phone || "", business_name: profile.business_name || "", location: profile.location || "", anniversary: (profile as any).anniversary || "", wa_opt_in: (profile as any).wa_opt_in ?? true }); }, [profile]);
   useEffect(() => {
     if (!session) return;
     supabase.from("vb_designs").select("id,name,preview_url,updated_at,product_id").eq("user_id", session.user.id).order("updated_at", { ascending: false }).then(({ data }) => setDesigns((data as Design[]) || []));
@@ -32,7 +32,7 @@ function Account() {
 
   async function save(e: React.FormEvent) {
     e.preventDefault(); setBusy(true);
-    const { error } = await supabase.from("vb_profiles").update(f).eq("id", session!.user.id);
+    const { error } = await supabase.from("vb_profiles").update({ ...f, anniversary: f.anniversary || null }).eq("id", session!.user.id);
     setBusy(false);
     if (error) return toast.error(error.message);
     await refreshProfile(session!.user.id, session!.user.email);
@@ -75,27 +75,17 @@ function Account() {
             <Field label="Phone"><input className="input" inputMode="tel" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} /></Field>
             <Field label="Location"><input className="input" value={f.location} onChange={(e) => setF({ ...f, location: e.target.value })} /></Field>
           </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Business anniversary" hint="We'll send you a greeting on the day"><input className="input" type="date" value={f.anniversary} onChange={(e) => setF({ ...f, anniversary: e.target.value })} /></Field>
+            <label className="flex items-center gap-3 self-end rounded-[12px] bg-[#e8eefe] px-3 py-3 text-[14px]"><input type="checkbox" className="h-5 w-5 accent-[#012056]" checked={f.wa_opt_in} onChange={(e) => setF({ ...f, wa_opt_in: e.target.checked })} /> Send me VBrand updates on WhatsApp</label>
+          </div>
           <button className="btn btn-ink" disabled={busy}>{busy && <Spinner />} Save details</button>
         </form>
 
-        <section>
-          <h2 className="text-lg font-bold">Saved designs</h2>
-          {designs === null ? <div className="mt-4 grid grid-cols-3 gap-3">{[0, 1, 2].map((i) => <div key={i} className="skel aspect-[3/4] rounded-2xl" />)}</div> :
-            designs.length === 0 ? <div className="mt-4"><Empty icon={<Palette className="h-6 w-6" />} title="No saved designs" action={<Link href="/studio" className="btn btn-primary btn-sm">Start a design</Link>} /></div> : (
-              <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
-                {designs.map((d) => (
-                  <div key={d.id} className="group">
-                    <Link href={`/studio?design=${d.id}`} className="checker grid aspect-[3/4] place-items-center overflow-hidden rounded-2xl p-3 ring-1 ring-line transition group-hover:ring-2 group-hover:ring-blue">
-                      {d.preview_url ? <img src={d.preview_url} alt="" className="max-h-full max-w-full rounded shadow-sm" /> : <Palette className="h-6 w-6 text-ink-3" />}
-                    </Link>
-                    <div className="mt-2 flex items-start justify-between gap-2">
-                      <div className="min-w-0"><div className="truncate text-sm font-bold">{d.name}</div><div className="text-xs text-ink-3">{timeAgo(d.updated_at)}</div></div>
-                      <button className="text-xs font-semibold text-bad opacity-70 hover:opacity-100" onClick={() => removeDesign(d.id)}>Delete</button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
+        <section className="rounded-[16px] bg-[#012056] p-6 text-white">
+          <h2 className="text-lg font-bold">Orders & invoices</h2>
+          <p className="mt-1 text-[15px] text-white/80">Track production, pay a balance and download your invoices.</p>
+          <div className="mt-4 flex flex-wrap gap-2"><Link href="/orders" className="btn btn-primary">My orders</Link><Link href="/shop" className="btn btn-line">Order packaging</Link><Link href="/?review=1" className="btn btn-line">Leave a review</Link></div>
         </section>
       </div>
     </div>

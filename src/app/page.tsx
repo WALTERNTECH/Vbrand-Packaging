@@ -1,189 +1,174 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
-import { ArrowRight, Cake, Check, ChevronDown, Coffee, Cylinder, Factory, Mail, MapPin, Menu, PaintRoller, Phone, Printer, ShoppingCart, Sprout, X } from "lucide-react";
-import { useApp } from "@/lib/store";
-import BrandLogo from "@/components/landing/BrandLogo";
-import { CONTACT, LANDING_PRODUCTS, type LandingItem } from "@/lib/landing";
-import { fira, firaCond, script } from "./landing-fonts";
+import { Suspense, useEffect, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { animate, motion, useInView, useScroll, useTransform } from "framer-motion";
+import { ArrowRight, Cake, Check, Coffee, Cylinder, Factory, PaintRoller, Pause, Play, Printer, ShoppingCart, Sprout, Star } from "lucide-react";
+import { Btn, ContactBand, SiteFooter, SiteHeader } from "@/components/site/SiteChrome";
+import ReviewsSection, { ReviewModal } from "@/components/site/Reviews";
+import { LANDING_PRODUCTS, PROCESS, type LandingItem } from "@/lib/landing";
 
-// Colours sampled from the client's mockup.
-const NAVY = "#012056";
-
-const MENU: { label: string; href?: string; items?: { label: string; href: string }[] }[] = [
-  { label: "Home", href: "/" },
-  { label: "About Us", items: [{ label: "Our Printing Capabilities", href: "#capabilities" }, { label: "Industries We Serve", href: "#industries" }, { label: "Contact Us", href: "#contact" }] },
-  { label: "Our Products", items: [{ label: "All Products", href: "/shop" }, ...LANDING_PRODUCTS.map((p) => ({ label: p.name, href: p.href }))] },
-  { label: "Our Services", items: [{ label: "Design Studio", href: "/studio" }, { label: "Upload Artwork", href: "/studio?start=upload" }, { label: "Design Service", href: "/studio?start=service" }, { label: "Track Order", href: "/orders" }] },
-  { label: "Industries", items: ["Bakeries", "Food & Beverages", "Retail", "Manufacturing", "Agriculture"].map((n) => ({ label: n, href: "#industries" })) },
-  { label: "Our Gallery", href: "#products" },
-  { label: "Contact Us", href: "#contact" },
-];
 const PRINTING = [{ name: ["Screen", "Printing"], icon: PaintRoller }, { name: ["Flexographic", "Printing"], icon: Cylinder }, { name: ["Digital", "Printing"], icon: Printer }];
 const INDUSTRIES = [{ name: ["Bakeries"], icon: Cake }, { name: ["Food &", "Beverages"], icon: Coffee }, { name: ["Retail"], icon: ShoppingCart }, { name: ["Manufacturing"], icon: Factory }, { name: ["Agriculture"], icon: Sprout }];
+const STATS = [{ n: 11, s: "+", label: "Years of excellence" }, { n: 7, s: "", label: "Product lines" }, { n: 3, s: "", label: "Printing technologies" }, { n: 5, s: "", label: "Industries served" }];
 
-const up = { initial: { opacity: 0, y: 18 }, whileInView: { opacity: 1, y: 0 }, viewport: { once: true, margin: "-40px" }, transition: { duration: 0.5 } } as const;
+const up = { initial: { opacity: 0, y: 22 }, whileInView: { opacity: 1, y: 0 }, viewport: { once: true, margin: "-60px" }, transition: { duration: 0.55, ease: [0.2, 0.8, 0.2, 1] } } as const;
 
-function Btn({ href, children, dark = false, size = "md", target }: { href: string; children: React.ReactNode; dark?: boolean; size?: "sm" | "md" | "lg"; target?: string }) {
-  const s = { sm: "h-[36px] px-4 text-[15px] rounded-[9px]", md: "h-[42px] px-5 text-[16px] rounded-[10px]", lg: "h-[50px] px-7 text-[19px] rounded-[13px]" }[size];
-  return (
-    <a href={href} target={target} rel={target ? "noreferrer" : undefined}
-      className={`inline-flex items-center gap-2 font-semibold transition hover:brightness-110 active:translate-y-px ${s} ${dark ? "bg-[#032250] text-white" : "bg-[#fec300] text-[#0b1d45]"}`}>
-      {children} <ArrowRight className={size === "lg" ? "h-5 w-5" : "h-4 w-4"} strokeWidth={2.5} />
-    </a>
-  );
-}
-
-function Title({ children, sub }: { children: React.ReactNode; sub: string }) {
+function Title({ children, sub, light }: { children: React.ReactNode; sub: string; light?: boolean }) {
   return (
     <div className="border-l-[5px] border-[#fec300] pl-4">
-      <h2 className="text-[28px] font-bold leading-[1.05] text-[#0b1d45] lg:text-[30px]">{children}</h2>
-      <p className="mt-2 text-[15px] leading-snug text-[#1f2d4f] lg:text-[16px]">{sub}</p>
+      <h2 className={`text-[28px] font-bold leading-[1.05] lg:text-[30px] ${light ? "text-white" : "text-[#0b1d45]"}`}>{children}</h2>
+      <p className={`mt-2 text-[15px] leading-snug lg:text-[16px] ${light ? "text-white/80" : "text-[#1f2d4f]"}`}>{sub}</p>
     </div>
   );
 }
 
+function Counter({ to, suffix }: { to: number; suffix: string }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const inView = useInView(ref, { once: true });
+  useEffect(() => {
+    if (!inView || !ref.current) return;
+    const c = animate(0, to, { duration: 1.4, ease: "easeOut", onUpdate: (v) => { if (ref.current) ref.current.textContent = Math.round(v) + suffix; } });
+    return () => c.stop();
+  }, [inView, to, suffix]);
+  return <span ref={ref}>0{suffix}</span>;
+}
+
 function Card({ p }: { p: LandingItem }) {
   return (
-    <Link href={p.href} className="group block overflow-hidden rounded-[8px] bg-white shadow-[0_4px_14px_-6px_rgba(1,32,86,.35)] transition hover:-translate-y-1 hover:shadow-[0_12px_24px_-10px_rgba(1,32,86,.5)]">
-      <div className="aspect-[191/136] overflow-hidden bg-white">
+    <Link href={p.href} className="group relative block overflow-hidden rounded-[12px] bg-white shadow-[0_6px_18px_-8px_rgba(1,32,86,.35)] ring-1 ring-[#dfe6f5] transition duration-300 hover:-translate-y-1.5 hover:shadow-[0_20px_36px_-14px_rgba(1,32,86,.55)]">
+      <div className="relative aspect-[191/136] overflow-hidden bg-white">
         {p.video
           ? <video src={p.video} poster={p.img} autoPlay muted loop playsInline className="h-full w-full object-cover" />
-          : <img src={p.img} alt={p.name} loading="lazy" className="h-full w-full object-cover transition duration-500 group-hover:scale-105" />}
+          : <img src={p.img} alt={p.name} loading="lazy" className="h-full w-full object-cover transition duration-700 group-hover:scale-110" />}
+        <span className="pointer-events-none absolute inset-y-0 -left-1/2 w-1/3 -skew-x-12 bg-gradient-to-r from-transparent via-white/60 to-transparent opacity-0 transition-all duration-700 group-hover:left-[120%] group-hover:opacity-100" />
       </div>
-      <div className="flex h-[36px] items-center justify-center whitespace-nowrap bg-[#0d2a66] px-1 text-[14px] font-semibold text-white sm:text-[16px] xl:text-[17px]">{p.name}</div>
+      <div className="flex h-[38px] items-center justify-center gap-1.5 whitespace-nowrap bg-[#0d2a66] px-1 text-[14px] font-semibold text-white transition-colors duration-300 group-hover:bg-[#fec300] group-hover:text-[#0b1d45] sm:text-[15.5px]">
+        {p.name}<ArrowRight className="h-0 w-0 opacity-0 transition-all duration-300 group-hover:h-4 group-hover:w-4 group-hover:opacity-100" />
+      </div>
     </Link>
   );
 }
 
-const WaIcon = ({ className }: { className: string }) => (
-  <svg viewBox="0 0 24 24" className={className} aria-hidden><path fill="currentColor" d="M12 2a10 10 0 00-8.6 15.1L2 22l5-1.3A10 10 0 1012 2zm0 18.2a8.2 8.2 0 01-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1112 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 01-3.3-2.9c-.2-.4.3-.4.8-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 00-.7.3 3 3 0 00-.9 2.2 5.2 5.2 0 001.1 2.7 11.8 11.8 0 004.5 4c1.7.7 2.3.8 3.2.6a2.7 2.7 0 001.8-1.3 2.2 2.2 0 00.2-1.3c-.1-.1-.3-.2-.5-.3z" /></svg>
-);
-
-export default function Home() {
-  const openAuth = useApp((s) => s.openAuth);
-  const session = useApp((s) => s.session);
-  const [drawer, setDrawer] = useState(false);
-  const [open, setOpen] = useState<string | null>(null);
-  const wa = `https://wa.me/${CONTACT.wa}?text=${encodeURIComponent("Hello VBrand, I'd like a quotation.")}`;
-  useEffect(() => { document.body.style.overflow = drawer ? "hidden" : ""; return () => { document.body.style.overflow = ""; }; }, [drawer]);
-
+function ProcessWall() {
+  const [i, setI] = useState(0);
+  const [playing, setPlaying] = useState(true);
+  const v = useRef<HTMLVideoElement>(null);
+  const wrap = useRef<HTMLDivElement>(null);
+  const inView = useInView(wrap, { margin: "-120px" });
+  useEffect(() => { const el = v.current; if (!el) return; if (inView && playing) el.play().catch(() => {}); else el.pause(); }, [inView, playing, i]);
+  const cur = PROCESS[i];
   return (
-    <div className={`${fira.className} ${firaCond.variable} ${script.variable} min-h-dvh overflow-x-hidden bg-white text-[#0b1d45]`}>
-      {/* Top bar */}
-      <div style={{ background: NAVY }} className="text-white">
-        <div className="mx-auto flex h-9 max-w-[1536px] items-center px-4 text-[13px] lg:h-10 lg:px-10 lg:text-[16px]">
-          <a href={`tel:${CONTACT.tel}`} className="flex items-center gap-2 font-medium"><Phone className="h-4 w-4 fill-white" strokeWidth={0} />{CONTACT.phone}</a>
-          <span className="mx-4 hidden opacity-70 sm:block">|</span>
-          <a href={`mailto:${CONTACT.email}`} className="hidden items-center gap-2 sm:flex"><Mail className="h-4 w-4" />{CONTACT.email}</a>
-          <span className="mx-4 hidden opacity-70 md:block">|</span>
-          <span className="hidden items-center gap-2 md:flex"><MapPin className="h-4 w-4 fill-white text-[#012056]" />{CONTACT.city}</span>
-          <span className="ml-auto hidden font-semibold italic xl:block">{CONTACT.tagline}</span>
-          <span className="ml-auto flex items-center gap-1.5 sm:hidden"><MapPin className="h-3.5 w-3.5 fill-white text-[#012056]" />{CONTACT.city}</span>
+    <section id="process" className="relative scroll-mt-24 overflow-hidden bg-[#012056] text-white">
+      <div className="pointer-events-none absolute -left-32 top-10 h-96 w-96 rounded-full bg-[#1d4fc4]/35 blur-3xl" />
+      <div className="relative mx-auto max-w-[1536px] px-4 py-12 lg:px-10 lg:py-16" ref={wrap}>
+        <motion.div {...up} className="flex flex-wrap items-end justify-between gap-4">
+          <Title light sub="Watch your packaging come to life.">From Design to Delivery</Title>
+          <Btn href="/shop">Order Now</Btn>
+        </motion.div>
+        <div className="mt-8 grid gap-4 lg:grid-cols-[1fr_340px] lg:gap-6">
+          <motion.div {...up} className="relative overflow-hidden rounded-[20px] bg-black shadow-[0_30px_60px_-30px_rgba(0,0,0,.8)] ring-1 ring-white/10">
+            <video key={cur.video} ref={v} src={cur.video} poster={cur.poster} muted loop playsInline preload="metadata" className="aspect-video w-full object-cover" />
+            <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/70 to-transparent" />
+            <div className="absolute inset-x-0 bottom-0 flex items-center gap-3 p-4 lg:p-6">
+              <button onClick={() => setPlaying(!playing)} className="grid h-12 w-12 place-items-center rounded-full bg-[#fec300] text-[#0b1d45] transition hover:scale-110" aria-label={playing ? "Pause video" : "Play video"}>{playing ? <Pause className="h-5 w-5 fill-current" /> : <Play className="ml-0.5 h-5 w-5 fill-current" />}</button>
+              <div><div className="text-[13px] font-semibold uppercase tracking-[0.14em] text-[#fec300]">Step {String(i + 1).padStart(2, "0")}</div><div className="text-[20px] font-bold lg:text-[26px]">{cur.title}</div></div>
+            </div>
+          </motion.div>
+          <div className="no-scrollbar -mx-4 flex gap-3 overflow-x-auto px-4 lg:mx-0 lg:flex-col lg:overflow-visible lg:px-0">
+            {PROCESS.map((s, k) => (
+              <button key={s.title} onClick={() => { setI(k); setPlaying(true); }}
+                className={`group flex w-[210px] shrink-0 items-center gap-3 rounded-[14px] p-2.5 text-left transition lg:w-auto ${k === i ? "bg-white text-[#0b1d45]" : "bg-white/5 text-white hover:bg-white/10"}`}>
+                <span className="relative h-14 w-20 shrink-0 overflow-hidden rounded-[10px]"><img src={s.poster} alt="" className="h-full w-full object-cover transition duration-500 group-hover:scale-110" />{k === i && <span className="absolute inset-0 grid place-items-center bg-black/30"><span className="h-2.5 w-2.5 animate-pulse rounded-full bg-[#fec300]" /></span>}</span>
+                <span><span className={`block text-[12px] font-bold ${k === i ? "text-[#1d4fc4]" : "text-[#fec300]"}`}>{String(k + 1).padStart(2, "0")}</span><span className="block text-[15px] font-semibold leading-tight">{s.title}</span></span>
+              </button>
+            ))}
+          </div>
         </div>
       </div>
+    </section>
+  );
+}
 
-      {/* Header */}
-      <header className="sticky top-0 z-40 bg-white shadow-[0_2px_10px_-6px_rgba(1,32,86,.4)]">
-        <div className="mx-auto flex h-[64px] max-w-[1536px] items-center gap-4 px-4 lg:h-[75px] lg:px-10">
-          <Link href="/" aria-label="VBrand home" className="relative z-10 shrink-0"><BrandLogo /></Link>
-          <nav className="ml-auto mr-6 hidden items-center gap-9 xl:flex" aria-label="Main">
-            {MENU.map((m) => m.items ? (
-              <div key={m.label} className="group relative">
-                <button className="flex items-center gap-1 py-6 text-[17px] font-medium text-[#0b1d45] hover:text-[#1d4fc4]">{m.label}<ChevronDown className="h-4 w-4" strokeWidth={2.4} /></button>
-                <div className="invisible absolute left-1/2 top-full w-56 -translate-x-1/2 rounded-[10px] border border-[#dbe2f3] bg-white p-1.5 opacity-0 shadow-[0_14px_30px_-12px_rgba(1,32,86,.45)] transition group-hover:visible group-hover:opacity-100">
-                  {m.items.map((it) => <Link key={it.label} href={it.href} className="block rounded-[7px] px-3 py-2 text-[15px] hover:bg-[#e8eefe]">{it.label}</Link>)}
-                </div>
-              </div>
-            ) : (
-              <Link key={m.label} href={m.href!} className={`relative py-6 text-[17px] font-medium text-[#0b1d45] hover:text-[#1d4fc4] ${m.label === "Home" ? "font-semibold after:absolute after:bottom-[18px] after:left-0 after:h-[3px] after:w-full after:bg-[#fec300]" : ""}`}>{m.label}</Link>
-            ))}
-          </nav>
-          <div className="ml-auto flex items-center gap-2 xl:ml-0">
-            <span className="hidden md:block"><Btn href="#contact">Request a Quotation</Btn></span>
-            <button className="grid h-10 w-10 place-items-center text-[#0b1d45] xl:hidden" onClick={() => setDrawer(true)} aria-label="Open menu"><Menu className="h-7 w-7" /></button>
-          </div>
-        </div>
-      </header>
+function Home() {
+  const params = useSearchParams();
+  const [review, setReview] = useState(false);
+  useEffect(() => { if (params.get("review")) setReview(true); }, [params]);
+  const hero = useRef<HTMLElement>(null);
+  const { scrollYProgress } = useScroll({ target: hero, offset: ["start start", "end start"] });
+  const imgY = useTransform(scrollYProgress, [0, 1], [0, 60]);
+  const imgScale = useTransform(scrollYProgress, [0, 1], [1, 1.08]);
 
-      {/* Phone menu */}
-      <AnimatePresence>
-        {drawer && (
-          <>
-            <motion.div className="fixed inset-0 z-50 bg-[#012056]/60" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setDrawer(false)} />
-            <motion.aside className="fixed inset-y-0 right-0 z-50 flex w-[86%] max-w-[360px] flex-col bg-white" initial={{ x: "100%" }} animate={{ x: 0 }} exit={{ x: "100%" }} transition={{ type: "spring", stiffness: 320, damping: 34 }}>
-              <div className="flex h-16 items-center justify-between border-b border-[#e6ecf8] px-4"><BrandLogo size="sm" /><button onClick={() => setDrawer(false)} aria-label="Close menu" className="grid h-10 w-10 place-items-center"><X className="h-6 w-6" /></button></div>
-              <div className="flex-1 overflow-y-auto p-3">
-                {MENU.map((m) => m.items ? (
-                  <div key={m.label} className="border-b border-[#eef2fa]">
-                    <button onClick={() => setOpen(open === m.label ? null : m.label)} className="flex w-full items-center justify-between px-2 py-3.5 text-[17px] font-medium">{m.label}<ChevronDown className={`h-5 w-5 transition ${open === m.label ? "rotate-180" : ""}`} /></button>
-                    {open === m.label && <div className="pb-2">{m.items.map((it) => <Link key={it.label} href={it.href} onClick={() => setDrawer(false)} className="block rounded-lg px-4 py-2.5 text-[15px] text-[#3b4766] hover:bg-[#e8eefe]">{it.label}</Link>)}</div>}
-                  </div>
-                ) : (
-                  <Link key={m.label} href={m.href!} onClick={() => setDrawer(false)} className="block border-b border-[#eef2fa] px-2 py-3.5 text-[17px] font-medium">{m.label}</Link>
-                ))}
-                <button onClick={() => { setDrawer(false); if (!session) openAuth("signin"); else location.href = "/account"; }} className="block px-2 py-3.5 text-[16px] font-medium text-[#1d4fc4]">{session ? "My account" : "Log in"}</button>
-              </div>
-              <div className="border-t border-[#e6ecf8] p-4"><a href="#contact" onClick={() => setDrawer(false)} className="flex h-12 items-center justify-center gap-2 rounded-[12px] bg-[#fec300] font-semibold text-[#0b1d45]">Request a Quotation <ArrowRight className="h-4 w-4" /></a></div>
-            </motion.aside>
-          </>
-        )}
-      </AnimatePresence>
+  return (
+    <div className="min-h-dvh overflow-x-hidden bg-white font-sans text-[#0b1d45]">
+      <SiteHeader />
 
       {/* Hero */}
-      <section className="relative overflow-hidden bg-[#032360]">
-        {/* White wave under the logo, as on the mockup */}
-        <svg className="absolute left-0 top-0 z-[1] hidden h-[42px] w-[330px] lg:block" viewBox="0 0 330 42" preserveAspectRatio="none" aria-hidden>
-          <path d="M0 0h330c-40 0-70 30-170 36C90 40 40 42 0 42z" fill="#fff" />
-        </svg>
-        <div className="relative mx-auto max-w-[1536px] lg:h-[382px]">
-          <img src="/media/mock/hero-packs.webp" alt="VBrand packaging: printed bags, bread bags, coffee bags, labels and boxes"
-            className="w-full object-cover max-lg:aspect-[936/382] lg:absolute lg:inset-y-0 lg:right-0 lg:h-full lg:w-[61%] lg:[mask-image:linear-gradient(90deg,transparent,#000_14%)]" />
-          <div className="relative z-[2] px-4 pb-9 pt-8 text-white lg:absolute lg:inset-y-0 lg:left-0 lg:flex lg:w-[48%] lg:flex-col lg:justify-center lg:px-10 lg:pb-0 lg:pt-6 max-lg:bg-[#032360]">
-            <motion.h1 initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }} className="text-[34px] font-bold leading-[1.08] tracking-[-0.01em] min-[400px]:text-[37px] sm:text-[50px] xl:text-[62px]">
-              <span className="block whitespace-nowrap">Premium Packaging</span>
-              <span className="block whitespace-nowrap text-[#fec300]">Solutions in Kenya</span>
-            </motion.h1>
-            <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.15 }} className="mt-3 max-w-[560px] text-[17px] leading-[1.35] sm:text-[19px] xl:text-[21px]">
-              High-quality, affordable and innovative packaging materials for your business and brand.
-            </motion.p>
-            <motion.ul initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.25 }} className="mt-4 flex flex-wrap gap-x-7 gap-y-2.5 text-[15px] font-medium sm:text-[17px]">
+      <section ref={hero} className="relative overflow-hidden bg-[#032360]">
+        <svg className="absolute left-0 top-0 z-[1] hidden h-[42px] w-[330px] lg:block" viewBox="0 0 330 42" preserveAspectRatio="none" aria-hidden><path d="M0 0h330c-40 0-70 30-170 36C90 40 40 42 0 42z" fill="#fff" /></svg>
+        <div className="relative mx-auto max-w-[1536px] lg:h-[400px]">
+          <motion.div style={{ y: imgY, scale: imgScale }} initial={{ opacity: 0, scale: 1.04 }} animate={{ opacity: 1 }} transition={{ duration: 0.9 }}
+            className="overflow-hidden max-lg:aspect-[936/382] lg:absolute lg:inset-y-0 lg:right-0 lg:w-[61%] lg:[mask-image:linear-gradient(90deg,transparent,#000_14%)]">
+            <img src="/media/mock/hero-packs.webp" alt="VBrand packaging: printed bags, bread bags, coffee bags, labels and boxes" className="h-full w-full object-cover" />
+          </motion.div>
+          <div className="relative z-[2] bg-[#032360] px-4 pb-10 pt-8 text-white lg:absolute lg:inset-y-0 lg:left-0 lg:flex lg:w-[46%] lg:flex-col lg:justify-center lg:bg-transparent lg:px-10 lg:pb-0 lg:pt-6">
+            <h1 className="text-[36px] font-bold leading-[1.06] tracking-[-0.01em] min-[400px]:text-[40px] sm:text-[52px] xl:text-[60px]">
+              <motion.span initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6 }} className="block">Packaging that make</motion.span>
+              <motion.span initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, delay: 0.12 }} className="block text-[#fec300]">a great first impression</motion.span>
+            </h1>
+            <motion.ul initial="h" animate="s" variants={{ s: { transition: { staggerChildren: 0.1, delayChildren: 0.3 } } }} className="mt-6 flex flex-wrap gap-x-7 gap-y-3 text-[16px] font-medium sm:text-[18px]">
               {["Superior Quality", "Fast Turnaround", "Competitive Prices"].map((t) => (
-                <li key={t} className="flex items-center gap-2"><span className="grid h-[22px] w-[22px] place-items-center rounded-full bg-[#f7cf20]"><Check className="h-3.5 w-3.5 text-[#032360]" strokeWidth={3.5} /></span>{t}</li>
+                <motion.li key={t} variants={{ h: { opacity: 0, x: -12 }, s: { opacity: 1, x: 0 } }} className="flex items-center gap-2"><span className="grid h-[24px] w-[24px] place-items-center rounded-full bg-[#f7cf20]"><Check className="h-3.5 w-3.5 text-[#032360]" strokeWidth={3.5} /></span>{t}</motion.li>
               ))}
             </motion.ul>
-            <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.35 }} className="mt-7"><Btn href="#contact" size="lg">Get a Quote Today</Btn></motion.div>
+            <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.55 }} className="mt-8 flex flex-wrap gap-3">
+              <Btn href="/#contact" size="lg">Get a Quote Today</Btn>
+              <button onClick={() => setReview(true)} className="inline-flex h-[52px] items-center gap-2 rounded-[11px] bg-white px-6 text-[17px] font-semibold text-[#012056] transition hover:-translate-y-0.5 hover:shadow-[0_12px_24px_-12px_rgba(255,255,255,.7)]"><Star className="h-5 w-5 fill-[#fec300] text-[#fec300]" /> Rate Us</button>
+            </motion.div>
           </div>
+        </div>
+      </section>
+
+      {/* Stats strip */}
+      <section className="bg-[#012056] text-white">
+        <div className="mx-auto grid max-w-[1536px] grid-cols-2 divide-white/15 px-4 py-5 sm:grid-cols-4 sm:divide-x lg:px-10">
+          {STATS.map((s) => (
+            <motion.div key={s.label} {...up} className="px-2 py-2 text-center">
+              <div className="text-[30px] font-bold text-[#fec300] lg:text-[36px]"><Counter to={s.n} suffix={s.s} /></div>
+              <div className="text-[14px] text-white/80 lg:text-[15px]">{s.label}</div>
+            </motion.div>
+          ))}
         </div>
       </section>
 
       {/* Our Products */}
       <section id="products" className="scroll-mt-24 bg-[#e8eefe]">
-        <div className="mx-auto grid max-w-[1536px] items-center gap-6 px-4 py-7 lg:grid-cols-[250px_1fr] lg:px-10 lg:py-5">
+        <div className="mx-auto grid max-w-[1536px] items-center gap-6 px-4 py-9 lg:grid-cols-[230px_1fr] lg:px-10 lg:py-10">
           <motion.div {...up}>
             <Title sub="A complete range of packaging solutions for every need.">Our<br className="max-lg:hidden" /> Products</Title>
-            <div className="mt-4 lg:pl-0"><Btn href="/shop" dark size="sm">Explore Our Products</Btn></div>
+            <div className="mt-5"><Btn href="/shop" dark size="sm">Explore Our Products</Btn></div>
           </motion.div>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6 xl:gap-3">
-            {LANDING_PRODUCTS.map((p, i) => <motion.div key={p.name} {...up} transition={{ ...up.transition, delay: i * 0.05 }}><Card p={p} /></motion.div>)}
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-7">
+            {LANDING_PRODUCTS.map((p, i) => <motion.div key={p.name} {...up} transition={{ ...up.transition, delay: i * 0.06 }} className={i === LANDING_PRODUCTS.length - 1 ? "max-sm:col-span-2 max-sm:mx-auto max-sm:w-1/2" : ""}><Card p={p} /></motion.div>)}
           </div>
         </div>
       </section>
 
+      <ProcessWall />
+
       {/* Printing capabilities + industries */}
       <section id="capabilities" className="scroll-mt-24 bg-[#f3f6fe]">
-        <div className="mx-auto grid max-w-[1536px] gap-8 px-4 py-8 lg:px-10 lg:py-5 xl:grid-cols-[1fr_auto_1.08fr] xl:gap-7">
+        <div className="mx-auto grid max-w-[1536px] gap-10 px-4 py-10 lg:px-10 xl:grid-cols-[1fr_auto_1.08fr] xl:gap-7">
           <div className="grid gap-6 md:grid-cols-[250px_1fr] md:items-center">
             <motion.div {...up}>
               <Title sub="State-of-the-art printing for vibrant and durable packaging.">Our Printing Capabilities</Title>
-              <div className="mt-3"><Btn href="/shop" size="sm">Learn More</Btn></div>
+              <div className="mt-4"><Btn href="/shop" size="sm">Learn More</Btn></div>
             </motion.div>
             <div className="grid grid-cols-3 divide-x divide-[#c9d3ea]">
               {PRINTING.map(({ name, icon: Icon }, i) => (
-                <motion.div key={name[0]} {...up} transition={{ ...up.transition, delay: i * 0.08 }} className="flex flex-col items-center px-2 text-center">
-                  <span className="grid h-[64px] w-[64px] place-items-center rounded-full bg-[#001e50] text-white lg:h-[74px] lg:w-[74px]"><Icon className="h-8 w-8 lg:h-9 lg:w-9" /></span>
-                  <span className="mt-2.5 text-[15px] font-semibold leading-tight text-[#0b1d45] lg:text-[18px]">{name[0]}<br />{name[1]}</span>
+                <motion.div key={name[0]} {...up} transition={{ ...up.transition, delay: i * 0.1 }} className="group flex flex-col items-center px-2 text-center">
+                  <span className="grid h-[66px] w-[66px] place-items-center rounded-full bg-[#001e50] text-white shadow-[0_12px_24px_-12px_rgba(1,32,86,.8)] transition duration-300 group-hover:-translate-y-1 group-hover:bg-[#fec300] group-hover:text-[#0b1d45] lg:h-[76px] lg:w-[76px]"><Icon className="h-8 w-8 lg:h-9 lg:w-9" /></span>
+                  <span className="mt-3 text-[15px] font-semibold leading-tight lg:text-[18px]">{name[0]}<br />{name[1]}</span>
                 </motion.div>
               ))}
             </div>
@@ -192,13 +177,13 @@ export default function Home() {
           <div id="industries" className="grid scroll-mt-24 gap-6 md:grid-cols-[250px_1fr] md:items-center">
             <motion.div {...up}>
               <Title sub="Trusted by businesses across various sectors.">Industries We Serve</Title>
-              <div className="mt-3"><Btn href="#contact" size="sm">Partner With Us</Btn></div>
+              <div className="mt-4"><Btn href="/#contact" size="sm">Partner With Us</Btn></div>
             </motion.div>
             <div className="grid grid-cols-5 divide-x divide-[#c9d3ea]">
               {INDUSTRIES.map(({ name, icon: Icon }, i) => (
-                <motion.div key={name[0]} {...up} transition={{ ...up.transition, delay: i * 0.06 }} className="flex flex-col items-center px-1 text-center">
-                  <Icon className="h-9 w-9 text-[#012056] lg:h-11 lg:w-11" strokeWidth={1.8} />
-                  <span className="mt-2 text-[11px] font-medium leading-tight tracking-[-0.01em] text-[#0b1d45] sm:text-[14px] xl:text-[13.5px] 2xl:text-[14.5px]">{name.map((n, j) => <span key={j} className="block">{n}</span>)}</span>
+                <motion.div key={name[0]} {...up} transition={{ ...up.transition, delay: i * 0.08 }} className="group flex flex-col items-center px-1 text-center">
+                  <span className="grid h-12 w-12 place-items-center rounded-[14px] transition duration-300 group-hover:-translate-y-1 group-hover:bg-white group-hover:shadow-[0_10px_20px_-10px_rgba(1,32,86,.5)] lg:h-14 lg:w-14"><Icon className="h-9 w-9 text-[#012056] lg:h-10 lg:w-10" strokeWidth={1.8} /></span>
+                  <span className="mt-2 text-[11px] font-medium leading-tight tracking-[-0.01em] sm:text-[14px] xl:text-[13.5px] 2xl:text-[14.5px]">{name.map((n, j) => <span key={j} className="block">{n}</span>)}</span>
                 </motion.div>
               ))}
             </div>
@@ -206,22 +191,18 @@ export default function Home() {
         </div>
       </section>
 
-      {/* Let's Grow Together */}
-      <section id="contact" className="relative scroll-mt-20 overflow-hidden text-white" style={{ background: NAVY }}>
-        <img src="/media/mock/handshake.webp" alt="" className="absolute inset-y-0 left-0 hidden h-full w-[330px] object-cover [mask-image:linear-gradient(90deg,#000_55%,transparent)] lg:block" />
-        <div className="relative mx-auto grid max-w-[1536px] items-center gap-6 px-4 py-9 lg:min-h-[148px] lg:grid-cols-[auto_auto_auto_1fr] lg:gap-0 lg:py-5 lg:pl-[310px] lg:pr-10">
-          <motion.div {...up} className="lg:pr-8">
-            <h2 className="text-[38px] font-bold leading-none lg:whitespace-nowrap lg:text-[44px]" style={{ fontFamily: "var(--font-fira-cond)" }}>Let&apos;s <span className="text-[#fec300]">Grow Together</span></h2>
-            <p className="mt-2 text-[16px] lg:text-[18px]">Get in touch for a free consultation and quotation.</p>
-          </motion.div>
-          <motion.a {...up} href={wa} target="_blank" rel="noreferrer" className="flex items-center gap-3 lg:border-l lg:border-white/40 lg:px-8">
-            <span className="grid h-[54px] w-[54px] shrink-0 place-items-center rounded-full bg-[#25d366] text-white"><WaIcon className="h-8 w-8" /></span>
-            <span><span className="block text-[16px] lg:text-[18px]">Chat on WhatsApp</span><span className="block text-[30px] font-bold leading-tight lg:text-[34px]">{CONTACT.phone}</span></span>
-          </motion.a>
-          <motion.div {...up} className="lg:px-8"><Btn href={wa} target="_blank" size="lg">Contact Us</Btn></motion.div>
-          <motion.p {...up} className="text-[28px] leading-[1.15] text-white lg:max-w-[250px] lg:-rotate-6 lg:justify-self-end lg:border-l lg:border-white/40 lg:pl-7 lg:text-[27px]" style={{ fontFamily: "var(--font-script)" }}>{CONTACT.tagline}</motion.p>
-        </div>
-      </section>
+      <ReviewsSection onWrite={() => setReview(true)} />
+      <ContactBand />
+      <SiteFooter />
+
+      <button onClick={() => setReview(true)} className="fixed bottom-5 left-4 z-40 flex h-12 items-center gap-2 rounded-full bg-[#fec300] px-4 text-[15px] font-bold text-[#0b1d45] shadow-[0_10px_26px_-8px_rgba(0,0,0,.45)] transition hover:scale-105 lg:bottom-8 lg:left-8" style={{ marginBottom: "env(safe-area-inset-bottom)" }}>
+        <Star className="h-5 w-5 fill-current" /> Review us
+      </button>
+      <ReviewModal open={review} onClose={() => setReview(false)} />
     </div>
   );
+}
+
+export default function Page() {
+  return <Suspense><Home /></Suspense>;
 }
