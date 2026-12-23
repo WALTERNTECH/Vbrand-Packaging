@@ -51,11 +51,12 @@ function Card({ p }: { p: LandingItem }) {
 }
 
 function ProcessWall() {
-  const [i, setI] = useState(0);
+  const [i, setI] = useState(() => Math.max(0, PROCESS.findIndex((p) => p.title === "Inside VBrand")));
   const [playing, setPlaying] = useState(true);
   const v = useRef<HTMLVideoElement>(null);
   const wrap = useRef<HTMLDivElement>(null);
-  const inView = useInView(wrap, { margin: "-120px" });
+  const inView = useInView(wrap, { amount: 0.35 });
+  const near = useInView(wrap, { margin: "900px 0px", once: true });
   useEffect(() => { const el = v.current; if (!el) return; if (inView && playing) el.play().catch(() => {}); else el.pause(); }, [inView, playing, i]);
   const cur = PROCESS[i];
   return (
@@ -66,11 +67,10 @@ function ProcessWall() {
           <Title light sub="Watch your packaging come to life.">From Design to Delivery</Title>
           <Btn href="/shop">Order Now</Btn>
         </motion.div>
-        <div className="mt-8 grid gap-4 lg:grid-cols-[1fr_340px] lg:gap-6">
+        <div className="mt-8 grid items-start gap-4 lg:grid-cols-[1fr_340px] lg:gap-6">
           <motion.div {...up} className="relative overflow-hidden rounded-[20px] bg-black shadow-[0_30px_60px_-30px_rgba(0,0,0,.8)] ring-1 ring-white/10">
-            <video key={cur.video} ref={v} src={cur.video} poster={cur.poster} muted loop playsInline preload="metadata" className="aspect-video w-full object-cover lg:aspect-[2/1]" />
-            <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/70 to-transparent" />
-            <div className="absolute inset-x-0 bottom-0 flex items-center gap-3 p-4 lg:p-6">
+            <video key={cur.video} ref={v} src={cur.video} poster={cur.poster} muted loop playsInline autoPlay={inView} preload={near ? "auto" : "none"} className="block aspect-[3/2] w-full object-cover lg:aspect-[16/10]" />
+            <div className="flex items-center gap-3 bg-[#0a1f4d] px-4 py-3 lg:px-6 lg:py-4">
               <button onClick={() => setPlaying(!playing)} className="grid h-12 w-12 place-items-center rounded-full bg-[#fec300] text-[#0b1d45] transition hover:scale-110" aria-label={playing ? "Pause video" : "Play video"}>{playing ? <Pause className="h-5 w-5 fill-current" /> : <Play className="ml-0.5 h-5 w-5 fill-current" />}</button>
               <div><div className="text-[13px] font-semibold uppercase tracking-[0.14em] text-[#fec300]">Step {String(i + 1).padStart(2, "0")}</div><div className="text-[20px] font-bold lg:text-[26px]">{cur.title}</div></div>
             </div>
