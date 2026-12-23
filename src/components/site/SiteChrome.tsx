@@ -29,7 +29,7 @@ export function Btn({ href, children, dark = false, size = "md", target, onClick
   const s = { sm: "h-[38px] px-4 text-[15px]", md: "h-[44px] px-5 text-[16px]", lg: "h-[52px] px-7 text-[18px]" }[size];
   return (
     <Link href={href} target={target} rel={target ? "noreferrer" : undefined} onClick={onClick}
-      className={`group inline-flex items-center gap-2 rounded-[11px] font-semibold transition duration-200 hover:-translate-y-0.5 active:translate-y-0 ${s} ${dark ? "bg-[#012056] text-white hover:bg-[#032c75] hover:shadow-[0_12px_24px_-12px_rgba(1,32,86,.8)]" : "bg-[#fec300] text-[#0b1d45] hover:bg-[#ffcf2e] hover:shadow-[0_12px_24px_-12px_rgba(254,195,0,.95)]"}`}>
+      className={`group inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-[11px] font-semibold transition duration-200 hover:-translate-y-0.5 active:translate-y-0 ${s} ${dark ? "bg-[#012056] text-white hover:bg-[#032c75] hover:shadow-[0_12px_24px_-12px_rgba(1,32,86,.8)]" : "bg-[#fec300] text-[#0b1d45] hover:bg-[#ffcf2e] hover:shadow-[0_12px_24px_-12px_rgba(254,195,0,.95)]"}`}>
       {children} <ArrowRight className={`transition-transform group-hover:translate-x-0.5 ${size === "lg" ? "h-5 w-5" : "h-4 w-4"}`} strokeWidth={2.5} />
     </Link>
   );
@@ -74,10 +74,10 @@ export function SiteHeader() {
       <header className={`sticky top-0 z-40 bg-white/95 backdrop-blur transition-shadow ${scrolled ? "shadow-[0_8px_24px_-14px_rgba(1,32,86,.45)]" : "shadow-[0_1px_0_#e3e9f6]"}`}>
         <div className={`mx-auto flex max-w-[1536px] items-center gap-4 px-4 transition-[height] duration-300 lg:px-10 ${scrolled ? "h-[62px] lg:h-[70px]" : "h-[70px] lg:h-[84px]"}`}>
           <Link href="/" aria-label="VBrand home" className="shrink-0"><BrandLogoImg className={scrolled ? "h-[40px] lg:h-[50px]" : "h-[46px] lg:h-[60px]"} /></Link>
-          <nav className="ml-auto mr-4 hidden items-center gap-7 xl:flex 2xl:gap-9" aria-label="Main">
+          <nav className="ml-auto mr-3 hidden items-center gap-4 whitespace-nowrap xl:flex 2xl:mr-4 2xl:gap-9" aria-label="Main">
             {MENU.map((m) => m.items ? (
               <div key={m.label} className="group relative">
-                <button className="flex items-center gap-1 py-6 text-[16.5px] font-medium text-[#0b1d45] transition-colors group-hover:text-[#1d4fc4]">{m.label}<ChevronDown className="h-4 w-4 transition-transform group-hover:rotate-180" strokeWidth={2.4} /></button>
+                <button className="flex items-center gap-1 whitespace-nowrap py-6 text-[15.5px] font-medium 2xl:text-[16.5px] text-[#0b1d45] transition-colors group-hover:text-[#1d4fc4]">{m.label}<ChevronDown className="h-4 w-4 transition-transform group-hover:rotate-180" strokeWidth={2.4} /></button>
                 <div className={`invisible absolute left-1/2 top-[calc(100%-6px)] -translate-x-1/2 translate-y-3 scale-[.97] rounded-[18px] bg-[#012056] p-2.5 opacity-0 shadow-[0_30px_60px_-20px_rgba(1,32,86,.75)] ring-1 ring-white/10 transition duration-300 ease-out group-hover:visible group-hover:translate-y-0 group-hover:scale-100 group-hover:opacity-100 ${m.items.length > 5 ? "grid w-[560px] grid-cols-2 gap-2" : "grid w-[300px] gap-2"}`}>
                   <span className="absolute -top-1.5 left-1/2 h-3 w-3 -translate-x-1/2 rotate-45 bg-[#012056]" />
                   {m.items.map((it, k) => (
@@ -91,11 +91,11 @@ export function SiteHeader() {
                 </div>
               </div>
             ) : (
-              <Link key={m.label} href={m.href!} className={`relative py-6 text-[16.5px] font-medium text-[#0b1d45] transition-colors hover:text-[#1d4fc4] after:absolute after:bottom-[18px] after:left-0 after:h-[3px] after:rounded-full after:bg-[#fec300] after:transition-all ${isActive(m.href) ? "font-semibold after:w-full" : "after:w-0 hover:after:w-full"}`}>{m.label}</Link>
+              <Link key={m.label} href={m.href!} className={`relative whitespace-nowrap py-6 text-[15.5px] font-medium 2xl:text-[16.5px] text-[#0b1d45] transition-colors hover:text-[#1d4fc4] after:absolute after:bottom-[18px] after:left-0 after:h-[3px] after:rounded-full after:bg-[#fec300] after:transition-all ${isActive(m.href) ? "font-semibold after:w-full" : "after:w-0 hover:after:w-full"}`}>{m.label}</Link>
             ))}
           </nav>
           <div className="ml-auto flex items-center gap-2 xl:ml-0">
-            {isAdmin && <Link href="/admin" className="hidden h-[44px] items-center gap-2 rounded-[11px] bg-[#e8eefe] px-3 text-[15px] font-semibold text-[#012056] lg:flex"><LayoutDashboard className="h-4 w-4" />Admin</Link>}
+            {isAdmin && <Link href="/admin" className="hidden h-[44px] items-center gap-2 rounded-[11px] bg-[#e8eefe] px-3 text-[15px] font-semibold text-[#012056] lg:max-xl:flex 2xl:flex"><LayoutDashboard className="h-4 w-4" />Admin</Link>}
             <button onClick={account} className="hidden h-[44px] w-[44px] place-items-center rounded-[11px] bg-[#e8eefe] text-[#012056] transition hover:bg-[#d9e3fd] md:grid" aria-label={session ? "My account" : "Log in"}><UserRound className="h-5 w-5" /></button>
             <span className="hidden md:block"><Btn href="/#contact">Request a Quotation</Btn></span>
             <button className="grid h-11 w-11 place-items-center rounded-[11px] text-[#0b1d45] transition hover:bg-[#e8eefe] xl:hidden" onClick={() => setDrawer(true)} aria-label="Open menu"><Menu className="h-7 w-7" /></button>
