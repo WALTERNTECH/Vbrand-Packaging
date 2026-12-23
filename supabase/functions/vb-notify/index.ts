@@ -34,14 +34,14 @@ Deno.serve(async (req) => {
         const first = (prof?.full_name || "").split(" ")[0] || "there";
         const html = layout({
           brand,
-          title: `Karibu ${first} — your packaging studio is ready`,
-          intro: `Thanks for joining ${esc2(brand)}. You can now design packaging online, preview it in 3D, and send it straight to our factory for printing.`,
+          title: `Karibu ${first}!`,
+          intro: `Thanks for joining ${esc2(brand)}. You can now order packaging online, pay with M-Pesa and track it through our factory.`,
           body: `<ol style="margin:0;padding-left:18px;color:#46506a;font-size:14px;line-height:1.9">
-            <li>Pick a product — bread bags, pouches, labels or roll film</li>
-            <li>Design it in the studio or upload your artwork</li>
-            <li>Preview it on the real product in 3D</li>
-            <li>Send to V Brand — we print, pack and deliver</li></ol>`,
-          cta: { label: "Start designing", url: link("/studio") },
+            <li>Pick a product: polythene bags, bread bags, labels, coffee bags, boxes, pouches or polysacks</li>
+            <li>Choose size and quantity, and attach your logo</li>
+            <li>Pay with M-Pesa and get your invoice instantly</li>
+            <li>We print, pack and deliver</li></ol>`,
+          cta: { label: "Browse products", url: link("/shop") },
           footer: settings?.phone ? `Questions? Call or WhatsApp ${settings.phone}.` : undefined,
         });
         const r = await sendEmail({ kind: "welcome", to: [caller.email], subject: `Welcome to ${brand}`, html, once: true, secure, replyTo });
@@ -71,7 +71,7 @@ Deno.serve(async (req) => {
           html: layout({
             brand, title: o.kind === "design_service" ? `New design request ${o.order_no}` : `New order ${o.order_no}`,
             intro: `${esc2(o.customer_name || "A customer")} ${o.business_name ? `(${esc2(o.business_name)}) ` : ""}just placed an order. Payment: <b>${esc2(String(o.payment_status).replace("_", " "))}</b>.`,
-            body: orderTable(o, cur) + customerTable(o) + (o.print_file_url ? `<p style="margin:14px 0 0;font-size:13px"><a href="${esc2(o.print_file_url)}" style="color:#731eff;font-weight:700">Download print file</a></p>` : ""),
+            body: orderTable(o, cur) + customerTable(o) + (o.print_file_url ? `<p style="margin:14px 0 0;font-size:13px"><a href="${esc2(o.print_file_url)}" style="color:#1d4fc4;font-weight:700">Download artwork</a></p>` : ""),
             cta: { label: "Open in admin", url: link(`/admin/orders?o=${o.id}`) },
           }),
         });
@@ -80,7 +80,7 @@ Deno.serve(async (req) => {
           subject: o.kind === "design_service" ? `Design request received — ${o.order_no}` : `We've received your order ${o.order_no}`,
           html: layout({
             brand, title: o.kind === "design_service" ? "Your design request is in" : `Order ${o.order_no} received`,
-            intro: o.kind === "design_service" ? (due > 0 ? `Thanks for your brief! Pay the design fee of <b>${money(due, cur)}</b> and our designers start right away. You'll get a first draft to approve, usually within 2 working days.` : "Thanks for your brief! Our designers are on it and will send you a first draft to approve, usually within 2 working days.") : due > 0 ? `Thank you! To start production please complete payment of <b>${money(due, cur)}</b>. You can pay from your order page anytime.` :
+            intro: o.kind === "design_service" ? (due > 0 ? `Thanks for your brief! Pay the design fee of <b>${money(due, cur)}</b> and our designers start right away. You'll get a first draft to approve, usually within 2 working days.` : "Thanks for your brief! Our designers are on it and will send you a first draft to approve, usually within 2 working days.") : due > 0 ? `Thank you! To start production please complete payment of <b>${money(due, cur)}</b> by M-Pesa. You can also pay to our paybill using <b>${esc2(o.order_no)}</b> as the account number.` :
               o.kind === "download" ? "Your design is ready to download from your account." : "Thank you! Our team is reviewing your artwork and will update you at every stage.",
             body: orderTable(o, cur) + (o.kind === "design_service" && o.brief ? `<p style="margin:16px 0 0;font-size:13px;color:#46506a"><b>Your brief</b><br>${esc2(o.brief).slice(0, 600)}</p>` : ""),
             cta: { label: due > 0 ? "Pay & track order" : "Track your order", url: link(`/orders/${o.id}`) },
@@ -99,10 +99,11 @@ Deno.serve(async (req) => {
           subject: `Payment received ${o.order_no} — ${money(o.amount_paid, cur)}`,
           html: layout({ brand, title: `Payment received for ${o.order_no}`, intro: `M-Pesa ${o.mpesa_receipt ? `receipt <b>${esc2(o.mpesa_receipt)}</b>` : "payment"} confirmed. Order is ready for production.`, body: orderTable(o, cur) + customerTable(o), cta: { label: "Open order", url: link(`/admin/orders?o=${o.id}`) } }),
         });
+        const { data: inv } = await db.from("vb_invoices").select("id, invoice_no, amount").eq("order_id", o.id).order("created_at", { ascending: false }).limit(1).maybeSingle();
         if (o.customer_email) await sendEmail({
           kind: `customer_${tag}`, to: [o.customer_email], orderId: o.id, once: true, secure, replyTo,
-          subject: `Payment confirmed — ${o.order_no}`,
-          html: layout({ brand, title: "Payment confirmed", intro: o.kind === "download" ? "Your design is unlocked. Download it as PDF or PNG from your account." : `We've received ${money(o.amount_paid, cur)}. Your order is now in our production queue.`, body: orderTable(o, cur), cta: { label: o.kind === "download" ? "Download design" : "Track production", url: link(`/orders/${o.id}`) } }),
+          subject: inv ? `Invoice ${inv.invoice_no} — payment received for ${o.order_no}` : `Payment confirmed — ${o.order_no}`,
+          html: layout({ brand, title: "Payment confirmed", intro: `We've received ${money(o.amount_paid, cur)}. Your order is now in production.${inv ? ` Your invoice <b>${esc2(inv.invoice_no)}</b> is ready.` : ""}`, body: orderTable(o, cur), cta: inv ? { label: "View & download invoice", url: link(`/invoice/${inv.id}`) } : { label: "Track production", url: link(`/orders/${o.id}`) } }),
         });
         return json({ ok: true });
       }

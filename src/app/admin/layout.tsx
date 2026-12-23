@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import toast from "react-hot-toast";
 import { motion } from "framer-motion";
 import {
-  Boxes, ChevronDown, ExternalLink, Factory, KeyRound, LayoutDashboard, LogOut, Mail, Menu, Palette, ReceiptText, Settings, ShieldCheck, UserRound, Users, X,
+  Boxes, ChevronDown, ExternalLink, Factory, KeyRound, LayoutDashboard, LogOut, Mail, Menu, ReceiptText, Settings, ShieldCheck, UserRound, Users, X, LineChart, MessageCircle, Star,
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { refreshProfile, useApp } from "@/lib/store";
@@ -21,11 +21,15 @@ const NAV = [
     { href: "/admin", label: "Dashboard", icon: LayoutDashboard },
     { href: "/admin/orders", label: "Orders", icon: ReceiptText },
     { href: "/admin/board", label: "Production", icon: Factory },
-    { href: "/admin/customers", label: "Customers", icon: Users },
+    { href: "/admin/customers", label: "Clients", icon: Users },
+    { href: "/admin/business", label: "Business & invoices", icon: LineChart },
+  ] },
+  { group: "Grow", items: [
+    { href: "/admin/whatsapp", label: "WhatsApp messages", icon: MessageCircle },
+    { href: "/admin/reviews", label: "Reviews", icon: Star },
   ] },
   { group: "Catalogue", items: [
     { href: "/admin/products", label: "Products & prices", icon: Boxes },
-    { href: "/admin/designs", label: "Designs", icon: Palette },
   ] },
   { group: "Account", items: [
     { href: "/admin/emails", label: "Email log", icon: Mail },

@@ -9,7 +9,7 @@ export const supabase = createClient(SUPABASE_URL, SUPABASE_KEY, {
   realtime: { params: { eventsPerSecond: 5 } },
 });
 
-export async function callFn<T = any>(name: "vb-notify" | "vb-mpesa", body: Record<string, unknown>, action?: string): Promise<T> {
+export async function callFn<T = any>(name: "vb-notify" | "vb-mpesa" | "vb-c2b" | "vb-whatsapp", body: Record<string, unknown>, action?: string): Promise<T> {
   const { data, error } = await supabase.functions.invoke(action ? `${name}?action=${action}` : name, { body });
   if (error) {
     let msg = error.message;

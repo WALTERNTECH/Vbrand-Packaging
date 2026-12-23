@@ -10,6 +10,21 @@ import { downloadPDF, downloadPNG } from "@/lib/download";
 import { Badge, Empty, Proof } from "@/components/ui";
 import PaymentPanel from "@/components/PaymentPanel";
 import LazyVideo from "@/components/LazyVideo";
+import { useEffect, useState } from "react";
+import { FileText } from "lucide-react";
+import { supabase } from "@/lib/supabase";
+
+function Invoices({ orderId, paid }: { orderId: string; paid: number }) {
+  const [list, setList] = useState<any[]>([]);
+  useEffect(() => { supabase.from("vb_invoices").select("id, invoice_no, amount, created_at").eq("order_id", orderId).order("created_at").then(({ data }) => setList(data || [])); }, [orderId, paid]);
+  if (!list.length) return null;
+  return (
+    <div className="rounded-[14px] bg-[#e8eefe] p-3">
+      <div className="mb-2 text-[13px] font-bold uppercase tracking-[0.1em] text-[#012056]">Invoices</div>
+      {list.map((v) => <Link key={v.id} href={`/invoice/${v.id}`} className="flex items-center gap-2 rounded-[10px] bg-white px-3 py-2.5 text-[14px] font-semibold hover:shadow"><FileText className="h-4 w-4 text-[#1d4fc4]" />{v.invoice_no}<span className="ml-auto tabular">{money(v.amount)}</span></Link>)}
+    </div>
+  );
+}
 
 export default function OrderPage() {
   const { id } = useParams<{ id: string }>();
@@ -98,6 +113,7 @@ export default function OrderPage() {
             {o.amount_paid > 0 && <div className="flex justify-between gap-4"><dt className="text-ink-3">Paid</dt><dd className="font-semibold tabular text-ok">{money(o.amount_paid, settings.currency)}</dd></div>}
           </dl>
           <PaymentPanel order={o} onChange={setOrder} />
+          <Invoices orderId={o.id} paid={Number(o.amount_paid)} />
           {canDownload(o) && (
             <div className="grid grid-cols-2 gap-2.5">
               <button className="btn btn-primary" onClick={() => downloadPDF(o.print_file_url!, name).catch(() => toast.error("Download failed"))}><Download className="h-4 w-4" /> PDF</button>

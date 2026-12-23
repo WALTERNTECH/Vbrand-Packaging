@@ -69,21 +69,19 @@ const esc = (s: unknown) =>
 // ---------- Branded email layout ----------
 export function layout(opts: { title: string; intro: string; body?: string; cta?: { label: string; url: string }; footer?: string; brand?: string }) {
   const brand = esc(opts.brand || "V Brand Packaging");
-  return `<!doctype html><html><body style="margin:0;background:#f3efff;font-family:Poppins,Segoe UI,Arial,sans-serif;color:#0b1530">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f3efff;padding:32px 12px"><tr><td align="center">
+  return `<!doctype html><html><body style="margin:0;background:#eef2fb;font-family:Fira Sans,Segoe UI,Arial,sans-serif;color:#0b1d45">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#eef2fb;padding:32px 12px"><tr><td align="center">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:16px;overflow:hidden;border:1px solid #e6e9f2">
-<tr><td style="background:#191919;padding:22px 28px;border-bottom:4px solid #731eff">
-  <span style="font-size:24px;font-weight:700;letter-spacing:-0.5px;color:#ffffff">vbrand<span style="color:#f5b800">.</span></span>
-  <span style="font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#c9d6ff;margin-left:8px">Packaging</span>
-</td></tr>
+<tr><td style="background:#ffffff;padding:18px 28px;border-bottom:4px solid #fec300"><img src="https://vbrand-packaging.vercel.app/media/brand/logo.png" alt="VBrand Packaging" height="52" style="display:block;height:52px;width:auto"></td></tr>
+<tr><td style="background:#012056;height:6px;font-size:0;line-height:0">&nbsp;</td></tr>
 <tr><td style="padding:30px 28px 8px">
   <h1 style="margin:0 0 10px;font-size:22px;line-height:1.3;color:#0b1530">${esc(opts.title)}</h1>
   <p style="margin:0;font-size:15px;line-height:1.6;color:#46506a">${opts.intro}</p>
 </td></tr>
 ${opts.body ? `<tr><td style="padding:18px 28px 0">${opts.body}</td></tr>` : ""}
-${opts.cta ? `<tr><td style="padding:26px 28px 6px"><a href="${esc(opts.cta.url)}" style="display:inline-block;background:#731eff;color:#ffffff;text-decoration:none;font-weight:700;font-size:14px;padding:14px 26px;border-radius:999px">${esc(opts.cta.label)}</a></td></tr>` : ""}
+${opts.cta ? `<tr><td style="padding:26px 28px 6px"><a href="${esc(opts.cta.url)}" style="display:inline-block;background:#fec300;color:#0b1d45;text-decoration:none;font-weight:700;font-size:15px;padding:14px 26px;border-radius:10px">${esc(opts.cta.label)}</a></td></tr>` : ""}
 <tr><td style="padding:28px;font-size:12px;line-height:1.6;color:#8a93ab;border-top:1px solid #eef0f6;margin-top:24px">
-  ${opts.footer ? esc(opts.footer) + "<br>" : ""}${brand} · Growing together. Printing the future.
+  ${opts.footer ? esc(opts.footer) + "<br>" : ""}${brand} · Packaging that make lasting impressions · 0714 596 596
 </td></tr>
 </table></td></tr></table></body></html>`;
 }
@@ -104,7 +102,7 @@ export function orderTable(o: Record<string, any>, cur = "KES") {
   const tr = rows
     .map(([k, v]) => `<tr><td style="padding:9px 0;color:#8a93ab;font-size:13px;width:38%">${esc(k)}</td><td style="padding:9px 0;font-size:14px;font-weight:600;color:#0b1530">${esc(v)}</td></tr>`)
     .join("");
-  const img = o.preview_url
+  const img = o.preview_url && /\.(png|jpe?g|webp|gif)(\?|$)/i.test(o.preview_url)
     ? `<div style="margin:0 0 16px;background:#f4f6fb;border-radius:12px;padding:12px;text-align:center"><img src="${esc(o.preview_url)}" alt="Design preview" style="max-width:100%;max-height:320px;border-radius:8px"></div>`
     : "";
   return `${img}<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-top:1px solid #eef0f6">${tr}</table>`;

@@ -68,7 +68,7 @@ function ProcessWall() {
         </motion.div>
         <div className="mt-8 grid gap-4 lg:grid-cols-[1fr_340px] lg:gap-6">
           <motion.div {...up} className="relative overflow-hidden rounded-[20px] bg-black shadow-[0_30px_60px_-30px_rgba(0,0,0,.8)] ring-1 ring-white/10">
-            <video key={cur.video} ref={v} src={cur.video} poster={cur.poster} muted loop playsInline preload="metadata" className="aspect-video w-full object-cover" />
+            <video key={cur.video} ref={v} src={cur.video} poster={cur.poster} muted loop playsInline preload="metadata" className="aspect-video w-full object-cover lg:aspect-[2/1]" />
             <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/70 to-transparent" />
             <div className="absolute inset-x-0 bottom-0 flex items-center gap-3 p-4 lg:p-6">
               <button onClick={() => setPlaying(!playing)} className="grid h-12 w-12 place-items-center rounded-full bg-[#fec300] text-[#0b1d45] transition hover:scale-110" aria-label={playing ? "Pause video" : "Play video"}>{playing ? <Pause className="h-5 w-5 fill-current" /> : <Play className="ml-0.5 h-5 w-5 fill-current" />}</button>
@@ -112,7 +112,7 @@ function Home() {
             <img src="/media/mock/hero-packs.webp" alt="VBrand packaging: printed bags, bread bags, coffee bags, labels and boxes" className="h-full w-full object-cover" />
           </motion.div>
           <div className="relative z-[2] bg-[#032360] px-4 pb-10 pt-8 text-white lg:absolute lg:inset-y-0 lg:left-0 lg:flex lg:w-[46%] lg:flex-col lg:justify-center lg:bg-transparent lg:px-10 lg:pb-0 lg:pt-6">
-            <h1 className="text-[36px] font-bold leading-[1.06] tracking-[-0.01em] min-[400px]:text-[40px] sm:text-[52px] xl:text-[60px]">
+            <h1 className="text-[34px] font-bold leading-[1.08] tracking-[-0.01em] min-[400px]:text-[38px] sm:text-[50px] lg:text-[40px] lg:whitespace-nowrap xl:text-[48px] 2xl:text-[52px]">
               <motion.span initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6 }} className="block">Packaging that make</motion.span>
               <motion.span initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, delay: 0.12 }} className="block text-[#fec300]">a great first impression</motion.span>
             </h1>

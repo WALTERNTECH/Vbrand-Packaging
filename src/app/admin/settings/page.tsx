@@ -99,6 +99,12 @@ function SettingsPage() {
     if (res.some((x: any) => x.status === "skipped")) return toast.error("Add your Gmail address and app password (or a Resend key) first");
     toast.success(`Test email sent to ${res.map((x: any) => x.to).join(", ")}`);
   }
+  async function connectC2B() {
+    setBusy("c2b");
+    try { const r: any = await callFn("vb-c2b", {}, "register"); toast.success(r.message); set("c2b_registered_at" as any, new Date().toISOString()); }
+    catch (e: any) { toast.error(e.message); } finally { setBusy(null); }
+  }
+
   async function testMpesa() {
     setBusy("mpesa");
     await save("both");
@@ -231,6 +237,13 @@ function SettingsPage() {
                 <Field label="Passkey" className="sm:col-span-2"><Secret value={sec.mpesa_passkey || ""} onChange={(v) => setSecure("mpesa_passkey", v)} /></Field>
               </div>
               <p className="mt-3 text-xs text-ink-3">Testing? Use Safaricom's sandbox shortcode 174379 with the sandbox passkey and keys from developer.safaricom.co.ke. Payment confirmations arrive automatically, no URL setup needed.</p>
+            </section>
+            <section className="rounded-2xl border border-line p-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <span><b>Paybill / till payments (C2B)</b><span className="block text-sm text-ink-3">Customers who pay straight to your number using the order number as the account are matched, marked paid and invoiced automatically.</span></span>
+                <button className="btn btn-ink" onClick={connectC2B} disabled={!!busy}>{busy === "c2b" && <Spinner />} {(s as any).c2b_registered_at ? "Reconnect" : "Connect paybill"}</button>
+              </div>
+              <p className="mt-2 text-xs text-ink-3">{(s as any).c2b_registered_at ? `Connected ${new Date((s as any).c2b_registered_at).toLocaleString("en-KE")}.` : "Save your shortcode and keys first, then press Connect."} Payments with an unknown account number appear in Business → Unmatched payments.</p>
             </section>
             <SaveBar which="both" extra={<button className="btn btn-line" onClick={testMpesa} disabled={!!busy}>{busy === "mpesa" && <Spinner />} Test connection</button>} />
           </div>
