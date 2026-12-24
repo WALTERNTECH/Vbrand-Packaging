@@ -87,7 +87,7 @@ export default function OrderDrawer({ orderId, onClose }: { orderId: string | nu
     const total = Number(price.total), due = Number(price.due);
     if (!(total >= 0) || !(due >= 0) || due > total) return toast.error("Check the amounts: due now can't exceed the total");
     setBusy("price");
-    await patch({ total, amount_due_now: due, payment_status: o!.payment_status === "not_required" && due > 0 ? "unpaid" : o!.payment_status }, "Price updated");
+    await patch({ total, amount_due_now: due, ...(o!.kind === "print" && !Number(o!.unit_price) && o!.quantity > 0 ? { subtotal: total - Number(o!.design_fee || 0), unit_price: Math.round(((total - Number(o!.design_fee || 0)) / o!.quantity) * 100) / 100 } : {}), payment_status: o!.payment_status === "not_required" && due > 0 ? "unpaid" : o!.payment_status }, "Price updated");
     setBusy(null);
   }
 
@@ -187,8 +187,8 @@ export default function OrderDrawer({ orderId, onClose }: { orderId: string | nu
             {o.payment_status === "pending" && o.payment_method === "mpesa_manual" && (
               <button className="mt-2 text-sm font-semibold text-bad" onClick={() => patch({ payment_status: "failed" }, "Marked as not received")}>Code not found on statement</button>
             )}
-            <details className="mt-4 text-sm">
-              <summary className="cursor-pointer font-semibold text-blue">Adjust price</summary>
+            <details className="mt-4 text-sm" open={o.kind === "print" && !Number(o.total)}>
+              <summary className="cursor-pointer font-semibold text-blue">{o.kind === "print" && !Number(o.total) ? "Set the price for this custom order" : "Adjust price"}</summary>
               <div className="mt-3 grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
                 <Field label="Order total"><input className="input" inputMode="decimal" value={price.total} onChange={(e) => setPrice({ ...price, total: e.target.value })} /></Field>
                 <Field label="Due before production"><input className="input" inputMode="decimal" value={price.due} onChange={(e) => setPrice({ ...price, due: e.target.value })} /></Field>

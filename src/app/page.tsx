@@ -10,7 +10,7 @@ import { LANDING_PRODUCTS, PROCESS, type LandingItem } from "@/lib/landing";
 
 const PRINTING = [{ name: ["Screen", "Printing"], icon: PaintRoller }, { name: ["Flexographic", "Printing"], icon: Cylinder }, { name: ["Digital", "Printing"], icon: Printer }];
 const INDUSTRIES = [{ name: ["Bakeries"], icon: Cake }, { name: ["Food &", "Beverages"], icon: Coffee }, { name: ["Retail"], icon: ShoppingCart }, { name: ["Manufacturing"], icon: Factory }, { name: ["Agriculture"], icon: Sprout }];
-const STATS = [{ n: 11, s: "+", label: "Years of excellence" }, { n: 7, s: "", label: "Product lines" }, { n: 3, s: "", label: "Printing technologies" }, { n: 5, s: "", label: "Industries served" }];
+const STATS = [{ n: 11, s: "+", label: "Years of excellence" }, { n: 8, s: "", label: "Product lines" }, { n: 3, s: "", label: "Printing technologies" }, { n: 5, s: "", label: "Industries served" }];
 
 const up = { initial: { opacity: 0, y: 22 }, whileInView: { opacity: 1, y: 0 }, viewport: { once: true, margin: "-60px" }, transition: { duration: 0.55, ease: [0.2, 0.8, 0.2, 1] } } as const;
 
@@ -119,7 +119,7 @@ function Home() {
           <div className="relative z-[2] bg-[#032360] px-4 pb-10 pt-8 text-white lg:absolute lg:inset-y-0 lg:left-0 lg:flex lg:w-[46%] lg:flex-col lg:justify-center lg:bg-transparent lg:px-10 lg:pb-0 lg:pt-6">
             <h1 className="text-[34px] font-bold leading-[1.08] tracking-[-0.01em] min-[400px]:text-[38px] sm:text-[50px] lg:text-[40px] lg:whitespace-nowrap xl:text-[48px] 2xl:text-[52px]">
               <motion.span initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6 }} className="block">Packaging that make</motion.span>
-              <motion.span initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, delay: 0.12 }} className="block text-[#fec300]">a great first impression</motion.span>
+              <motion.span initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, delay: 0.12 }} className="block text-[#fec300]">lasting impressions</motion.span>
             </h1>
             <motion.ul initial="h" animate="s" variants={{ s: { transition: { staggerChildren: 0.1, delayChildren: 0.3 } } }} className="mt-6 flex flex-wrap gap-x-7 gap-y-3 text-[16px] font-medium sm:text-[18px]">
               {["Superior Quality", "Fast Turnaround", "Competitive Prices"].map((t) => (
@@ -153,8 +153,8 @@ function Home() {
             <Title sub="A complete range of packaging solutions for every need.">Our<br className="max-lg:hidden" /> Products</Title>
             <div className="mt-5"><Btn href="/shop" dark size="sm">Explore Our Products</Btn></div>
           </motion.div>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-7">
-            {LANDING_PRODUCTS.map((p, i) => <motion.div key={p.name} {...up} transition={{ ...up.transition, delay: i * 0.06 }} className={i === LANDING_PRODUCTS.length - 1 ? "max-sm:col-span-2 max-sm:mx-auto max-sm:w-1/2" : ""}><Card p={p} /></motion.div>)}
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:gap-4">
+            {LANDING_PRODUCTS.map((p, i) => <motion.div key={p.name} {...up} transition={{ ...up.transition, delay: i * 0.06 }}><Card p={p} /></motion.div>)}
           </div>
         </div>
       </section>

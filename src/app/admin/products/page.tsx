@@ -107,7 +107,7 @@ function Editor({ value, onClose }: { value: Partial<Product>; onClose: () => vo
         </section>
 
         <div className="grid gap-6 lg:grid-cols-2">
-          <div><div className="field-label">Sizes · price per {p.unit_label} (blank = base price)</div>{rows("sizes", (p.sizes || []) as SizeOpt[], "unit_price", "Price")}</div>
+          <div><div className="field-label">Sizes · price per {p.unit_label} (blank = base price)</div><p className="mb-2 text-xs text-ink-3">Start a label with the weight, like 400g · 8&quot; × 15&quot;, to group it. Add a size named “Custom size” to let clients enter their own; leave its price blank to confirm each price yourself.</p>{rows("sizes", (p.sizes || []) as SizeOpt[], "unit_price", "Price")}</div>
           <div><div className="field-label">Materials · extra per {p.unit_label}</div>{rows("materials", (p.materials || []) as MaterialOpt[], "add", "+ Extra")}</div>
         </div>
 

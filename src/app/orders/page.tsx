@@ -50,7 +50,7 @@ export default function OrdersPage() {
                   <div className="mt-0.5 truncate text-sm text-ink-3">{o.product_name || KIND_LABEL[o.kind]} · {timeAgo(o.created_at)}</div>
                 </div>
                 <div className="hidden text-right sm:block">
-                  <div className="font-bold tabular">{money(o.total, settings.currency)}</div>
+                  <div className="font-bold tabular">{o.kind === "print" && !Number(o.total) ? "Price to be confirmed" : money(o.total, settings.currency)}</div>
                   <Badge tone={payTone(o.payment_status)}>{PAYMENT_LABEL[o.payment_status]}</Badge>
                 </div>
               </Link>

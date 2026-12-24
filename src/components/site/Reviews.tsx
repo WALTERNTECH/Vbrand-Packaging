@@ -5,8 +5,9 @@ import toast from "react-hot-toast";
 import { Quote, Star, X } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { useApp } from "@/lib/store";
+import { ReplyBubble, ReplyEditor } from "./ReviewReply";
 
-type Review = { id: string; name: string; business: string | null; rating: number; comment: string; created_at: string };
+type Review = { id: string; name: string; business: string | null; rating: number; comment: string; created_at: string; reply: string | null };
 
 export function Stars({ value, size = "h-5 w-5", onPick }: { value: number; size?: string; onPick?: (n: number) => void }) {
   const [hover, setHover] = useState(0);
@@ -74,9 +75,10 @@ export function ReviewModal({ open, onClose, onDone }: { open: boolean; onClose:
 }
 
 export default function ReviewsSection({ onWrite }: { onWrite: () => void }) {
+  const isAdmin = useApp((s) => s.isAdmin);
   const [list, setList] = useState<Review[] | null>(null);
-  const load = () => supabase.from("vb_reviews").select("id,name,business,rating,comment,created_at").eq("status", "published").order("created_at", { ascending: false }).limit(30).then(({ data }) => setList((data as Review[]) || []));
-  useEffect(() => { load(); const ch = supabase.channel("vb-reviews").on("postgres_changes", { event: "INSERT", schema: "public", table: "vb_reviews" }, () => load()).subscribe(); return () => { supabase.removeChannel(ch); }; }, []);
+  const load = () => supabase.from("vb_reviews").select("id,name,business,rating,comment,created_at,reply").eq("status", "published").order("created_at", { ascending: false }).limit(30).then(({ data }) => setList((data as Review[]) || []));
+  useEffect(() => { load(); const ch = supabase.channel("vb-reviews").on("postgres_changes", { event: "*", schema: "public", table: "vb_reviews" }, () => load()).subscribe(); return () => { supabase.removeChannel(ch); }; }, []);
   const n = list?.length || 0;
   const avg = n ? list!.reduce((a, r) => a + r.rating, 0) / n : 0;
 
@@ -111,6 +113,8 @@ export default function ReviewsSection({ onWrite }: { onWrite: () => void }) {
                   <span className="grid h-10 w-10 place-items-center rounded-full bg-[#012056] text-[14px] font-bold text-white">{r.name.slice(0, 1).toUpperCase()}</span>
                   <span><b className="block text-[15px] text-[#0b1d45]">{r.name}</b>{r.business && <span className="text-[13px] text-[#66728f]">{r.business}</span>}</span>
                 </figcaption>
+                {r.reply && <ReplyBubble text={r.reply} />}
+                {isAdmin && <ReplyEditor review={r} onSaved={load} />}
               </motion.figure>
             ))}
         </div>

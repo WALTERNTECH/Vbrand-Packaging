@@ -5,10 +5,11 @@
 export type LandingItem = { name: string; img: string; video?: string; href: string };
 
 export const LANDING_PRODUCTS: LandingItem[] = [
-  { name: "Polythene Bags", img: "/media/mock/polythene-bags.webp", href: "/shop?p=plain-bags-bulk" },
+  { name: "Garbage Bags", img: "/media/mock/garbage-bags.webp", href: "/shop?p=garbage-bags" },
   { name: "Bread Bags", img: "/media/mock/bread-bags.webp", href: "/shop?p=printed-bread-bags" },
   { name: "Labels & Stickers", img: "/media/mock/labels-stickers.webp", href: "/shop?p=custom-labels" },
-  { name: "Coffee Bags", img: "/media/mock/coffee-bags.webp", href: "/shop?p=coffee-bags" },
+  { name: "Laminates", img: "/media/mock/laminates.webp", href: "/shop?p=laminates" },
+  { name: "Vacuum Bags", img: "/media/mock/vacuum-bags.webp", href: "/shop?p=vacuum-bags" },
   { name: "Die-Cut Boxes", img: "/media/mock/die-cut-boxes.webp", href: "/shop?p=die-cut-boxes" },
   { name: "Packaging Pouches", img: "/media/mock/packaging-pouches.webp", href: "/shop?p=foil-ziplock-pouches" },
   { name: "Polysacks", img: "/media/mock/polysacks.webp", href: "/shop?p=polysacks" },

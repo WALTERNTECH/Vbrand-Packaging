@@ -80,8 +80,14 @@ export function waLink(phone: string | null | undefined, text?: string) {
   return `https://wa.me/${d}${text ? `?text=${encodeURIComponent(text)}` : ""}`;
 }
 
+/** A size with this label turns on the width × length fields for a product. */
+export const CUSTOM_SIZE = "Custom size";
+export const isCustomSize = (s?: string | null) => !!s && s.startsWith("Custom");
+
 export function unitPriceFor(p: Product, size?: string, material?: string) {
-  const s = p.sizes?.find((x) => x.label === size);
+  const custom = isCustomSize(size);
+  const s = p.sizes?.find((x) => x.label === (custom ? CUSTOM_SIZE : size));
+  if (custom && s && (s.unit_price == null || s.unit_price === ("" as any))) return 0; // V Brand confirms the price first
   const m = p.materials?.find((x) => x.label === material);
   const base = s?.unit_price != null && s.unit_price !== ("" as any) ? Number(s.unit_price) : Number(p.unit_price);
   return Math.round((base + Number(m?.add || 0)) * 100) / 100;

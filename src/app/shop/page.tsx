@@ -48,7 +48,7 @@ function Shop() {
                   <div className="text-[15px] font-semibold leading-snug lg:text-[17px]">{p.name}</div>
                   <div className="mt-1 line-clamp-2 text-[13px] text-[#66728f] lg:text-[14px]">{p.tagline}</div>
                   <div className="mt-auto flex items-end justify-between gap-2 pt-3">
-                    <div className="text-[13px] lg:text-[14px]"><span className="font-bold tabular">From {money(from, settings.currency)}</span><span className="block text-[#66728f]">per {p.unit_label} · min {num(p.min_qty)}</span></div>
+                    <div className="text-[13px] lg:text-[14px]"><span className="font-bold tabular">{from > 0 ? `From ${money(from, settings.currency)}` : "Price on request"}</span><span className="block text-[#66728f]">per {p.unit_label} · min {num(p.min_qty)}</span></div>
                     <span className="hidden h-9 w-9 place-items-center rounded-[10px] bg-[#012056] text-white transition group-hover:bg-[#fec300] group-hover:text-[#0b1d45] sm:grid"><ArrowRight className="h-4 w-4" /></span>
                   </div>
                 </div>

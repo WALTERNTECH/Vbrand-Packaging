@@ -7,7 +7,8 @@ import type { Order, Product } from "@/lib/types";
 import { requireAuth, useApp } from "@/lib/store";
 import { notify, supabase } from "@/lib/supabase";
 import PaymentPanel from "./PaymentPanel";
-import { money, num, quote, waLink } from "@/lib/format";
+import { CUSTOM_SIZE, isCustomSize, money, num, quote, waLink } from "@/lib/format";
+import SizePicker from "./SizePicker";
 import { Sheet, Stepper } from "./ui";
 
 export function Chips<T extends string>({ options, value, onChange }: { options: T[]; value: T; onChange: (v: T) => void }) {
@@ -44,7 +45,7 @@ export default function ProductSheet({ product, onClose }: { product: Product | 
   useEffect(() => {
     if (!product) return;
     setImg(0);
-    setSize(product.sizes[0]?.label || "");
+    setSize(product.sizes.find((s) => s.label !== CUSTOM_SIZE)?.label || product.sizes[0]?.label || "");
     setMaterial(product.materials[0]?.label || "");
     setQty(product.min_qty);
     setStep("pick"); setOrder(null); setFile(null);
@@ -78,6 +79,8 @@ export default function ProductSheet({ product, onClose }: { product: Product | 
 
   const p = product;
   const q = p ? quote(p, settings, { kind: "print", size, material, qty }) : null;
+  const tbc = !!q && q.unit === 0; // no set price: V Brand confirms it before payment
+  const next = () => { if (size === CUSTOM_SIZE) return toast.error("Enter the width and length you need"); requireAuth(() => setStep("details"), "Sign in so we can track your order and send your invoice."); };
   const gallery = p ? (p.gallery.length ? p.gallery : p.image_url ? [p.image_url] : []) : [];
   const wa = p ? waLink(settings.whatsapp || settings.phone, `Hello V Brand, I'd like a quote: ${p.name}, ${size}, ${material}, ${num(qty)} ${p.unit_label}.`) : null;
 
@@ -110,7 +113,7 @@ export default function ProductSheet({ product, onClose }: { product: Product | 
             {p.sizes.length > 0 && (
               <div className="mt-6">
                 <div className="field-label">Size</div>
-                <Chips options={p.sizes.map((s) => s.label)} value={size} onChange={setSize} />
+                <SizePicker key={p.id} sizes={p.sizes} value={size} onChange={setSize} />
               </div>
             )}
             {p.materials.length > 0 && (
@@ -125,23 +128,23 @@ export default function ProductSheet({ product, onClose }: { product: Product | 
             </div>
 
             <div className="mt-6 rounded-2xl bg-mist p-4">
-              <div className="flex items-baseline justify-between">
+              {tbc ? <><div className="text-[18px] font-bold">Price confirmed by our team</div><p className="mt-1 text-sm text-ink-3">{isCustomSize(size) ? "Send your custom size." : "Send your order."} We confirm the price, then you pay from your order page.</p></> : <div className="flex items-baseline justify-between">
                 <span className="text-sm text-ink-3">{money(q.unit, settings.currency)} × {num(qty)}</span>
                 <span className="text-2xl font-extrabold tabular wide">{money(q.subtotal, settings.currency)}</span>
-              </div>
+              </div>}
               {settings.print_payment_mode === "deposit" && q.subtotal > 0 && (
                 <div className="mt-1 text-right text-sm text-ink-3">{settings.deposit_percent}% deposit to start: <b className="text-ink">{money(Math.ceil((q.subtotal * settings.deposit_percent) / 100), settings.currency)}</b></div>
               )}
             </div>
 
-            <button className="btn btn-primary btn-lg mt-6 w-full" onClick={() => requireAuth(() => setStep("details"), "Sign in so we can track your order and send your invoice.")}><ShoppingBag className="h-5 w-5" /> Order now</button>
+            <button className="btn btn-primary btn-lg mt-6 w-full" onClick={next}><ShoppingBag className="h-5 w-5" /> {tbc ? "Request a price" : "Order now"}</button>
             {wa && <a href={wa} target="_blank" rel="noreferrer" className="btn btn-ink mt-2.5 w-full"><MessageCircle className="h-4 w-4" /> Ask about this on WhatsApp</a>}
             </>)}
 
             {step === "details" && (
               <div className="mt-6 space-y-3">
                 <button onClick={() => setStep("pick")} className="flex items-center gap-1 text-sm font-semibold text-[#1d4fc4]"><ArrowLeft className="h-4 w-4" /> Change size or quantity</button>
-                <div className="rounded-[12px] bg-[#e8eefe] p-3 text-[14px]"><b>{num(qty)} {p.unit_label}</b> · {[size, material].filter(Boolean).join(" · ")} · <b>{money(q.subtotal, settings.currency)}</b></div>
+                <div className="rounded-[12px] bg-[#e8eefe] p-3 text-[14px]"><b>{num(qty)} {p.unit_label}</b> · {[size, material].filter(Boolean).join(" · ")} · <b>{tbc ? "price to be confirmed" : money(q.subtotal, settings.currency)}</b></div>
                 <div className="grid gap-3 sm:grid-cols-2">
                   <label className="block"><span className="field-label">Your name</span><input className="input" value={c.name} onChange={(e) => setC({ ...c, name: e.target.value })} autoComplete="name" /></label>
                   <label className="block"><span className="field-label">Phone (M-Pesa)</span><input className="input" inputMode="tel" value={c.phone} onChange={(e) => setC({ ...c, phone: e.target.value })} autoComplete="tel" placeholder="0712 345 678" /></label>
@@ -151,7 +154,7 @@ export default function ProductSheet({ product, onClose }: { product: Product | 
                 {c.delivery === "delivery" && <label className="block"><span className="field-label">Delivery location</span><input className="input" value={c.location} onChange={(e) => setC({ ...c, location: e.target.value })} placeholder="Town, street, building" /></label>}
                 <label className="flex cursor-pointer items-center gap-3 rounded-[12px] border border-dashed border-[#b9c6e6] p-3 text-[14px] hover:bg-[#f3f6fe]"><FileUp className="h-5 w-5 text-[#1d4fc4]" /><span className="flex-1">{file ? file.name : "Attach your logo or artwork (optional)"}</span><input type="file" accept="image/*,.pdf,.ai,.eps,.svg" className="hidden" onChange={(e) => setFile(e.target.files?.[0] || null)} /></label>
                 <label className="block"><span className="field-label">Notes for our team (optional)</span><textarea className="input min-h-[80px]" value={c.notes} onChange={(e) => setC({ ...c, notes: e.target.value })} placeholder="Colours, text, deadline…" /></label>
-                <button className="btn btn-primary btn-lg w-full" disabled={busy} onClick={place}>{busy ? "Placing order…" : "Place order & pay"}</button>
+                <button className="btn btn-primary btn-lg w-full" disabled={busy} onClick={place}>{busy ? "Placing order…" : tbc ? "Send request" : "Place order & pay"}</button>
               </div>
             )}
 
@@ -161,7 +164,7 @@ export default function ProductSheet({ product, onClose }: { product: Product | 
               <div className="mt-6 rounded-[16px] bg-[#e8eefe] p-5 text-center">
                 <CheckCircle2 className="mx-auto h-12 w-12 text-[#10845a]" />
                 <h3 className="mt-2 text-[22px] font-bold">Order {order.order_no} received</h3>
-                <p className="mt-1 text-[15px] text-[#3b4766]">{order.payment_status === "paid" || order.payment_status === "partial" ? "Payment received. Your invoice is on its way to your email." : "We'll confirm your quotation shortly."}</p>
+                <p className="mt-1 text-[15px] text-[#3b4766]">{order.payment_status === "paid" || order.payment_status === "partial" ? "Payment received. Your invoice is on its way to your email." : "We'll confirm the price, then you can pay from your order page."}</p>
                 <div className="mt-4 grid gap-2 sm:grid-cols-2">
                   <Link href={`/orders/${order.id}`} className="btn btn-ink" onClick={onClose}>Track this order</Link>
                   <button className="btn btn-primary" onClick={onClose}>Keep shopping</button>
