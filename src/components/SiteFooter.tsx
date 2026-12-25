@@ -20,7 +20,7 @@ export default function SiteFooter() {
   const settings = useApp((s) => s.settings);
   const products = useApp((s) => s.products);
   const [open, setOpen] = useState<string | null>(null);
-  const wa = waLink(settings.whatsapp || settings.phone, "Hello V Brand");
+  const wa = waLink(settings.whatsapp || settings.phone, "Hello VBrand");
 
   const cols: { title: string; links: { href: string; label: string; ext?: boolean }[] }[] = [
     { title: "Products", links: [{ href: "/shop", label: "All Products" }, ...products.map((p) => ({ href: `/shop?p=${p.slug}`, label: p.name }))] },

@@ -42,7 +42,7 @@ export default function OrderPage() {
   const flow = flowFor(o.kind);
   const cur = Math.max(0, flow.indexOf(o.status));
   const stageInfo = STAGES.find((s) => s.key === o.status) || (o.status === "approved" ? STAGES[1] : o.status === "ready" || o.status === "dispatched" ? STAGES[4] : o.status === "received" ? STAGES[0] : null);
-  const wa = waLink(settings.whatsapp || settings.phone, `Hello V Brand, about my order ${o.order_no}.`);
+  const wa = waLink(settings.whatsapp || settings.phone, `Hello VBrand, about my order ${o.order_no}.`);
   const name = `${o.order_no}-${o.product_name || "design"}`;
 
   return (
@@ -121,7 +121,7 @@ export default function OrderPage() {
             </div>
           )}
           {o.design_id && <Link href={`/studio?design=${o.design_id}`} className="btn btn-line w-full">Reorder or edit this design</Link>}
-          {wa && <a href={wa} target="_blank" rel="noreferrer" className="btn btn-soft w-full"><MessageCircle className="h-4 w-4" /> Message V Brand about this order</a>}
+          {wa && <a href={wa} target="_blank" rel="noreferrer" className="btn btn-soft w-full"><MessageCircle className="h-4 w-4" /> Message VBrand about this order</a>}
         </aside>
       </div>
     </div>

@@ -24,6 +24,38 @@ export function Stars({ value, size = "h-5 w-5", onPick }: { value: number; size
   );
 }
 
+/** Live average of every published review. */
+export function useRating() {
+  const [r, setR] = useState<{ n: number; avg: number } | null>(null);
+  useEffect(() => {
+    const load = () => supabase.from("vb_reviews").select("rating").eq("status", "published").limit(1000).then(({ data }) => { const l = data || []; setR({ n: l.length, avg: l.length ? l.reduce((a, x) => a + x.rating, 0) / l.length : 0 }); });
+    load();
+    window.addEventListener("vb-review", load);
+    return () => window.removeEventListener("vb-review", load);
+  }, []);
+  return r;
+}
+
+export function RatingBubble() {
+  const r = useRating();
+  if (!r?.n) return null;
+  return (
+    <motion.a href="#reviews" initial={{ opacity: 0, y: 10, scale: 0.9 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ delay: 0.8, type: "spring", stiffness: 260, damping: 20 }} aria-label={`Customer rating ${r.avg.toFixed(1)} out of 5 from ${r.n} reviews`}
+      className="relative block rounded-[12px] border-2 border-[#10845a] bg-white px-2.5 py-1.5 text-center text-[#0b1d45] shadow-[0_10px_26px_-10px_rgba(0,0,0,.5)] transition hover:-translate-y-0.5">
+      <span className="flex items-center gap-1.5"><b className="text-[15px] leading-none tabular">{r.avg.toFixed(1)}<span className="text-[11px]">/5</span></b><Stars value={Math.round(r.avg)} size="h-3 w-3" /></span>
+      <span className="mt-1 block text-[10.5px] font-semibold leading-none">Customer Rating</span>
+      <span className="absolute -bottom-[7px] left-6 h-3 w-3 rotate-45 border-b-2 border-r-2 border-[#10845a] bg-white" />
+    </motion.a>
+  );
+}
+
+/** Opens VBrand's Google review page. Shown to every client, whatever they rated. */
+function GoogleReview({ className = "" }: { className?: string }) {
+  const url = useApp((s) => s.settings.google_review_url);
+  if (!url || !/^https:\/\//.test(url)) return null;
+  return <a href={url} target="_blank" rel="noreferrer" className={`inline-flex h-[50px] items-center justify-center gap-2 rounded-[12px] bg-[#012056] px-6 text-[17px] font-semibold text-white transition hover:-translate-y-0.5 hover:bg-[#032c75] ${className}`}><b className="grid h-6 w-6 place-items-center rounded-full bg-white text-[15px] text-[#1d4fc4]">G</b> Rate us on Google</a>;
+}
+
 export function ReviewModal({ open, onClose, onDone }: { open: boolean; onClose: () => void; onDone?: () => void }) {
   const profile = useApp((s) => s.profile);
   const [f, setF] = useState({ name: "", business: "", rating: 0, comment: "" });
@@ -38,7 +70,7 @@ export function ReviewModal({ open, onClose, onDone }: { open: boolean; onClose:
     const { error } = await supabase.rpc("vb_submit_review", { p_name: f.name, p_business: f.business, p_rating: f.rating, p_comment: f.comment });
     setBusy(false);
     if (error) return toast.error(error.message);
-    setSent(true); setF({ name: f.name, business: f.business, rating: 0, comment: "" }); onDone?.();
+    setSent(true); setF({ name: f.name, business: f.business, rating: 0, comment: "" }); window.dispatchEvent(new Event("vb-review")); onDone?.();
   }
 
   return (
@@ -53,7 +85,8 @@ export function ReviewModal({ open, onClose, onDone }: { open: boolean; onClose:
                 <motion.div initial={{ scale: 0.4, rotate: -20 }} animate={{ scale: 1, rotate: 0 }} className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-[#fec300]"><Star className="h-8 w-8 fill-[#0b1d45] text-[#0b1d45]" /></motion.div>
                 <h3 className="mt-4 text-[24px] font-bold text-[#0b1d45]">Thank you!</h3>
                 <p className="mt-1 text-[15px] text-[#3b4766]">Your review is live. Share VBrand with a friend who needs packaging.</p>
-                <button onClick={onClose} className="btn btn-primary btn-lg mt-5 w-full">Done</button>
+                <GoogleReview className="mt-5 w-full" />
+                <button onClick={onClose} className="btn btn-primary btn-lg mt-3 w-full">Done</button>
               </div>
             ) : (
               <form onSubmit={submit} className="space-y-4">
@@ -79,8 +112,9 @@ export default function ReviewsSection({ onWrite }: { onWrite: () => void }) {
   const [list, setList] = useState<Review[] | null>(null);
   const load = () => supabase.from("vb_reviews").select("id,name,business,rating,comment,created_at,reply").eq("status", "published").order("created_at", { ascending: false }).limit(30).then(({ data }) => setList((data as Review[]) || []));
   useEffect(() => { load(); const ch = supabase.channel("vb-reviews").on("postgres_changes", { event: "*", schema: "public", table: "vb_reviews" }, () => load()).subscribe(); return () => { supabase.removeChannel(ch); }; }, []);
-  const n = list?.length || 0;
-  const avg = n ? list!.reduce((a, r) => a + r.rating, 0) / n : 0;
+  const rating = useRating();
+  const n = rating?.n || list?.length || 0;
+  const avg = rating?.avg || 0;
 
   return (
     <section id="reviews" className="scroll-mt-24 bg-white">
@@ -92,9 +126,12 @@ export default function ReviewsSection({ onWrite }: { onWrite: () => void }) {
               {n > 0 ? <><Stars value={Math.round(avg)} /><b className="text-[#0b1d45]">{avg.toFixed(1)}</b><span>from {n} review{n === 1 ? "" : "s"}</span></> : <span>Be the first to rate us.</span>}
             </div>
           </div>
+          <div className="flex flex-wrap gap-3">
+          <GoogleReview />
           <button onClick={onWrite} className="group inline-flex h-[50px] items-center gap-2 rounded-[12px] bg-[#fec300] px-6 text-[17px] font-semibold text-[#0b1d45] transition hover:-translate-y-0.5 hover:bg-[#ffcf2e] hover:shadow-[0_12px_24px_-12px_rgba(254,195,0,.95)]">
             <Star className="h-5 w-5 fill-current transition group-hover:rotate-[72deg]" /> Leave a Review
           </button>
+          </div>
         </div>
 
         <div className="no-scrollbar -mx-4 mt-8 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-3 lg:mx-0 lg:grid lg:grid-cols-3 lg:overflow-visible lg:px-0">

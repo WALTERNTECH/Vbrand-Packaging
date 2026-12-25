@@ -24,7 +24,7 @@ function Shop() {
         <div className="pointer-events-none absolute -right-20 -top-28 h-80 w-80 rounded-full bg-[#1d4fc4]/40 blur-3xl" />
         <div className="relative mx-auto max-w-[1536px] px-4 py-10 lg:px-10 lg:py-14">
           <motion.h1 initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} className="text-[34px] font-bold leading-tight lg:text-[50px]">Our <span className="text-[#fec300]">Products</span></motion.h1>
-          <p className="mt-2 max-w-[60ch] text-[16px] text-white/85 lg:text-[18px]">Pick a product, choose size and quantity, then order and pay with M-Pesa.</p>
+          <p className="mt-2 max-w-[60ch] text-[16px] text-white/85 lg:text-[18px]">Pick a product, choose size and quantity, then get your custom quote.</p>
           <div className="no-scrollbar -mx-4 mt-6 flex gap-2 overflow-x-auto px-4 lg:mx-0 lg:px-0">
             {cats.map((c) => (
               <button key={c} onClick={() => setCat(c)} className={`shrink-0 rounded-[10px] px-4 py-2.5 text-[15px] font-semibold transition ${c === cat ? "bg-[#fec300] text-[#0b1d45]" : "bg-white/10 text-white hover:bg-white/20"}`}>{c}</button>
@@ -34,13 +34,14 @@ function Shop() {
       </section>
 
       <div className="mx-auto max-w-[1536px] px-4 py-8 lg:px-10 lg:py-12">
+        {cat === "All" && <img src="/media/products/full-range.webp" width={1086} height={362} alt="The full VBrand range: polysacks, garbage bags, laminates, bakery bags, labels, freezer bags, die-cut boxes and tags" className="mb-6 h-auto w-full rounded-[16px] ring-1 ring-[#dfe6f5] lg:mb-10" />}
         <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4 lg:gap-6">
           {list.map((p, i) => {
             const from = Math.min(...[p.unit_price, ...p.sizes.map((x) => Number(x.unit_price ?? p.unit_price))]);
             return (
               <motion.button key={p.slug} initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.04 }} onClick={() => setOpen(p.slug)}
                 className="group flex flex-col overflow-hidden rounded-[16px] bg-white text-left shadow-[0_8px_24px_-14px_rgba(1,32,86,.35)] ring-1 ring-[#e3e9f6] transition duration-300 hover:-translate-y-1.5 hover:shadow-[0_22px_40px_-18px_rgba(1,32,86,.5)]">
-                <div className="relative aspect-square overflow-hidden bg-white">
+                <div className="relative aspect-[4/3] overflow-hidden bg-white">
                   {p.image_url && <img src={p.image_url} alt={p.name} loading="lazy" className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.06]" />}
                   {p.featured && <span className="absolute left-2.5 top-2.5 rounded-md bg-[#fec300] px-2 py-0.5 text-[12px] font-bold text-[#0b1d45]">Popular</span>}
                 </div>
@@ -48,7 +49,7 @@ function Shop() {
                   <div className="text-[15px] font-semibold leading-snug lg:text-[17px]">{p.name}</div>
                   <div className="mt-1 line-clamp-2 text-[13px] text-[#66728f] lg:text-[14px]">{p.tagline}</div>
                   <div className="mt-auto flex items-end justify-between gap-2 pt-3">
-                    <div className="text-[13px] lg:text-[14px]"><span className="font-bold tabular">{from > 0 ? `From ${money(from, settings.currency)}` : "Price on request"}</span><span className="block text-[#66728f]">per {p.unit_label} · min {num(p.min_qty)}</span></div>
+                    <div className="text-[13px] lg:text-[14px]"><span className="font-bold tabular">{from > 0 && settings.show_prices !== false ? `From ${money(from, settings.currency)}` : "Get a Custom Quote"}</span><span className="block text-[#66728f]">{from > 0 && settings.show_prices !== false ? `per ${p.unit_label} · ` : ""}min {num(p.min_qty)} {p.unit_label === "pc" ? "pieces" : p.unit_label === "sack" ? "sacks" : p.unit_label}</span></div>
                     <span className="hidden h-9 w-9 place-items-center rounded-[10px] bg-[#012056] text-white transition group-hover:bg-[#fec300] group-hover:text-[#0b1d45] sm:grid"><ArrowRight className="h-4 w-4" /></span>
                   </div>
                 </div>

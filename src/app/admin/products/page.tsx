@@ -3,6 +3,7 @@ import { useState } from "react";
 import toast from "react-hot-toast";
 import { Plus, Trash2, Upload, X } from "lucide-react";
 import { supabase } from "@/lib/supabase";
+import { uploadAsset } from "@/lib/upload";
 import { useAdmin } from "@/lib/adminStore";
 import { loadCatalog, useApp } from "@/lib/store";
 import { money, num } from "@/lib/format";
@@ -12,13 +13,6 @@ import { Badge, Field, Sheet, Spinner } from "@/components/ui";
 const MOCKUPS: { v: Mockup; l: string }[] = [{ v: "bag", l: "Bag (bread / food)" }, { v: "pouch", l: "Stand-up pouch" }, { v: "label", l: "Label on jar" }, { v: "roll", l: "Roll film" }, { v: "box", l: "Box" }];
 const blank = (): Partial<Product> => ({ name: "", slug: "", category: "", tagline: "", description: "", image_url: "", gallery: [], mockup: "bag", unit_price: 0, unit_label: "pc", min_qty: 1000, qty_step: 1000, sizes: [], materials: [], lead_time: "7–10 working days", canvas_w: 900, canvas_h: 1300, active: true, featured: false, sort_order: 50 });
 const slugify = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-
-async function uploadAsset(file: File) {
-  const path = `products/${Date.now()}-${file.name.replace(/[^\w.]+/g, "")}`;
-  const { error } = await supabase.storage.from("vb-assets").upload(path, file, { upsert: true, contentType: file.type });
-  if (error) throw error;
-  return supabase.storage.from("vb-assets").getPublicUrl(path).data.publicUrl;
-}
 
 function Editor({ value, onClose }: { value: Partial<Product>; onClose: () => void }) {
   const [p, setP] = useState<Partial<Product>>(value);

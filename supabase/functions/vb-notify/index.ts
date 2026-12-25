@@ -1,4 +1,4 @@
-// vb-notify — all V Brand transactional email (welcome, new order, payment, status, test).
+// vb-notify — all VBrand transactional email (welcome, new order, payment, status, test).
 import { adminRecipients, cors, customerTable, db, getCaller, json, layout, loadConfig, money, orderTable, sendEmail, STATUS_LABEL } from "../_shared/vb.ts";
 
 Deno.serve(async (req) => {
@@ -11,7 +11,7 @@ Deno.serve(async (req) => {
     const { settings, secure } = await loadConfig();
     const internal = !!secure?.internal_secret && req.headers.get("x-vb-internal") === secure.internal_secret;
     const caller = internal ? null : await getCaller(req);
-    const brand = settings?.business_name || "V Brand Packaging";
+    const brand = settings?.business_name || "VBrand Packaging";
     const cur = settings?.currency || "KES";
 
     // Remember the live site URL so links in emails always point to the deployed app.
@@ -67,7 +67,7 @@ Deno.serve(async (req) => {
         const due = Number(o.amount_due_now) - Number(o.amount_paid);
         const adminRes = await sendEmail({
           kind: "admin_order", to: admins, orderId: o.id, once: true, secure, replyTo: o.customer_email,
-          subject: `New ${o.kind === "print" ? "print order" : o.kind === "download" ? "design purchase" : "design request"} ${o.order_no} — ${money(o.total, cur)}`,
+          subject: `New ${o.kind === "print" ? "print order" : o.kind === "download" ? "design purchase" : "design request"} ${o.order_no} — ${o.kind === "print" && !Number(o.total) ? "needs a quote" : money(o.total, cur)}`,
           html: layout({
             brand, title: o.kind === "design_service" ? `New design request ${o.order_no}` : `New order ${o.order_no}`,
             intro: `${esc2(o.customer_name || "A customer")} ${o.business_name ? `(${esc2(o.business_name)}) ` : ""}just placed an order. Payment: <b>${esc2(String(o.payment_status).replace("_", " "))}</b>.`,
@@ -81,7 +81,7 @@ Deno.serve(async (req) => {
           html: layout({
             brand, title: o.kind === "design_service" ? "Your design request is in" : `Order ${o.order_no} received`,
             intro: o.kind === "design_service" ? (due > 0 ? `Thanks for your brief! Pay the design fee of <b>${money(due, cur)}</b> and our designers start right away. You'll get a first draft to approve, usually within 2 working days.` : "Thanks for your brief! Our designers are on it and will send you a first draft to approve, usually within 2 working days.") : due > 0 ? `Thank you! To start production please complete payment of <b>${money(due, cur)}</b> by M-Pesa. You can also pay to our paybill using <b>${esc2(o.order_no)}</b> as the account number.` :
-              o.kind === "download" ? "Your design is ready to download from your account." : "Thank you! Our team is reviewing your artwork and will update you at every stage.",
+              o.kind === "download" ? "Your design is ready to download from your account." : o.kind === "print" && !Number(o.total) ? "Thank you! We are preparing your custom quote. You can pay from your order page once the price is confirmed." : "Thank you! Our team is reviewing your artwork and will update you at every stage.",
             body: orderTable(o, cur) + (o.kind === "design_service" && o.brief ? `<p style="margin:16px 0 0;font-size:13px;color:#46506a"><b>Your brief</b><br>${esc2(o.brief).slice(0, 600)}</p>` : ""),
             cta: { label: due > 0 ? "Pay & track order" : "Track your order", url: link(`/orders/${o.id}`) },
           }),
@@ -125,7 +125,7 @@ Deno.serve(async (req) => {
         if (!caller?.isAdmin) return json({ error: "Not allowed" }, 403);
         const to = adminRecipients(settings);
         if (!to.length && caller.email) to.push(caller.email);
-        const r = await sendEmail({ kind: "test", to, secure, subject: `${brand}: email is working`, html: layout({ brand, title: "Email alerts are live", intro: "This is a test from your V Brand admin dashboard. New orders, payments and sign-ups will arrive at this address." }) });
+        const r = await sendEmail({ kind: "test", to, secure, subject: `${brand}: email is working`, html: layout({ brand, title: "Email alerts are live", intro: "This is a test from your VBrand admin dashboard. New orders, payments and sign-ups will arrive at this address." }) });
         return json({ ok: true, results: r });
       }
 

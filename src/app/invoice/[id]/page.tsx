@@ -48,7 +48,7 @@ export default function InvoicePage({ params }: { params: Promise<{ id: string }
         </header>
         <div className="grid gap-6 p-6 text-[14px] sm:grid-cols-2 sm:p-8">
           <div><div className="text-[12px] font-bold uppercase tracking-[0.12em] text-[#66728f]">Billed to</div><div className="mt-1 font-semibold">{o.business_name || o.customer_name}</div>{o.business_name && <div>{o.customer_name}</div>}<div>{o.customer_phone}</div><div>{o.customer_email}</div></div>
-          <div className="sm:text-right"><div className="text-[12px] font-bold uppercase tracking-[0.12em] text-[#66728f]">From</div><div className="mt-1 font-semibold">V Brand Packaging</div><div>{CONTACT.city}</div><div>{CONTACT.phone}</div><div>{CONTACT.email}</div></div>
+          <div className="sm:text-right"><div className="text-[12px] font-bold uppercase tracking-[0.12em] text-[#66728f]">From</div><div className="mt-1 font-semibold">VBrand Packaging</div><div>{CONTACT.city}</div><div>{CONTACT.phone}</div><div>{CONTACT.email}</div></div>
         </div>
         <div className="px-6 sm:px-8">
           <table className="w-full text-[14px]">
@@ -64,7 +64,7 @@ export default function InvoicePage({ params }: { params: Promise<{ id: string }
         </div>
         <footer className="mt-8 bg-[#012056] px-6 py-5 text-center text-[13px] text-white/85 sm:px-8">
           {balance > 0 ? <>Pay the balance to Paybill with account <b className="text-[#fec300]">{o.order_no}</b>, or from your order page.</> : <span className="font-semibold text-[#fec300]">PAID — thank you for your business.</span>}
-          <div className="mt-1 italic">Packaging that make lasting impressions.</div>
+          <div className="mt-1 italic">Packaging that makes lasting impressions.</div>
         </footer>
       </article>
     </div>

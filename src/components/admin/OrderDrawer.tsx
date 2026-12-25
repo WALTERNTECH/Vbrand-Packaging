@@ -47,7 +47,7 @@ export default function OrderDrawer({ orderId, onClose }: { orderId: string | nu
   const product = products?.find((p) => p.id === o.product_id);
   const flow = [...flowFor(o.kind), "cancelled" as OrderStatus];
   const next = flowFor(o.kind)[flowFor(o.kind).indexOf(o.status) + 1];
-  const wa = waLink(o.customer_phone, `Hello ${o.customer_name?.split(" ")[0] || ""}, this is V Brand about your order ${o.order_no}.`);
+  const wa = waLink(o.customer_phone, `Hello ${o.customer_name?.split(" ")[0] || ""}, this is VBrand about your order ${o.order_no}.`);
   const fname = `${o.order_no}-${o.product_name || "design"}`;
 
   async function patch(p: Partial<Order>, msg?: string) {
@@ -63,7 +63,7 @@ export default function OrderDrawer({ orderId, onClose }: { orderId: string | nu
   async function updateStatus(s: OrderStatus) {
     setBusy("status");
     const updated = s === o!.status ? o : await patch({ status: s }, `Moved to ${STATUS_LABEL[s]}`);
-    if (updated && note.trim()) await supabase.from("vb_order_events").insert({ order_id: o!.id, status: s, title: "Note from V Brand", note: note.trim() });
+    if (updated && note.trim()) await supabase.from("vb_order_events").insert({ order_id: o!.id, status: s, title: "Note from VBrand", note: note.trim() });
     if (updated && emailCustomer) notify("status_update", { order_id: o!.id, note: note.trim() || undefined });
     if (updated && s === o!.status && !note.trim()) toast("Status unchanged");
     setNote(""); setBusy(null);
@@ -195,6 +195,7 @@ export default function OrderDrawer({ orderId, onClose }: { orderId: string | nu
                 <button className="btn btn-line" disabled={!!busy} onClick={savePrice}>Save</button>
               </div>
             </details>
+            {Number(o.total) > 0 && o.payment_status !== "paid" && o.customer_phone && <a className="btn btn-soft btn-sm mt-3" target="_blank" rel="noreferrer" href={waLink(o.customer_phone, `Hello ${o.customer_name?.split(" ")[0] || ""}, your VBrand quote for ${[o.product_name, o.size, o.quantity ? `${num(o.quantity)} pcs` : ""].filter(Boolean).join(", ")} is ${money(o.total, settings.currency)}. View and pay here: ${window.location.origin}/orders/${o.id}`) || undefined}><MessageCircle className="h-4 w-4" /> Send quote on WhatsApp</a>}
           </section>
 
           <section>

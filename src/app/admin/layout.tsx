@@ -21,7 +21,7 @@ const NAV = [
     { href: "/admin", label: "Dashboard", icon: LayoutDashboard },
     { href: "/admin/orders", label: "Orders", icon: ReceiptText },
     { href: "/admin/board", label: "Production", icon: Factory },
-    { href: "/admin/customers", label: "Clients", icon: Users },
+    { href: "/admin/customers", label: "Customers", icon: Users },
     { href: "/admin/business", label: "Business & invoices", icon: LineChart },
   ] },
   { group: "Grow", items: [
@@ -222,13 +222,12 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
     <nav className="space-y-6" aria-label="Admin">
       {NAV.map((g) => (
         <div key={g.group}>
-          <div className="px-3 pb-1.5 text-[12px] uppercase tracking-[.12em] text-ink-3">{g.group}</div>
+          <div className="px-3 pb-1.5 text-[12px] uppercase tracking-[.12em] text-white/50">{g.group}</div>
           <ul className="space-y-0.5">
             {g.items.map((n) => (
               <li key={n.href}>
-                <Link href={n.href} className={`relative flex items-center gap-3 rounded-lg px-3 py-2.5 text-[15px] transition ${active(n.href) ? "bg-lilac font-medium text-ink" : "text-ink-2 hover:bg-mist hover:text-ink"}`}>
-                  {active(n.href) && <motion.span layoutId="adminNav" className="absolute inset-y-1.5 left-0 w-[3px] rounded-full bg-blue" />}
-                  <n.icon className={`h-[18px] w-[18px] ${active(n.href) ? "text-blue" : ""}`} /> {n.label}
+                <Link href={n.href} className={`relative flex items-center gap-3 rounded-lg px-3 py-2.5 text-[15px] transition ${active(n.href) ? "bg-[#fec300] font-semibold text-ink" : "text-white/85 hover:bg-white/10 hover:text-white"}`}>
+                  <n.icon className="h-[18px] w-[18px]" /> {n.label}
                 </Link>
               </li>
             ))}
@@ -269,7 +268,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
       </header>
 
       <div className="lg:flex">
-        <aside className="sticky top-14 hidden h-[calc(100dvh-56px)] w-[248px] shrink-0 flex-col overflow-y-auto border-r border-line bg-white px-3 py-5 lg:flex">
+        <aside className="sticky top-14 hidden h-[calc(100dvh-56px)] w-[248px] shrink-0 flex-col overflow-y-auto no-scrollbar bg-[#012056] px-3 py-5 lg:flex">
           {nav}
           <div className="mt-auto rounded-xl border border-ink bg-lilac p-3 text-[13px]">
             <div className="font-medium">Grow the team</div>
@@ -281,10 +280,10 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
         {menu && (
           <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal>
             <button className="absolute inset-0 bg-black/40" onClick={() => setMenu(false)} aria-label="Close menu" />
-            <motion.div initial={{ x: -300 }} animate={{ x: 0 }} transition={{ type: "spring", damping: 28, stiffness: 300 }} className="absolute inset-y-0 left-0 flex w-[280px] flex-col overflow-y-auto border-r border-ink bg-white px-3 py-4">
-              <div className="mb-5 flex items-center justify-between px-2"><Logo /><button className="grid h-9 w-9 place-items-center rounded-lg hover:bg-mist" onClick={() => setMenu(false)} aria-label="Close menu"><X className="h-5 w-5" /></button></div>
+            <motion.div initial={{ x: -300 }} animate={{ x: 0 }} transition={{ type: "spring", damping: 28, stiffness: 300 }} className="absolute inset-y-0 left-0 flex w-[280px] flex-col overflow-y-auto bg-[#012056] px-3 py-4">
+              <div className="mb-5 flex items-center justify-between px-2"><Logo light /><button className="grid h-9 w-9 place-items-center rounded-lg text-white hover:bg-white/10" onClick={() => setMenu(false)} aria-label="Close menu"><X className="h-5 w-5" /></button></div>
               {nav}
-              <button onClick={() => supabase.auth.signOut()} className="mt-6 flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm text-bad hover:bg-bad/5"><LogOut className="h-4 w-4" /> Sign out</button>
+              <button onClick={() => supabase.auth.signOut()} className="mt-6 flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm text-white/85 hover:bg-white/10"><LogOut className="h-4 w-4" /> Sign out</button>
             </motion.div>
           </div>
         )}

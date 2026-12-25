@@ -30,9 +30,9 @@ export const PAYMENT_LABEL: Record<PaymentStatus, string> = {
   not_required: "No payment needed",
 };
 
-export const KIND_LABEL = { print: "Print order", download: "Design download", design_service: "Design by V Brand" } as const;
+export const KIND_LABEL = { print: "Print order", download: "Design download", design_service: "Design by VBrand" } as const;
 
-/** The real V Brand factory sequence — each stage carries its own footage or photo. */
+/** The real VBrand factory sequence — each stage carries its own footage or photo. */
 export const STAGES: { key: OrderStatus; title: string; body: string; media: { type: "video" | "image"; src: string; poster?: string } }[] = [
   { key: "artwork_review", title: "Artwork check", body: "Our pre-press team checks colours, text and sizes against your bag before anything is printed.", media: { type: "image", src: "/media/img/breadbag-flat.webp" } },
   { key: "plate_making", title: "Plate making", body: "Your design is split into colours and made into flexo printing plates — one per colour.", media: { type: "image", src: "/media/img/printing-plates.webp" } },
@@ -87,7 +87,7 @@ export const isCustomSize = (s?: string | null) => !!s && s.startsWith("Custom")
 export function unitPriceFor(p: Product, size?: string, material?: string) {
   const custom = isCustomSize(size);
   const s = p.sizes?.find((x) => x.label === (custom ? CUSTOM_SIZE : size));
-  if (custom && s && (s.unit_price == null || s.unit_price === ("" as any))) return 0; // V Brand confirms the price first
+  if (custom && s && (s.unit_price == null || s.unit_price === ("" as any))) return 0; // VBrand confirms the price first
   const m = p.materials?.find((x) => x.label === material);
   const base = s?.unit_price != null && s.unit_price !== ("" as any) ? Number(s.unit_price) : Number(p.unit_price);
   return Math.round((base + Number(m?.add || 0)) * 100) / 100;
@@ -97,7 +97,7 @@ export function unitPriceFor(p: Product, size?: string, material?: string) {
 export function quote(p: Product | null, s: Settings, opts: { kind: Order["kind"]; size?: string; material?: string; qty?: number; designHelp?: boolean }) {
   if (opts.kind === "download") return { unit: 0, subtotal: 0, fee: 0, total: Number(s.design_download_price), due: Number(s.design_download_price) };
   const fee = opts.kind === "design_service" || opts.designHelp ? Number(s.design_service_fee) : 0;
-  const unit = opts.kind === "print" && p ? unitPriceFor(p, opts.size, opts.material) : 0;
+  const unit = opts.kind === "print" && p && s.show_prices !== false ? unitPriceFor(p, opts.size, opts.material) : 0;
   const subtotal = Math.round(unit * (opts.qty || 0) * 100) / 100;
   const total = subtotal + fee;
   const due = s.print_payment_mode === "full" ? total : s.print_payment_mode === "deposit" ? Math.ceil((total * s.deposit_percent) / 100) : 0;

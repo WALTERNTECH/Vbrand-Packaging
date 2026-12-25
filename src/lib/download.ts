@@ -25,6 +25,6 @@ export async function downloadPDF(url: string, name: string) {
   const w = img.naturalWidth * 0.24, h = img.naturalHeight * 0.24; // px at 300dpi → pt
   const pdf = new jsPDF({ orientation: w > h ? "landscape" : "portrait", unit: "pt", format: [w, h], compress: true });
   pdf.addImage(dataUrl, "PNG", 0, 0, w, h, undefined, "FAST");
-  pdf.setProperties({ title: name, creator: "V Brand Packaging" });
+  pdf.setProperties({ title: name, creator: "VBrand Packaging" });
   pdf.save(`${safe(name)}.pdf`);
 }

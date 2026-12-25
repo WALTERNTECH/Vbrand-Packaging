@@ -2,7 +2,7 @@ import type { Product, Settings } from "./types";
 
 // Used only until the live catalogue loads from the database (or if the network is down).
 export const DEFAULT_SETTINGS: Settings = {
-  business_name: "V Brand Packaging",
+  business_name: "VBrand Packaging",
   tagline: "Growing together. Printing the future.",
   phone: null,
   whatsapp: null,

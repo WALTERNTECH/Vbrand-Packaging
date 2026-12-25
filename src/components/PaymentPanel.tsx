@@ -68,7 +68,7 @@ export default function PaymentPanel({ order, onChange }: { order: Order; onChan
     return (
       <div className="rounded-2xl bg-warn-soft p-5">
         <div className="flex items-center gap-2 font-bold text-warn"><Spinner /> Verifying your payment</div>
-        <p className="mt-1.5 text-sm text-ink-2">You submitted M-Pesa code <b>{order.mpesa_receipt}</b>. V Brand will confirm it and this page updates automatically.</p>
+        <p className="mt-1.5 text-sm text-ink-2">You submitted M-Pesa code <b>{order.mpesa_receipt}</b>. VBrand will confirm it and this page updates automatically.</p>
       </div>
     );
   }
@@ -81,7 +81,7 @@ export default function PaymentPanel({ order, onChange }: { order: Order; onChan
   const hasTill = settings.mpesa_type === "till" && (settings.mpesa_till_number || settings.mpesa_shortcode);
   const hasPaybill = settings.mpesa_type === "paybill" && settings.mpesa_shortcode;
   const manualReady = settings.manual_payment_enabled && (hasTill || hasPaybill);
-  const wa = waLink(settings.whatsapp || settings.phone, `Hello V Brand, I'd like to pay for order ${order.order_no}.`);
+  const wa = waLink(settings.whatsapp || settings.phone, `Hello VBrand, I'd like to pay for order ${order.order_no}.`);
 
   return (
     <div className="rounded-2xl border-[1.5px] border-line p-5">
@@ -132,7 +132,7 @@ export default function PaymentPanel({ order, onChange }: { order: Order; onChan
         </div>
       ) : (
         <div className="mt-4 rounded-xl bg-mist p-4 text-sm text-ink-2">
-          V Brand will send you payment details for order <b>{order.order_no}</b> shortly.
+          VBrand will send you payment details for order <b>{order.order_no}</b> shortly.
           {wa && <a href={wa} target="_blank" rel="noreferrer" className="btn btn-soft btn-sm mt-3 w-full"><MessageCircle className="h-4 w-4" /> Ask on WhatsApp now</a>}
         </div>
       )}

@@ -5,7 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { animate, motion, useInView, useScroll, useTransform } from "framer-motion";
 import { ArrowRight, Cake, Check, Coffee, Cylinder, Factory, PaintRoller, Pause, Play, Printer, ShoppingCart, Sprout, Star } from "lucide-react";
 import { Btn, ContactBand, SiteFooter, SiteHeader } from "@/components/site/SiteChrome";
-import ReviewsSection, { ReviewModal } from "@/components/site/Reviews";
+import ReviewsSection, { RatingBubble, ReviewModal } from "@/components/site/Reviews";
 import { LANDING_PRODUCTS, PROCESS, type LandingItem } from "@/lib/landing";
 
 const PRINTING = [{ name: ["Screen", "Printing"], icon: PaintRoller }, { name: ["Flexographic", "Printing"], icon: Cylinder }, { name: ["Digital", "Printing"], icon: Printer }];
@@ -108,27 +108,26 @@ function Home() {
         <svg className="absolute left-0 top-0 z-[1] hidden h-[42px] w-[330px] lg:block" viewBox="0 0 330 42" preserveAspectRatio="none" aria-hidden><path d="M0 0h330c-40 0-70 30-170 36C90 40 40 42 0 42z" fill="#fff" /></svg>
         <div className="relative mx-auto max-w-[1536px] lg:h-[400px]">
           <motion.div style={{ y: imgY, scale: imgScale }} initial={{ opacity: 0, scale: 1.04 }} animate={{ opacity: 1 }} transition={{ duration: 0.9 }}
-            className="overflow-hidden max-lg:aspect-[936/382] lg:absolute lg:inset-y-0 lg:right-0 lg:w-[61%] lg:[mask-image:linear-gradient(90deg,transparent,#000_14%)]">
+            className="overflow-hidden max-lg:aspect-[936/382] lg:absolute lg:inset-y-0 lg:right-0 lg:w-[61%] lg:[mask-image:linear-gradient(90deg,transparent,#000_6%)]">
             <div className="relative h-full w-full">
-              <video src="/media/v/hero-factory.mp4" poster="/media/mock/hero-factory.jpg" autoPlay muted loop playsInline preload="auto" aria-hidden className="absolute inset-0 h-full w-full object-cover" />
+              <video src="/media/v/hero-factory.mp4" poster="/media/mock/hero-factory.jpg" autoPlay muted loop playsInline preload="auto" aria-hidden className="absolute inset-0 h-full w-full scale-[1.03] object-cover blur-[2px] lg:origin-bottom-left lg:scale-[1.32]" />
               <div aria-hidden className="hero-air pointer-events-none absolute inset-0 overflow-hidden">{[0, 1, 2, 3, 4, 5, 6, 7].map((k) => <span key={k} />)}</div>
-              <img src="/media/mock/hero-products.webp" alt="VBrand packaging: printed bags, bread bags, coffee bags, labels and boxes" className="absolute inset-0 h-full w-full object-cover" />
+              <img src="/media/mock/hero-range.webp" alt="VBrand packaging: vacuum and freezer bags, laminates, 3D prints, labels and boxes" className="absolute inset-0 h-full w-full object-cover lg:object-contain lg:object-[right_bottom]" />
               <div aria-hidden className="hero-sheen pointer-events-none absolute inset-0" />
             </div>
           </motion.div>
-          <div className="relative z-[2] bg-[#032360] px-4 pb-10 pt-8 text-white lg:absolute lg:inset-y-0 lg:left-0 lg:flex lg:w-[46%] lg:flex-col lg:justify-center lg:bg-transparent lg:px-10 lg:pb-0 lg:pt-6">
-            <h1 className="text-[34px] font-bold leading-[1.08] tracking-[-0.01em] min-[400px]:text-[38px] sm:text-[50px] lg:text-[40px] lg:whitespace-nowrap xl:text-[48px] 2xl:text-[52px]">
-              <motion.span initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6 }} className="block">Packaging that make</motion.span>
+          <div className="relative z-[2] bg-[#032360] px-4 pb-4 pt-3.5 text-white sm:pb-8 sm:pt-7 lg:absolute lg:inset-y-0 lg:left-0 lg:flex lg:w-[46%] lg:flex-col lg:justify-center lg:bg-transparent lg:px-10 lg:pb-0 lg:pt-6">
+            <h1 className="text-[27px] font-bold leading-[1.08] tracking-[-0.01em] min-[400px]:text-[30px] sm:text-[50px] lg:text-[40px] lg:whitespace-nowrap xl:text-[48px] 2xl:text-[52px]">
+              <motion.span initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6 }} className="block">Packaging that makes</motion.span>
               <motion.span initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, delay: 0.12 }} className="block text-[#fec300]">lasting impressions</motion.span>
             </h1>
-            <motion.ul initial="h" animate="s" variants={{ s: { transition: { staggerChildren: 0.1, delayChildren: 0.3 } } }} className="mt-6 flex flex-wrap gap-x-7 gap-y-3 text-[16px] font-medium sm:text-[18px]">
+            <motion.ul initial="h" animate="s" variants={{ s: { transition: { staggerChildren: 0.1, delayChildren: 0.3 } } }} className="mt-3 flex justify-between gap-x-1.5 whitespace-nowrap text-[11px] font-medium min-[380px]:text-[12px] sm:mt-6 sm:flex-wrap sm:justify-start sm:gap-x-7 sm:gap-y-3 sm:text-[18px]">
               {["Superior Quality", "Fast Turnaround", "Competitive Prices"].map((t) => (
-                <motion.li key={t} variants={{ h: { opacity: 0, x: -12 }, s: { opacity: 1, x: 0 } }} className="flex items-center gap-2"><span className="grid h-[24px] w-[24px] place-items-center rounded-full bg-[#f7cf20]"><Check className="h-3.5 w-3.5 text-[#032360]" strokeWidth={3.5} /></span>{t}</motion.li>
+                <motion.li key={t} variants={{ h: { opacity: 0, x: -12 }, s: { opacity: 1, x: 0 } }} className="flex items-center gap-1 sm:gap-2"><span className="grid h-[15px] w-[15px] shrink-0 place-items-center rounded-full bg-[#f7cf20] sm:h-[24px] sm:w-[24px]"><Check className="h-2.5 w-2.5 text-[#032360] sm:h-3.5 sm:w-3.5" strokeWidth={3.5} /></span>{t}</motion.li>
               ))}
             </motion.ul>
-            <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.55 }} className="mt-8 flex flex-wrap gap-3">
-              <Btn href="/#contact" size="lg">Get a Quote Today</Btn>
-              <button onClick={() => setReview(true)} className="inline-flex h-[52px] items-center gap-2 rounded-[11px] bg-white px-6 text-[17px] font-semibold text-[#012056] transition hover:-translate-y-0.5 hover:shadow-[0_12px_24px_-12px_rgba(255,255,255,.7)]"><Star className="h-5 w-5 fill-[#fec300] text-[#fec300]" /> Rate Us</button>
+            <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.55 }} className="mt-3.5 sm:mt-8">
+              <span className="sm:hidden"><Btn href="/#contact" size="sm">Get a Quote Today</Btn></span><span className="hidden sm:inline"><Btn href="/#contact" size="lg">Get a Quote Today</Btn></span>
             </motion.div>
           </div>
         </div>
@@ -136,11 +135,11 @@ function Home() {
 
       {/* Stats strip */}
       <section className="bg-[#012056] text-white">
-        <div className="mx-auto grid max-w-[1536px] grid-cols-2 divide-white/15 px-4 py-5 sm:grid-cols-4 sm:divide-x lg:px-10">
+        <div className="mx-auto grid max-w-[1536px] grid-cols-4 divide-x divide-white/15 px-2 py-1.5 sm:px-4 sm:py-5 lg:px-10">
           {STATS.map((s) => (
-            <motion.div key={s.label} {...up} className="px-2 py-2 text-center">
-              <div className="text-[30px] font-bold text-[#fec300] lg:text-[36px]"><Counter to={s.n} suffix={s.s} /></div>
-              <div className="text-[14px] text-white/80 lg:text-[15px]">{s.label}</div>
+            <motion.div key={s.label} {...up} className="px-1 py-1 text-center sm:px-2 sm:py-2">
+              <div className="text-[20px] font-bold leading-tight text-[#fec300] sm:text-[30px] lg:text-[36px]"><Counter to={s.n} suffix={s.s} /></div>
+              <div className="text-[10.5px] leading-tight text-white/80 sm:text-[14px] lg:text-[15px]">{s.label}</div>
             </motion.div>
           ))}
         </div>
@@ -148,10 +147,13 @@ function Home() {
 
       {/* Our Products */}
       <section id="products" className="scroll-mt-24 bg-[#e8eefe]">
-        <div className="mx-auto grid max-w-[1536px] items-center gap-6 px-4 py-9 lg:grid-cols-[230px_1fr] lg:px-10 lg:py-10">
-          <motion.div {...up}>
-            <Title sub="A complete range of packaging solutions for every need.">Our<br className="max-lg:hidden" /> Products</Title>
-            <div className="mt-5"><Btn href="/shop" dark size="sm">Explore Our Products</Btn></div>
+        <div className="mx-auto grid max-w-[1536px] items-center gap-3 px-4 py-4 sm:gap-6 sm:py-9 lg:grid-cols-[230px_1fr] lg:px-10 lg:py-10">
+          <motion.div {...up} className="max-lg:flex max-lg:items-center max-lg:justify-between max-lg:gap-3">
+            <div className="border-l-[5px] border-[#fec300] pl-3 lg:pl-4">
+              <h2 className="whitespace-nowrap text-[22px] font-bold leading-[1.05] text-[#0b1d45] sm:text-[28px] lg:whitespace-normal lg:text-[30px]">Our<br className="max-lg:hidden" /> Products</h2>
+              <p className="mt-2 hidden text-[15px] leading-snug text-[#1f2d4f] sm:block lg:text-[16px]">A complete range of packaging solutions for every need.</p>
+            </div>
+            <div className="lg:mt-5"><Btn href="/shop" dark size="sm"><span className="sm:hidden">Explore</span><span className="hidden sm:inline">Explore Our Products</span></Btn></div>
           </motion.div>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:gap-4">
             {LANDING_PRODUCTS.map((p, i) => <motion.div key={p.name} {...up} transition={{ ...up.transition, delay: i * 0.06 }}><Card p={p} /></motion.div>)}
@@ -200,9 +202,12 @@ function Home() {
       <ContactBand />
       <SiteFooter />
 
-      <button onClick={() => setReview(true)} className="fixed bottom-5 left-4 z-40 flex h-12 items-center gap-2 rounded-full bg-[#fec300] px-4 text-[15px] font-bold text-[#0b1d45] shadow-[0_10px_26px_-8px_rgba(0,0,0,.45)] transition hover:scale-105 lg:bottom-8 lg:left-8" style={{ marginBottom: "env(safe-area-inset-bottom)" }}>
-        <Star className="h-5 w-5 fill-current" /> Review us
+      <div className="fixed bottom-4 left-3 z-40 flex flex-col items-start gap-2 lg:bottom-8 lg:left-8" style={{ marginBottom: "env(safe-area-inset-bottom)" }}>
+      <RatingBubble />
+      <button onClick={() => setReview(true)} className="flex h-11 items-center gap-2 rounded-full bg-[#fec300] px-4 text-[14px] font-bold text-[#0b1d45] shadow-[0_10px_26px_-8px_rgba(0,0,0,.45)] transition hover:scale-105">
+        <Star className="h-[18px] w-[18px] fill-current" /> Review us
       </button>
+      </div>
       <ReviewModal open={review} onClose={() => setReview(false)} />
     </div>
   );

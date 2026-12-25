@@ -77,7 +77,7 @@ function SettingsPage() {
         const trimmed = Object.fromEntries(Object.entries(row).map(([k, v]) => [k, typeof v === "string" ? v.trim() || null : v]));
         if (!trimmed.email_provider) trimmed.email_provider = "gmail";
         if (typeof trimmed.smtp_pass === "string") trimmed.smtp_pass = trimmed.smtp_pass.replace(/\s+/g, "");
-        if (!trimmed.email_from || (trimmed.email_provider === "gmail" && /resend\.dev/.test(String(trimmed.email_from)))) trimmed.email_from = `${s!.business_name || "V Brand Packaging"} <${trimmed.smtp_user || "onboarding@resend.dev"}>`;
+        if (!trimmed.email_from || (trimmed.email_provider === "gmail" && /resend\.dev/.test(String(trimmed.email_from)))) trimmed.email_from = `${s!.business_name || "VBrand Packaging"} <${trimmed.smtp_user || "onboarding@resend.dev"}>`;
         const { error } = await supabase.from("vb_secure_settings").update(trimmed).eq("id", 1);
         if (error) throw error;
       }
@@ -164,6 +164,7 @@ function SettingsPage() {
               <Field label="Phone" hint="Shown to customers and in emails"><input className="input" inputMode="tel" value={s.phone || ""} onChange={(e) => set("phone", e.target.value)} placeholder="07xx xxx xxx" /></Field>
               <Field label="WhatsApp number" hint="Turns on WhatsApp buttons across the app"><input className="input" inputMode="tel" value={s.whatsapp || ""} onChange={(e) => set("whatsapp", e.target.value)} placeholder="07xx xxx xxx" /></Field>
               <Field label="Support email" hint="Customers reply to this address"><input className="input" type="email" value={s.support_email || ""} onChange={(e) => set("support_email", e.target.value)} /></Field>
+              <Field label="Google review link" hint="From your Google Business Profile: Ask for reviews, then copy the link. Adds a Rate us on Google button."><input className="input" type="url" value={s.google_review_url || ""} onChange={(e) => set("google_review_url", e.target.value.trim() || null)} placeholder="https://g.page/r/..." /></Field>
               <Field label="TikTok handle"><input className="input" value={s.tiktok || ""} onChange={(e) => set("tiktok", e.target.value.replace(/^@/, ""))} /></Field>
               <Field label="Address" className="sm:col-span-2"><input className="input" value={s.address || ""} onChange={(e) => set("address", e.target.value)} /></Field>
             </div>
@@ -199,7 +200,7 @@ function SettingsPage() {
                   <Field label="Gmail address"><input className="input" type="email" value={sec.smtp_user || ""} onChange={(e) => setSecure("smtp_user", e.target.value)} placeholder="vbrand.africa@gmail.com" /></Field>
                   <Field label="App password" hint="16 letters, spaces are fine"><Secret value={sec.smtp_pass || ""} onChange={(v) => setSecure("smtp_pass", v)} placeholder="abcd efgh ijkl mnop" /></Field>
                 </div>
-                <Field label="Sender name" hint='What customers see, e.g. V Brand Packaging <vbrand.africa@gmail.com>'><input className="input" value={sec.email_from || ""} onChange={(e) => setSecure("email_from", e.target.value)} /></Field>
+                <Field label="Sender name" hint='What customers see, e.g. VBrand Packaging <vbrand.africa@gmail.com>'><input className="input" value={sec.email_from || ""} onChange={(e) => setSecure("email_from", e.target.value)} /></Field>
               </>
             ) : (
               <>
@@ -251,6 +252,7 @@ function SettingsPage() {
 
         {tab === "checkout" && (
           <div className="space-y-4">
+            <label className="mb-5 flex items-start gap-3 rounded-xl bg-mist p-4 text-sm"><input type="checkbox" className="mt-0.5 h-5 w-5 accent-blue" checked={s.show_prices !== false} onChange={(e) => set("show_prices", e.target.checked)} /><span><b>Show prices on the site</b><span className="block text-ink-3">Off: clients see “Get a Custom Quote”, and you set the price on each order.</span></span></label>
             <Field label="When customers pay for print orders">
               <select className="input" value={s.print_payment_mode} onChange={(e) => set("print_payment_mode", e.target.value)}>
                 <option value="deposit">Deposit upfront, balance later</option>
@@ -261,7 +263,7 @@ function SettingsPage() {
             <div className="grid gap-4 sm:grid-cols-3">
               {s.print_payment_mode === "deposit" && <Field label="Deposit %"><input className="input" inputMode="numeric" value={s.deposit_percent} onChange={(e) => set("deposit_percent", e.target.value)} /></Field>}
               <Field label="Design download price" hint="0 makes downloads free"><input className="input" inputMode="decimal" value={s.design_download_price} onChange={(e) => set("design_download_price", e.target.value)} /></Field>
-              <Field label="Design service fee" hint="When V Brand designs or polishes"><input className="input" inputMode="decimal" value={s.design_service_fee} onChange={(e) => set("design_service_fee", e.target.value)} /></Field>
+              <Field label="Design service fee" hint="When VBrand designs or polishes"><input className="input" inputMode="decimal" value={s.design_service_fee} onChange={(e) => set("design_service_fee", e.target.value)} /></Field>
             </div>
             <SaveBar which="public" />
           </div>

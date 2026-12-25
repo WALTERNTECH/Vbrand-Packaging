@@ -1,13 +1,13 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import toast from "react-hot-toast";
 import { ArrowLeft, CheckCircle2, Clock, FileUp, MessageCircle, ShoppingBag } from "lucide-react";
 import type { Order, Product } from "@/lib/types";
 import { requireAuth, useApp } from "@/lib/store";
 import { notify, supabase } from "@/lib/supabase";
 import PaymentPanel from "./PaymentPanel";
-import { CUSTOM_SIZE, isCustomSize, money, num, quote, waLink } from "@/lib/format";
+import { CUSTOM_SIZE, money, num, quote, waLink } from "@/lib/format";
 import SizePicker from "./SizePicker";
 import { Sheet, Stepper } from "./ui";
 
@@ -41,6 +41,7 @@ export default function ProductSheet({ product, onClose }: { product: Product | 
   const [busy, setBusy] = useState(false);
   const [c, setC] = useState({ name: "", phone: "", business: "", delivery: "pickup", location: "", notes: "" });
   const [file, setFile] = useState<File | null>(null);
+  const strip = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!product) return;
@@ -79,23 +80,28 @@ export default function ProductSheet({ product, onClose }: { product: Product | 
 
   const p = product;
   const q = p ? quote(p, settings, { kind: "print", size, material, qty }) : null;
-  const tbc = !!q && q.unit === 0; // no set price: V Brand confirms it before payment
+  const tbc = !!q && q.unit === 0; // no set price: VBrand confirms it before payment
   const next = () => { if (size === CUSTOM_SIZE) return toast.error("Enter the width and length you need"); requireAuth(() => setStep("details"), "Sign in so we can track your order and send your invoice."); };
   const gallery = p ? (p.gallery.length ? p.gallery : p.image_url ? [p.image_url] : []) : [];
-  const wa = p ? waLink(settings.whatsapp || settings.phone, `Hello V Brand, I'd like a quote: ${p.name}, ${size}, ${material}, ${num(qty)} ${p.unit_label}.`) : null;
+  const wa = p ? waLink(settings.whatsapp || settings.phone, `Hello VBrand, I'd like a quote: ${p.name}, ${size}, ${material}, ${num(qty)} ${p.unit_label}.`) : null;
 
   return (
     <Sheet open={!!p} onClose={onClose} wide>
       {p && q && (
         <div className="grid lg:grid-cols-[1fr_1fr]">
           <div className="bg-mist p-4 lg:p-6">
-            <div className="aspect-square overflow-hidden rounded-2xl bg-white">
-              {gallery[img] && <img src={gallery[img]} alt={p.name} className="h-full w-full object-cover" />}
+            <div ref={strip} onScroll={(e) => { const el = e.currentTarget; const i = Math.round(el.scrollLeft / el.clientWidth); if (i !== img) setImg(i); }} className="no-scrollbar flex aspect-[4/3] snap-x snap-mandatory overflow-x-auto rounded-2xl bg-white">
+              {gallery.map((g, i) => (
+                <div key={g} className="relative h-full w-full shrink-0 snap-center overflow-hidden">
+                  <img src={g} alt="" aria-hidden className="absolute inset-0 h-full w-full scale-125 object-cover opacity-60 blur-xl" />
+                  <img src={g} alt={i ? `${p.name}, picture ${i + 1}` : p.name} className="relative h-full w-full object-contain" />
+                </div>
+              ))}
             </div>
             {gallery.length > 1 && (
-              <div className="mt-3 flex gap-2">
+              <div className="mt-3 flex flex-wrap gap-2">
                 {gallery.map((g, i) => (
-                  <button key={g} onClick={() => setImg(i)} className={`h-16 w-16 overflow-hidden rounded-xl ring-2 transition ${i === img ? "ring-blue" : "ring-transparent opacity-70 hover:opacity-100"}`} aria-label={`Photo ${i + 1}`}>
+                  <button key={g} onClick={() => { setImg(i); strip.current?.scrollTo({ left: i * strip.current.clientWidth, behavior: "smooth" }); }} className={`h-16 w-16 overflow-hidden rounded-xl ring-2 transition ${i === img ? "ring-blue" : "ring-transparent opacity-70 hover:opacity-100"}`} aria-label={`Photo ${i + 1}`}>
                     <img src={g} alt="" className="h-full w-full object-cover" />
                   </button>
                 ))}
@@ -128,7 +134,7 @@ export default function ProductSheet({ product, onClose }: { product: Product | 
             </div>
 
             <div className="mt-6 rounded-2xl bg-mist p-4">
-              {tbc ? <><div className="text-[18px] font-bold">Price confirmed by our team</div><p className="mt-1 text-sm text-ink-3">{isCustomSize(size) ? "Send your custom size." : "Send your order."} We confirm the price, then you pay from your order page.</p></> : <div className="flex items-baseline justify-between">
+              {tbc ? <><div className="text-[18px] font-bold">Get a custom quote</div><p className="mt-1 text-sm text-ink-3">The price depends on size and quantity. Send your request and we reply with your price. You pay from your order page.</p></> : <div className="flex items-baseline justify-between">
                 <span className="text-sm text-ink-3">{money(q.unit, settings.currency)} × {num(qty)}</span>
                 <span className="text-2xl font-extrabold tabular wide">{money(q.subtotal, settings.currency)}</span>
               </div>}
@@ -137,7 +143,7 @@ export default function ProductSheet({ product, onClose }: { product: Product | 
               )}
             </div>
 
-            <button className="btn btn-primary btn-lg mt-6 w-full" onClick={next}><ShoppingBag className="h-5 w-5" /> {tbc ? "Request a price" : "Order now"}</button>
+            <button className="btn btn-primary btn-lg mt-6 w-full" onClick={next}><ShoppingBag className="h-5 w-5" /> {tbc ? "Get a Custom Quote" : "Order now"}</button>
             {wa && <a href={wa} target="_blank" rel="noreferrer" className="btn btn-ink mt-2.5 w-full"><MessageCircle className="h-4 w-4" /> Ask about this on WhatsApp</a>}
             </>)}
 

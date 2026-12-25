@@ -108,7 +108,7 @@ export default function Splash() {
           initial={{ opacity: 1 }}
           exit={{ opacity: 0, transition: { duration: 0.5, ease: [0.4, 0, 0.2, 1] } }}
           role="status"
-          aria-label="Loading V Brand"
+          aria-label="Loading VBrand"
         >
           <div className="grid-floor" aria-hidden />
           <motion.div className="relative" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4 }}>

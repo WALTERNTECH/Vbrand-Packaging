@@ -186,7 +186,7 @@ function Studio() {
 
   function placeOrder() {
     if (!product || !exports) return;
-    if (!productsLive || product.id.startsWith("local-")) return toast.error("Couldn't reach V Brand. Check your internet and try again.");
+    if (!productsLive || product.id.startsWith("local-")) return toast.error("Couldn't reach VBrand. Check your internet and try again.");
     if (purpose === "print" && qty < product.min_qty) return toast.error(`Minimum order is ${num(product.min_qty)} ${product.unit_label}`);
     if (purpose === "print" && delivery === "delivery" && location.trim().length < 3) return toast.error("Add a delivery location");
     requireAuth(async () => {
@@ -475,7 +475,7 @@ function Studio() {
                   <h1 className="display-md text-[28px] lg:text-[36px]">How do you want it?</h1>
                   <div className="mt-5 grid gap-3 sm:grid-cols-2">
                     {[
-                      { k: "print" as const, icon: Factory, title: "Print it with V Brand", body: "We print, cut, pack and deliver your packaging." },
+                      { k: "print" as const, icon: Factory, title: "Print it with VBrand", body: "We print, cut, pack and deliver your packaging." },
                       { k: "download" as const, icon: FileDown, title: "Download the design", body: `Print-ready PDF and PNG for ${money(settings.design_download_price, settings.currency)}.` },
                     ].map((o) => (
                       <button key={o.k} onClick={() => setPurpose(o.k)} className={`flex items-start gap-4 rounded-2xl p-5 text-left transition ${purpose === o.k ? "bg-ink text-white" : "bg-white shadow-[inset_0_0_0_1.5px_var(--color-line)] hover:shadow-[inset_0_0_0_1.5px_var(--color-ink-3)]"}`} aria-pressed={purpose === o.k}>
@@ -513,7 +513,7 @@ function Studio() {
                   <Field label="Your name"><input className="input" value={contact.name} onChange={(e) => setContact({ ...contact, name: e.target.value })} /></Field>
                   <Field label="Phone"><input className="input" inputMode="tel" value={contact.phone} onChange={(e) => setContact({ ...contact, phone: e.target.value })} placeholder="0712 345 678" /></Field>
                   <Field label="Business name" className="sm:col-span-2"><input className="input" value={contact.business} onChange={(e) => setContact({ ...contact, business: e.target.value })} /></Field>
-                  <Field label="Notes for V Brand (optional)" className="sm:col-span-2"><textarea className="input" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Deadline, colours to match, anything we should know" /></Field>
+                  <Field label="Notes for VBrand (optional)" className="sm:col-span-2"><textarea className="input" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Deadline, colours to match, anything we should know" /></Field>
                 </section>
               </div>
 
@@ -541,9 +541,9 @@ function Studio() {
                       <div className="flex justify-between text-blue-deep"><dt className="font-semibold">{settings.print_payment_mode === "deposit" ? `Pay now (${settings.deposit_percent}% deposit)` : "Pay now"}</dt><dd className="tabular font-bold">{money(q.due, settings.currency)}</dd></div>
                     )}
                   </dl>
-                  {purpose === "print" && settings.print_payment_mode === "quote" && <p className="mt-3 text-xs text-ink-3">V Brand confirms the final price before you pay.</p>}
+                  {purpose === "print" && settings.print_payment_mode === "quote" && <p className="mt-3 text-xs text-ink-3">VBrand confirms the final price before you pay.</p>}
                   <button className="btn btn-primary btn-lg btn-shine mt-5 w-full" onClick={placeOrder} disabled={!!busy}>
-                    {busy === "order" ? <><Spinner /> Sending…</> : purpose === "print" ? (q.due > 0 ? `Send to V Brand · pay ${money(q.due, settings.currency)}` : "Send to V Brand") : `Buy design · ${money(q.total, settings.currency)}`}
+                    {busy === "order" ? <><Spinner /> Sending…</> : purpose === "print" ? (q.due > 0 ? `Send to VBrand · pay ${money(q.due, settings.currency)}` : "Send to VBrand") : `Buy design · ${money(q.total, settings.currency)}`}
                   </button>
                   {!session && <p className="mt-3 text-center text-xs text-ink-3">You'll sign in or create an account in the next step.</p>}
                 </div>
@@ -574,7 +574,7 @@ function Studio() {
                   <Field label="Phone"><input className="input" inputMode="tel" value={contact.phone} onChange={(e) => setContact({ ...contact, phone: e.target.value })} /></Field>
                   <Field label="Business name" className="sm:col-span-2"><input className="input" value={contact.business} onChange={(e) => setContact({ ...contact, business: e.target.value })} /></Field>
                 </div>
-                <button className="btn btn-primary btn-lg btn-shine w-full" onClick={submitBrief} disabled={!!busy}>{busy ? <><Spinner /> Sending…</> : "Send brief to V Brand"}</button>
+                <button className="btn btn-primary btn-lg btn-shine w-full" onClick={submitBrief} disabled={!!busy}>{busy ? <><Spinner /> Sending…</> : "Send brief to VBrand"}</button>
               </div>
             </div>
           )}
@@ -584,7 +584,7 @@ function Studio() {
             <div className="mx-auto max-w-[620px] px-4 py-8 lg:py-12">
               <div className="flex items-center gap-3 text-ok"><CheckCircle2 className="h-6 w-6" /><span className="font-bold">Order {order.order_no} created</span></div>
               <h1 className="display-md mt-3 text-[30px] lg:text-[40px]">Pay to start production</h1>
-              <p className="mt-2 text-ink-3">V Brand has your order. Production starts as soon as payment is confirmed.</p>
+              <p className="mt-2 text-ink-3">VBrand has your order. Production starts as soon as payment is confirmed.</p>
               <div className="mt-7"><PaymentPanel order={order} onChange={setOrder} /></div>
               <div className="mt-5 flex gap-2.5">
                 <Link href={`/orders/${order.id}`} className="btn btn-line flex-1">Pay later from my orders</Link>
@@ -598,7 +598,7 @@ function Studio() {
               <motion.div initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: "spring", damping: 14 }} className="mx-auto grid h-20 w-20 place-items-center rounded-full bg-ok text-white">
                 <Check className="h-10 w-10" strokeWidth={3} />
               </motion.div>
-              <h1 className="display-md mt-7 text-[32px] lg:text-[44px]">{order.kind === "download" ? "Your design is ready" : order.kind === "design_service" ? "Brief received" : "V Brand has your order"}</h1>
+              <h1 className="display-md mt-7 text-[32px] lg:text-[44px]">{order.kind === "download" ? "Your design is ready" : order.kind === "design_service" ? "Brief received" : "VBrand has your order"}</h1>
               <p className="mx-auto mt-3 max-w-[44ch] text-[16px] text-ink-2">
                 {order.kind === "download" ? "Download your print-ready files below. They're also saved in your orders." : order.kind === "design_service" ? `Our designers will send a draft for order ${order.order_no}. We've emailed you a copy.` : `Order ${order.order_no} is in our production queue. We've emailed you and you can follow every stage live.`}
               </p>

@@ -1,4 +1,4 @@
-// vb-mpesa — Daraja STK push, callback, status query and credential test for V Brand.
+// vb-mpesa — Daraja STK push, callback, status query and credential test for VBrand.
 import { cors, db, getCaller, json, loadConfig, SUPABASE_URL } from "../_shared/vb.ts";
 
 const base = (env: string) => (env === "production" ? "https://api.safaricom.co.ke" : "https://sandbox.safaricom.co.ke");

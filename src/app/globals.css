@@ -234,7 +234,8 @@ html { scroll-behavior: smooth; }
 [class*="shadow-[3px_3px_0_#191919]"], [class*="shadow-[4px_4px_0_#191919]"] { box-shadow: 0 8px 24px -14px rgba(1,32,86,.35) !important; }
 
 /* Hero: light sweeping across the products only */
-.hero-sheen{-webkit-mask:url(/media/mock/hero-products.webp) center/cover no-repeat;mask:url(/media/mock/hero-products.webp) center/cover no-repeat;background:linear-gradient(105deg,transparent 35%,rgba(255,255,255,.55) 48%,rgba(255,255,255,.08) 55%,transparent 62%) no-repeat;background-size:250% 100%;animation:hero-sheen 7s cubic-bezier(.45,0,.2,1) 1.2s infinite;mix-blend-mode:soft-light}
+.hero-sheen{-webkit-mask:url(/media/mock/hero-range.webp) center/cover no-repeat;mask:url(/media/mock/hero-range.webp) center/cover no-repeat;background:linear-gradient(105deg,transparent 35%,rgba(255,255,255,.55) 48%,rgba(255,255,255,.08) 55%,transparent 62%) no-repeat;background-size:250% 100%;animation:hero-sheen 7s cubic-bezier(.45,0,.2,1) 1.2s infinite;mix-blend-mode:soft-light}
+@media (min-width:1024px){.hero-sheen{-webkit-mask-size:contain;mask-size:contain;-webkit-mask-position:right bottom;mask-position:right bottom}}
 @keyframes hero-sheen{0%{background-position:130% 0}45%,100%{background-position:-60% 0}}
 @media (prefers-reduced-motion:reduce){.hero-sheen{animation:none}}
 

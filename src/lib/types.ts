@@ -49,6 +49,9 @@ export type Settings = {
   manual_payment_enabled: boolean;
   manual_payment_instructions: string | null;
   site_url: string | null;
+  /** false: the site shows "Get a Custom Quote" instead of prices */
+  show_prices?: boolean;
+  google_review_url?: string | null;
   adobe_express_client_id?: string | null;
   imgly_license_key?: string | null;
   polotno_api_key?: string | null;

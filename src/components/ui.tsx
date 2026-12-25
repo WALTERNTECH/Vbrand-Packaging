@@ -82,7 +82,7 @@ export function Sheet({
 
 export function Logo({ compact = false, light = false }: { compact?: boolean; light?: boolean }) {
   return (
-    <span className={`inline-flex items-center ${light ? "rounded-lg bg-white px-2 py-1" : ""}`} aria-label="V Brand Packaging">
+    <span className={`inline-flex items-center ${light ? "rounded-lg bg-white px-2 py-1" : ""}`} aria-label="VBrand Packaging">
       <img src="/media/brand/logo.webp" alt="VBrand Packaging" width={727} height={240} className={compact ? "h-8 w-auto" : "h-10 w-auto lg:h-11"} />
     </span>
   );

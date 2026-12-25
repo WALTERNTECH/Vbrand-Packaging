@@ -63,7 +63,7 @@ export function requireAuth(action: () => void, reason?: string, mode: AuthMode 
 export async function refreshProfile(userId: string, email?: string | null, meta?: Record<string, any>) {
   let { data: prof } = await supabase.from("vb_profiles").select("*").eq("id", userId).maybeSingle();
   if (!prof) {
-    // Account created elsewhere on the shared auth project: create the V Brand profile on first visit.
+    // Account created elsewhere on the shared auth project: create the VBrand profile on first visit.
     const { data } = await supabase
       .from("vb_profiles")
       .insert({ id: userId, email, full_name: meta?.full_name || "", phone: meta?.phone || null, business_name: meta?.business_name || null })

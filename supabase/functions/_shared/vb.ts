@@ -1,4 +1,4 @@
-// Shared helpers for V Brand edge functions (copied into each function folder on deploy).
+// Shared helpers for VBrand edge functions (copied into each function folder on deploy).
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.49.4";
 import nodemailer from "npm:nodemailer@6.9.16";
 
@@ -57,7 +57,7 @@ export const STATUS_LABEL: Record<string, string> = {
 export const KIND_LABEL: Record<string, string> = {
   print: "Print order",
   download: "Design download",
-  design_service: "Design by V Brand",
+  design_service: "Design by VBrand",
 };
 
 export const money = (n: number, cur = "KES") =>
@@ -68,7 +68,7 @@ const esc = (s: unknown) =>
 
 // ---------- Branded email layout ----------
 export function layout(opts: { title: string; intro: string; body?: string; cta?: { label: string; url: string }; footer?: string; brand?: string }) {
-  const brand = esc(opts.brand || "V Brand Packaging");
+  const brand = esc(opts.brand || "VBrand Packaging");
   return `<!doctype html><html><body style="margin:0;background:#eef2fb;font-family:Fira Sans,Segoe UI,Arial,sans-serif;color:#0b1d45">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#eef2fb;padding:32px 12px"><tr><td align="center">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:16px;overflow:hidden;border:1px solid #e6e9f2">
@@ -81,7 +81,7 @@ export function layout(opts: { title: string; intro: string; body?: string; cta?
 ${opts.body ? `<tr><td style="padding:18px 28px 0">${opts.body}</td></tr>` : ""}
 ${opts.cta ? `<tr><td style="padding:26px 28px 6px"><a href="${esc(opts.cta.url)}" style="display:inline-block;background:#fec300;color:#0b1d45;text-decoration:none;font-weight:700;font-size:15px;padding:14px 26px;border-radius:10px">${esc(opts.cta.label)}</a></td></tr>` : ""}
 <tr><td style="padding:28px;font-size:12px;line-height:1.6;color:#8a93ab;border-top:1px solid #eef0f6;margin-top:24px">
-  ${opts.footer ? esc(opts.footer) + "<br>" : ""}${brand} · Packaging that make lasting impressions · 0714 596 596
+  ${opts.footer ? esc(opts.footer) + "<br>" : ""}${brand} · Packaging that makes lasting impressions · 0714 596 596
 </td></tr>
 </table></td></tr></table></body></html>`;
 }
@@ -95,7 +95,7 @@ export function orderTable(o: Record<string, any>, cur = "KES") {
   if (o.size) rows.push(["Size", o.size]);
   if (o.material) rows.push(["Material", o.material]);
   if (o.quantity) rows.push(["Quantity", Number(o.quantity).toLocaleString("en-KE")]);
-  rows.push(["Total", money(o.total, cur)]);
+  rows.push(["Total", o.kind === "print" && !Number(o.total) ? "To be confirmed" : money(o.total, cur)]);
   if (Number(o.amount_due_now) > 0 && Number(o.amount_due_now) < Number(o.total)) rows.push(["Due now", money(o.amount_due_now, cur)]);
   if (Number(o.amount_paid) > 0) rows.push(["Paid", money(o.amount_paid, cur)]);
   rows.push(["Status", STATUS_LABEL[o.status] || o.status]);
@@ -137,8 +137,8 @@ export async function sendEmail(args: {
   const smtpUser = String(sec.smtp_user || "").trim(), smtpPass = String(sec.smtp_pass || "").replace(/\s+/g, "");
   const useSmtp = sec.email_provider !== "resend" && !!smtpUser && !!smtpPass;
   const key = useSmtp ? "smtp" : sec.resend_api_key || Deno.env.get("RESEND_API_KEY");
-  const from = sec.email_from || "V Brand Packaging <onboarding@resend.dev>";
-  const senderName = (from.match(/^\s*"?([^"<]+?)"?\s*</)?.[1] || "V Brand Packaging").trim();
+  const from = sec.email_from || "VBrand Packaging <onboarding@resend.dev>";
+  const senderName = (from.match(/^\s*"?([^"<]+?)"?\s*</)?.[1] || "VBrand Packaging").trim();
   const mailer = useSmtp ? smtpTransport(sec, smtpUser, smtpPass) : null;
   const results: { to: string; status: string; error?: string }[] = [];
   for (const raw of args.to) {

@@ -40,7 +40,7 @@ export const WaIcon = ({ className }: { className: string }) => (
 );
 
 export function BrandLogoImg({ className = "h-[46px] lg:h-[58px]" }: { className?: string }) {
-  return <img src="/media/brand/logo.webp" alt="VBrand Packaging — Packaging that make lasting impressions" width={727} height={240} className={`w-auto ${className}`} />;
+  return <img src="/media/brand/logo.webp" alt="VBrand Packaging — Packaging that makes lasting impressions" width={727} height={240} className={`w-auto ${className}`} />;
 }
 
 export function SiteHeader() {
@@ -188,17 +188,20 @@ export function SiteFooter() {
           <a href={`mailto:${CONTACT.email}`} className="hover:text-[#fec300]">{CONTACT.email}</a>
           <a href={`tel:${CONTACT.tel}`} className="hover:text-[#fec300]">{CONTACT.phone}</a>
         </nav>
-        <span className="text-white/55">© {new Date().getFullYear()} V Brand Packaging</span>
+        <span className="text-white/55">© {new Date().getFullYear()} VBrand Packaging</span>
       </div>
     </footer>
   );
 }
 
 export function WhatsAppFab() {
+  const btn = "relative grid h-12 w-12 place-items-center rounded-full text-white shadow-[0_10px_26px_-8px_rgba(0,0,0,.45)] transition hover:scale-110";
   return (
-    <a href={waUrl()} target="_blank" rel="noreferrer" aria-label="Chat with VBrand on WhatsApp"
-      className="fixed bottom-5 right-4 z-40 grid h-14 w-14 place-items-center rounded-full bg-[#25d366] text-white shadow-[0_10px_26px_-8px_rgba(0,0,0,.45)] transition hover:scale-110 lg:bottom-8 lg:right-8" style={{ marginBottom: "env(safe-area-inset-bottom)" }}>
-      <span className="absolute inset-0 animate-ping rounded-full bg-[#25d366]/40 [animation-duration:2.4s]" /><WaIcon className="relative h-7 w-7" />
-    </a>
+    <div className="fixed bottom-4 right-3 z-40 flex items-center gap-2.5 lg:bottom-8 lg:right-8" style={{ marginBottom: "env(safe-area-inset-bottom)" }}>
+      <a href={`tel:${CONTACT.tel}`} aria-label="Call VBrand" className={`${btn} bg-[#1d4fc4]`}><Phone className="h-5 w-5 fill-current" strokeWidth={0} /></a>
+      <a href={waUrl()} target="_blank" rel="noreferrer" aria-label="Chat with VBrand on WhatsApp" className={`${btn} bg-[#25d366]`}>
+        <span className="absolute inset-0 animate-ping rounded-full bg-[#25d366]/40 [animation-duration:2.4s]" /><WaIcon className="relative h-6 w-6" />
+      </a>
+    </div>
   );
 }

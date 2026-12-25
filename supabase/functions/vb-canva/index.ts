@@ -1,4 +1,4 @@
-// vb-canva — Canva Connect API for the V Brand design studio.
+// vb-canva — Canva Connect API for the VBrand design studio.
 // Customers link their own Canva account (OAuth + PKCE), we create a design at the pack's exact size
 // (optionally starting from their current VBrand artwork), and when they return from Canva we export
 // the design as PNG and hand it back to the studio as a data URL.

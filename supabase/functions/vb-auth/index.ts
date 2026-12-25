@@ -1,4 +1,4 @@
-// vb-auth — emailed 6-digit codes for V Brand: verify a new account, sign in without a password, reset a password.
+// vb-auth — emailed 6-digit codes for VBrand: verify a new account, sign in without a password, reset a password.
 // Codes go out through the shop's own email account (Admin → Settings → Email). Called before sign-in, so it
 // does its own checks: codes are hashed, expire in 10 minutes, allow 5 tries, and are rate-limited per address.
 import { cors, db, emailReady, getCaller, json, layout, loadConfig, sendEmail, SUPABASE_URL } from "../_shared/vb.ts";
@@ -40,7 +40,7 @@ Deno.serve(async (req) => {
     const email = String(body.email || "").trim().toLowerCase();
     if (!validEmail(email)) return json({ error: "Enter a valid email address" }, 400);
     const { settings, secure } = await loadConfig();
-    const brand = settings?.business_name || "V Brand Packaging";
+    const brand = settings?.business_name || "VBrand Packaging";
 
     if (action === "send_code") {
       const purpose = String(body.purpose || "");
