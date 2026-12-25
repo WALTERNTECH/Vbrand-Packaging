@@ -40,7 +40,7 @@ export const WaIcon = ({ className }: { className: string }) => (
 );
 
 export function BrandLogoImg({ className = "h-[46px] lg:h-[58px]" }: { className?: string }) {
-  return <img src="/media/brand/logo.webp" alt="VBrand Packaging — Packaging that makes lasting impressions" width={727} height={240} className={`w-auto ${className}`} />;
+  return <img src="/media/brand/logo-2.webp" alt="VBrand Packaging — Packaging that makes lasting impressions" width={727} height={240} className={`w-auto ${className}`} />;
 }
 
 export function SiteHeader() {
