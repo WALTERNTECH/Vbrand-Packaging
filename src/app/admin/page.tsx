@@ -29,7 +29,7 @@ function RevenueChart({ days }: { days: { date: Date; value: number; count: numb
           return (
             <g key={i} onMouseEnter={() => setHover(i)} onFocus={() => setHover(i)} tabIndex={0}>
               <rect x={x - gap / 2} y={0} width={bw} height={H - padB} fill="transparent" />
-              {bh > 0 && <path d={`M${x},${H - padB} V${y + 4} Q${x},${y} ${x + 4},${y} H${x + bw - gap - 4} Q${x + bw - gap},${y} ${x + bw - gap},${y + 4} V${H - padB} Z`} fill="#731eff" opacity={hover == null || hover === i ? 1 : 0.45} />}
+              {bh > 0 && <path d={`M${x},${H - padB} V${y + 4} Q${x},${y} ${x + 4},${y} H${x + bw - gap - 4} Q${x + bw - gap},${y} ${x + bw - gap},${y + 4} V${H - padB} Z`} fill="#1d4fc4" opacity={hover == null || hover === i ? 1 : 0.45} />}
             </g>
           );
         })}

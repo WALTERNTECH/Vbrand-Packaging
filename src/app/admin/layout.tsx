@@ -189,7 +189,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
         useAdmin.getState().upsertOrder(o);
         chime();
         toast.custom((t) => (
-          <button onClick={() => { toast.dismiss(t.id); router.push(`/admin/orders?o=${o.id}`); }} className="flex items-center gap-3 rounded-xl border border-ink bg-white px-4 py-3 text-left shadow-[4px_4px_0_#731eff]">
+          <button onClick={() => { toast.dismiss(t.id); router.push(`/admin/orders?o=${o.id}`); }} className="flex items-center gap-3 rounded-xl border border-ink bg-white px-4 py-3 text-left shadow-[4px_4px_0_#1d4fc4]">
             <span className="grid h-10 w-10 place-items-center rounded-lg bg-blue text-white"><ReceiptText className="h-5 w-5" /></span>
             <span><span className="block text-sm font-medium">New order {o.order_no}</span><span className="block text-xs text-ink-3">{o.customer_name || "Customer"} · {money(o.total)}</span></span>
           </button>

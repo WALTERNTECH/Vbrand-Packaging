@@ -52,7 +52,7 @@ export default function Providers({ children }: { children: ReactNode }) {
         position="top-center"
         toastOptions={{
           duration: 3800,
-          style: { borderRadius: 10, background: "#191919", color: "#fff", fontWeight: 500, fontSize: 14, padding: "12px 16px", border: "1px solid #191919", boxShadow: "3px 3px 0 #731eff" },
+          style: { borderRadius: 10, background: "#191919", color: "#fff", fontWeight: 500, fontSize: 14, padding: "12px 16px", border: "1px solid #191919", boxShadow: "3px 3px 0 #1d4fc4" },
           success: { iconTheme: { primary: "#f5b700", secondary: "#191919" } },
         }}
       />

@@ -44,7 +44,7 @@ export default function SiteFooter() {
     <footer className="relative overflow-hidden bg-[#111] text-white">
       {/* CMYK ink strip */}
       <div className="flex h-1.5" aria-hidden>
-        {["#00a6e2", "#e5007e", "#ffe500", "#731eff"].map((c) => <span key={c} className="flex-1" style={{ background: c }} />)}
+        {["#00a6e2", "#e5007e", "#ffe500", "#1d4fc4"].map((c) => <span key={c} className="flex-1" style={{ background: c }} />)}
       </div>
 
       {/* glows + dieline pattern */}
@@ -58,7 +58,7 @@ export default function SiteFooter() {
       <div className="relative overflow-hidden border-b border-white/10 py-4">
         <div className="vb-marquee flex w-max gap-10 whitespace-nowrap text-[15px] text-white/55">
           {[...MARQUEE, ...MARQUEE].map((m, i) => (
-            <span key={i} className="flex items-center gap-10">{m}<span className="h-1.5 w-1.5 rounded-full bg-[#731eff]" /></span>
+            <span key={i} className="flex items-center gap-10">{m}<span className="h-1.5 w-1.5 rounded-full bg-[#1d4fc4]" /></span>
           ))}
         </div>
       </div>

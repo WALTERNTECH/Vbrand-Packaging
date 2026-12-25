@@ -122,15 +122,15 @@ a.card-pop:hover, button.card-pop:hover { transform: translateY(-4px); box-shado
 .group:hover .arrow-box { background: #191919; color: #fff; border-color: #191919; }
 
 /* ---------- Backgrounds ---------- */
-.bg-hero { background: linear-gradient(180deg, #f8f2ff 0%, rgba(248,242,255,0) 100%); }
-.bg-lilac-band { background: #f8f5ff; }
+.bg-hero { background: linear-gradient(180deg, #e8eefe 0%, rgba(232,238,254,0) 100%); }
+.bg-lilac-band { background: #f1f5ff; }
 /* Perspective floor grid behind the hero and the closing call to action */
 .grid-floor { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
 .grid-floor::before {
   content: ""; position: absolute; left: -50%; right: -50%; top: -10%; height: 170%;
   background-image:
-    linear-gradient(to right, rgba(115,30,255,.10) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(115,30,255,.10) 1px, transparent 1px);
+    linear-gradient(to right, rgba(29,79,196,.10) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(29,79,196,.10) 1px, transparent 1px);
   background-size: 72px 72px;
   transform: perspective(520px) rotateX(58deg);
   transform-origin: 50% 0;
@@ -166,7 +166,7 @@ a.card-pop:hover, button.card-pop:hover { transform: translateY(-4px); box-shado
   font-size: 16px; color: var(--color-ink); outline: none;
   transition: border-color .15s, box-shadow .15s;
 }
-.input:focus { border-color: #191919; box-shadow: 0 0 0 3px rgba(115,30,255,.14); }
+.input:focus { border-color: #191919; box-shadow: 0 0 0 3px rgba(29,79,196,.14); }
 .input::placeholder { color: #a3a1aa; }
 textarea.input { min-height: 96px; resize: vertical; }
 select.input { appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%23333' stroke-width='1.8' fill='none' stroke-linecap='round'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 14px center; padding-right: 2.4rem; }
@@ -256,3 +256,7 @@ html { scroll-behavior: smooth; }
 @keyframes hero-beam{0%{transform:translateX(-25%)}100%{transform:translateX(25%)}}
 @keyframes hero-glow{0%{opacity:.5}100%{opacity:1}}
 @media (prefers-reduced-motion:reduce){.hero-air *,.hero-air::before,.hero-air::after{animation:none}}
+
+/* The loading screen leaves on its own, so a slow connection never hides a page that is already there */
+.splash{animation:splash-out .5s ease 2.5s forwards}
+@keyframes splash-out{to{opacity:0;visibility:hidden}}

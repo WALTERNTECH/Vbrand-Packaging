@@ -39,7 +39,7 @@ function CodeBoxes({ value, onChange, onDone }: { value: string; onChange: (v: s
         <input key={i} ref={(el) => { refs.current[i] = el; }} value={value[i] || ""} inputMode="numeric" autoComplete={i === 0 ? "one-time-code" : "off"} maxLength={6} aria-label={`Digit ${i + 1}`}
           onChange={(e) => put(i, e.target.value)}
           onKeyDown={(e) => { if (e.key === "Backspace" && !value[i] && i > 0) refs.current[i - 1]?.focus(); }}
-          className="h-14 w-full min-w-0 rounded-xl border border-ink bg-white text-center text-[24px] font-semibold tabular shadow-[2px_2px_0_#191919] outline-none transition focus:-translate-y-0.5 focus:shadow-[3px_3px_0_#731eff]" />
+          className="h-14 w-full min-w-0 rounded-xl border border-ink bg-white text-center text-[24px] font-semibold tabular shadow-[2px_2px_0_#191919] outline-none transition focus:-translate-y-0.5 focus:shadow-[3px_3px_0_#1d4fc4]" />
       ))}
     </div>
   );
