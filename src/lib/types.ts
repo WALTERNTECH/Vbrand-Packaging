@@ -53,6 +53,25 @@ export type Settings = {
   /** false: the site shows "Get a Custom Quote" instead of prices */
   show_prices?: boolean;
   google_review_url?: string | null;
+  business_type?: string | null;
+  /** The email printed on documents and shown on the site. Replies to automatic emails go to support_email. */
+  public_email?: string | null;
+  website?: string | null;
+  logo_url?: string | null;
+  vat_rate?: number;
+  tot_rate?: number;
+  /** Month the financial year starts, 1 to 12. */
+  fy_start?: number;
+  default_location?: string | null;
+  auto_numbers?: boolean;
+  auto_deduct?: boolean;
+  low_stock_alerts?: boolean;
+  notifications_on?: boolean;
+  /** Extra words at the bottom of quotations, invoices and delivery notes. */
+  doc_notes?: Partial<Record<"quotation" | "invoice" | "delivery", string>>;
+  last_backup_at?: string | null;
+  wa_enabled?: boolean;
+  wa_phone_number_id?: string | null;
   adobe_express_client_id?: string | null;
   imgly_license_key?: string | null;
   polotno_api_key?: string | null;
@@ -109,6 +128,8 @@ export type OrderItem = { product_id: string | null; name: string; size: string 
 export type Order = {
   id: string;
   order_no: string;
+  /** Each document's own number, given by the database when that document first exists. */
+  qt_no?: string | null; po_no?: string | null; dn_no?: string | null; inv_no?: string | null;
   user_id: string | null;
   kind: OrderKind;
   design_id: string | null;

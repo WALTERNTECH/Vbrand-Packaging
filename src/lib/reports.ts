@@ -1,4 +1,5 @@
 import { num } from "./format";
+import { useApp } from "./store";
 import { dayOf, daysLeft, dueOf, invNo, isInvoiced, isoDay, isOrder, itemsOf, owing, poNo, quoteState, shortDate, type ProductInfo } from "./ops";
 import { regionOf, REGIONS } from "./routes";
 import type { Order, OrderStatus, Product } from "./types";
@@ -39,10 +40,13 @@ const sum = <T,>(l: T[], f: (x: T) => number) => l.reduce((a, x) => a + f(x), 0)
 export const custOf = (o: Order) => o.business_name || o.customer_name || "Customer";
 const day = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
 
+/** The first month of the financial year (0 = January), and the year a date belongs to. */
+export const fyMonth = () => (Number(useApp.getState().settings.fy_start) || 1) - 1;
+export const fyOf = (d: Date) => d.getFullYear() - (d.getMonth() < fyMonth() ? 1 : 0);
 export const PRESETS = ["This Month", "Last Month", "This Quarter", "Last Quarter", "This Year", "Last Year"] as const;
 export function preset(p: (typeof PRESETS)[number], now = new Date()): Span {
-  const y = now.getFullYear(), m = now.getMonth(), q = Math.floor(m / 3) * 3, M = (a: number, n: number) => ({ from: new Date(y, a, 1), to: new Date(y, a + n, 0) });
-  return { "This Month": M(m, 1), "Last Month": M(m - 1, 1), "This Quarter": M(q, 3), "Last Quarter": M(q - 3, 3), "This Year": M(0, 12), "Last Year": { from: new Date(y - 1, 0, 1), to: new Date(y - 1, 11, 31) } }[p];
+  const y = now.getFullYear(), m = now.getMonth(), q = Math.floor(m / 3) * 3, f = fyMonth(), fy = fyOf(now), M = (a: number, n: number) => ({ from: new Date(y, a, 1), to: new Date(y, a + n, 0) });
+  return { "This Month": M(m, 1), "Last Month": M(m - 1, 1), "This Quarter": M(q, 3), "Last Quarter": M(q - 3, 3), "This Year": { from: new Date(fy, f, 1), to: new Date(fy, f + 12, 0) }, "Last Year": { from: new Date(fy - 1, f, 1), to: new Date(fy, f, 0) } }[p];
 }
 /** The same length of time just before, for the green and red arrows. */
 export function before(s: Span): Span {
@@ -137,7 +141,7 @@ export function buildReport(b: Books, type: RType, s: Span, group: string, only:
     return { lines: top, head: [group, "Deliveries", "Delivered", "On time", "Late", "Failed", "On time %"], rows: bucket(l, key, months || (group === "Region" ? [...REGIONS] : undefined)).map(([k, x]) => { const e = x.filter((d) => d.end), ok = e.filter((d) => d.ok).length, bad = x.filter((d) => d.failed).length; return [k, x.length, e.length, ok, e.length - ok, bad, e.length + bad ? `${Math.round((ok / (e.length + bad)) * 100)}%` : "-"]; }), totals: [], counts: [1, 2, 3, 4, 5] };
   }
   if (type === "financial") {
-    const inv = sold(b, s), ex = b.exps.filter((e) => inSpan(dayOf(e.spent_on), s)), S = sum(inv, (o) => Number(o.total)), V = sum(inv, (o) => Number(o.vat || 0)), E = sum(ex, (e) => e.amount), totals: [string, number][] = [["Total sales", S], ["VAT", V], ["Total expenses", E], ["Net profit", S - V - E]];
+    const inv = sold(b, s), ex = b.exps.filter((e) => inSpan(dayOf(e.spent_on), s)), S = sum(inv, (o) => Number(o.total)), V = sum(inv, (o) => Number(o.vat || 0)), E = sum(ex, (e) => e.amount), R = Number(useApp.getState().settings.tot_rate || 0), X = Math.round((S - V) * R) / 100, totals: [string, number][] = [["Total sales", S], ["VAT", V], ["Total expenses", E], ["Net profit", S - V - E], ...(R ? [[`Turnover tax (${R}%)`, X], ["Profit after turnover tax", S - V - E - X]] as [string, number][] : [])];
     if (group === "Expense Category") return { lines: top, head: [group, "Entries", `Amount (${cur})`, `Paid (${cur})`, `Owed (${cur})`], rows: big(bucket(ex, (e) => e.category).map(([k, x]) => [k, x.length, sum(x, (e) => e.amount), sum(x, (e) => e.paid), sum(x, (e) => e.amount - e.paid)]), 2), totals, counts: [1] };
     return { lines: top, head: ["Month", "Sales", "VAT", "Expenses", "Net profit", "Received"], rows: monthsIn(s).map((m) => { const o = inv.filter((x) => monthKey(x.created_at) === m), a = sum(o, (x) => Number(x.total)), v = sum(o, (x) => Number(x.vat || 0)), e = sum(ex.filter((x) => monthKey(dayOf(x.spent_on)) === m), (x) => x.amount); return [m, a, v, e, a - v - e, sum(b.pays.filter((p) => inSpan(p.created_at, s) && monthKey(p.created_at) === m), (p) => Number(p.amount))]; }), totals, counts: [] };
   }

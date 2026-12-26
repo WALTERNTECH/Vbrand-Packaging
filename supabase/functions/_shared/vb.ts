@@ -72,7 +72,7 @@ export function layout(opts: { title: string; intro: string; body?: string; cta?
   return `<!doctype html><html><body style="margin:0;background:#eef2fb;font-family:Fira Sans,Segoe UI,Arial,sans-serif;color:#0b1d45">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#eef2fb;padding:32px 12px"><tr><td align="center">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:16px;overflow:hidden;border:1px solid #e6e9f2">
-<tr><td style="background:#ffffff;padding:18px 28px;border-bottom:4px solid #fec300"><img src="https://vbrand-packaging.vercel.app/media/brand/logo.png" alt="VBrand Packaging" height="52" style="display:block;height:52px;width:auto"></td></tr>
+<tr><td style="background:#ffffff;padding:18px 28px;border-bottom:4px solid #fec300"><img src="https://vbrand-packaging-flame.vercel.app/media/brand/logo.png" alt="VBrand Packaging" height="52" style="display:block;height:52px;width:auto"></td></tr>
 <tr><td style="background:#012056;height:6px;font-size:0;line-height:0">&nbsp;</td></tr>
 <tr><td style="padding:30px 28px 8px">
   <h1 style="margin:0 0 10px;font-size:22px;line-height:1.3;color:#0b1530">${esc(opts.title)}</h1>

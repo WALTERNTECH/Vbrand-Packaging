@@ -10,7 +10,7 @@ const GUIDE = [
   ["Record a payment", "Accounting → Record Payment. The invoice balance updates on its own.", "/admin/accounting"],
   ["Add an expense", "Accounting → Add Expense.", "/admin/accounting"],
   ["Change stock", "Products → the pencil sets finished stock. Inventory holds film, ink and other materials.", "/admin/inventory"],
-  ["Add a staff login", "Settings → Team & logins.", "/admin/settings?tab=team"],
+  ["Add a staff login", "Settings → Users & Roles.", "/admin/settings?tab=users"],
 ];
 export default function HelpSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   return (

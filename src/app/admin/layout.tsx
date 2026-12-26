@@ -88,7 +88,7 @@ function SignIn() {
         <label className="block"><span className="field-label">Password</span><PasswordInput value={password} onChange={setPassword} /></label>
         <button className="btn btn-primary btn-lg w-full" disabled={busy}>{busy ? <Spinner /> : <KeyRound className="h-5 w-5" />} Sign in</button>
       </form>
-      <p className="mt-5 text-[13px] text-ink-3">Forgot your password? Ask the owner to issue you a new login under Settings → Team & logins.</p>
+      <p className="mt-5 text-[13px] text-ink-3">Forgot your password? Ask the owner to issue you a new login under Settings → Users & Roles.</p>
       <Link href="/" className="mt-5 block text-center text-sm text-ink-3 hover:text-ink">← Back to the site</Link>
     </AuthFrame>
   );
@@ -169,6 +169,8 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
   const [bell, setBell] = useState(false);
   const [help, setHelp] = useState(false);
   const orders = useAdmin((s) => s.orders);
+  const lowOn = useApp((s) => s.settings.low_stock_alerts !== false);
+  const [low, setLow] = useState(0);
   const accRef = useRef<HTMLDivElement>(null);
   const uid = session?.user.id;
 
@@ -213,6 +215,13 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
     return () => { supabase.removeChannel(ch); };
   }, [isAdmin, router]);
 
+  // Dark mode is a choice on this device, and only for the staff pages.
+  useEffect(() => { const h = document.documentElement; h.classList.toggle("vb-dark", !!uid && isAdmin && localStorage.getItem("vb-dark") === "1"); return () => h.classList.remove("vb-dark"); }, [uid, isAdmin]);
+  useEffect(() => {
+    if (!isAdmin || !lowOn) { setLow(0); return; }
+    supabase.from("vb_stock").select("quantity, reserved, reorder_at").then(({ data }) => setLow((data || []).filter((i) => Number(i.reorder_at) > 0 && Number(i.quantity) - Number(i.reserved) <= Number(i.reorder_at)).length));
+  }, [isAdmin, lowOn, path]);
+
   if (!booted) return null;
   if (!session) return <SignIn />;
   if (!isAdmin && profile?.id !== session.user.id) return <div className="bg-dots grid min-h-dvh place-items-center"><Spinner className="h-6 w-6 text-blue" /></div>;
@@ -227,6 +236,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
     { label: "Quotes to price", n: badge["/admin/quotations"], href: "/admin/quotations" },
     { label: "M-Pesa payments to verify", n: count((o) => o.payment_status === "pending" && o.payment_method === "mpesa_manual"), href: "/admin/accounting" },
     { label: "Artwork to check", n: count((o) => o.status === "artwork_review"), href: "/admin/board" },
+    { label: "Stock items running low", n: low, href: "/admin/inventory" },
     { label: "Orders ready to send", n: badge["/admin/deliveries"], href: "/admin/deliveries" },
   ].filter((a) => a.n > 0);
   const waiting = alerts.reduce((a, x) => a + x.n, 0);
@@ -259,7 +269,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
       {menu && (
         <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal aria-label="Menu">
           <button className="absolute inset-0 bg-black/50" onClick={() => setMenu(false)} aria-label="Close menu" />
-          <motion.div initial={{ x: -300 }} animate={{ x: 0 }} transition={{ type: "spring", damping: 28, stiffness: 300 }} className="absolute inset-y-0 left-0 flex w-[272px] flex-col overflow-y-auto overflow-x-hidden bg-[#012056] px-2.5 py-4">
+          <motion.div initial={{ x: -300 }} animate={{ x: 0 }} transition={{ type: "spring", damping: 28, stiffness: 300 }} className="absolute inset-y-0 left-0 vb-keep flex w-[272px] flex-col overflow-y-auto overflow-x-hidden bg-[#012056] px-2.5 py-4">
             <div className="mb-3 flex items-start justify-between px-2"><AdminLogo /><button className="grid h-10 w-10 place-items-center rounded-lg text-white hover:bg-white/10" onClick={() => setMenu(false)} aria-label="Close menu"><X className="h-5 w-5" /></button></div>
             {nav}
             {support}
@@ -271,14 +281,14 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
         <svg aria-hidden viewBox="0 0 520 90" preserveAspectRatio="none" className="pointer-events-none absolute bottom-0 right-0 h-[64px] w-[min(520px,70%)]"><path d="M0 90C190 84 380 52 520 0V90z" fill="#ff9a0a" /><path d="M70 90C240 86 400 62 520 24V90z" fill="#0b3fae" /></svg>
         {/* Phone: the bar sticks and the title scrolls. Computer: title, bell and account share one row. */}
         <header className="contents lg:sticky lg:top-0 lg:z-40 lg:flex lg:items-center lg:gap-2 lg:bg-white lg:px-3 lg:py-2 lg:shadow-[0_6px_18px_-14px_rgba(1,32,86,.6)]">
-          <div className="sticky top-0 z-40 flex h-14 items-center gap-2 bg-[#012056] px-3 text-white lg:static lg:order-2 lg:ml-auto lg:h-auto lg:shrink-0 lg:bg-transparent lg:px-0 lg:text-[#0b1d45]">
+          <div className="vb-bar sticky top-0 z-40 flex h-14 items-center gap-2 bg-[#012056] px-3 text-white lg:static lg:order-2 lg:ml-auto lg:h-auto lg:shrink-0 lg:bg-transparent lg:px-0 lg:text-[#0b1d45]">
             <button className="grid h-10 w-10 place-items-center rounded-lg hover:bg-white/10 lg:hidden" onClick={() => setMenu(true)} aria-label="Open menu"><Menu className="h-6 w-6" /></button>
             <Link href="/admin" className="lg:hidden [&_img]:w-[104px]"><AdminLogo /></Link>
             <div className="ml-auto flex items-center gap-1.5" ref={accRef}>
               <div className="relative">
                 <button onClick={() => { setBell(!bell); setAccount(false); }} className="relative grid h-10 w-10 place-items-center rounded-lg hover:bg-white/10 lg:hover:bg-mist" aria-expanded={bell} aria-label={`Alerts: ${waiting}`}><Bell className="h-6 w-6" />{waiting > 0 && <span className="absolute right-1.5 top-1.5 h-3 w-3 rounded-full bg-[#e4283c] ring-2 ring-[#012056] lg:ring-white" />}</button>
                 {bell && (
-                  <motion.div initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} className="absolute right-0 z-50 mt-2 w-[270px] overflow-hidden rounded-xl bg-white text-[#0b1d45] shadow-[0_18px_40px_-12px_rgba(1,32,86,.55)] ring-1 ring-line max-lg:-right-11">
+                  <motion.div initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} className="vb-drop absolute right-0 z-50 mt-2 w-[270px] overflow-hidden rounded-xl bg-white text-[#0b1d45] shadow-[0_18px_40px_-12px_rgba(1,32,86,.55)] ring-1 ring-line max-lg:-right-11">
                     <div className="border-b border-line px-4 py-3 font-bold">Waiting for you</div>
                     {alerts.length ? alerts.map((a) => <Link key={a.label} href={a.href} className="flex items-center justify-between gap-3 px-4 py-3 text-sm hover:bg-mist">{a.label}<b className="rounded-full bg-[#fec300] px-2 py-0.5 text-[13px] tabular">{a.n}</b></Link>) : <p className="px-4 py-5 text-sm text-ink-3">Nothing waiting.</p>}
                   </motion.div>
@@ -290,10 +300,10 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
                   <span className="hidden max-w-[150px] truncate text-[14.5px] font-semibold xl:block">{name}</span><ChevronDown className="hidden h-4 w-4 lg:block" />
                 </button>
                 {account && (
-                  <motion.div initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} className="absolute right-0 z-50 mt-2 w-64 overflow-hidden rounded-xl bg-white text-[#0b1d45] shadow-[0_18px_40px_-12px_rgba(1,32,86,.55)] ring-1 ring-line">
+                  <motion.div initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} className="vb-drop absolute right-0 z-50 mt-2 w-64 overflow-hidden rounded-xl bg-white text-[#0b1d45] shadow-[0_18px_40px_-12px_rgba(1,32,86,.55)] ring-1 ring-line">
                     <div className="border-b border-line px-4 py-3"><div className="truncate font-bold">{name}</div><div className="truncate text-xs text-ink-3">{session.user.email} · {me.role}</div><div className="mt-1 flex items-center gap-1.5 text-xs text-ink-3"><span className={`h-2 w-2 rounded-full ${live ? "bg-[#1fa85a]" : "bg-[#c3cce0]"}`} />{live ? "Live updates on" : "Connecting…"}</div></div>
                     <Link href="/admin/profile" className="flex items-center gap-2.5 px-4 py-3 text-sm hover:bg-mist"><UserRound className="h-4 w-4" /> My profile & password</Link>
-                    <Link href="/admin/settings?tab=team" className="flex items-center gap-2.5 px-4 py-3 text-sm hover:bg-mist"><Users className="h-4 w-4" /> Team & logins</Link>
+                    <Link href="/admin/settings?tab=users" className="flex items-center gap-2.5 px-4 py-3 text-sm hover:bg-mist"><Users className="h-4 w-4" /> Users & roles</Link>
                     <div className="border-t border-line">{MORE.map((n) => <Link key={n.href} href={n.href} className="flex items-center gap-2.5 px-4 py-2.5 text-sm hover:bg-mist"><n.icon className="h-4 w-4" /> {n.label}</Link>)}<Link href="/" target="_blank" className="flex items-center gap-2.5 px-4 py-2.5 text-sm hover:bg-mist"><ExternalLink className="h-4 w-4" /> View website</Link></div>
                     <button onClick={() => supabase.auth.signOut()} className="flex w-full items-center gap-2.5 border-t border-line px-4 py-3 text-left text-sm text-bad hover:bg-bad/5"><LogOut className="h-4 w-4" /> Sign out</button>
                   </motion.div>

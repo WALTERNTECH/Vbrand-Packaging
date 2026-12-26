@@ -1,6 +1,7 @@
 import type { LucideIcon } from "lucide-react";
 import { Check, CircleCheck, CirclePlus, Hourglass, Package, Settings, Truck, X } from "lucide-react";
 import { STATUS_LABEL } from "./format";
+import { useApp } from "./store";
 import type { Order, OrderEvent, OrderItem, OrderStatus, Product } from "./types";
 
 /* How the admin talks about an order, in the client's own words (his designs, 26 Dec 2026). */
@@ -18,6 +19,8 @@ export const SHELVES = [
   { name: "Tags & Labels", img: "/media/admin/cat-tags.webp", chip: "bg-[#ffe59a] text-[#5c4300]" },
   { name: "3D Prints", img: "/media/admin/cat-prints3d.webp", chip: "bg-[#d2f4d6] text-[#14532d]" },
 ];
+/** Factories, from the client's Manufacturing picture. */
+export const PLANTS = ["Nairobi Factory (Flexo Plant)", "Nairobi Factory (Digital Plant)", "Thika Factory (Lamination Plant)", "Nairobi Factory (Converting Plant)", "Limuru Factory (Sack Plant)"];
 export const POINTS = ["Nairobi – Flexo", "Nairobi – Die-Cut", "Nairobi – Digital", "Nairobi – Lamination", "Nairobi – Labels"];
 
 export type StageKey = "new" | "production" | "packaging" | "ready" | "out" | "done" | "cancelled";
@@ -84,13 +87,17 @@ export function stockState(p: Product, i: ProductInfo | undefined, making: boole
 const MAKING: StockState = { key: "making", label: "In Production", chip: "bg-[#ffe59a] text-[#5c4300]" };
 
 /* ---------- quotations, invoices and production orders ---------- */
-export const VAT_RATE = 16;
+const conf = () => useApp.getState().settings;
+/** The VAT rate for new documents, from Settings. */
+export const vatNow = () => Number(conf().vat_rate ?? 16);
+/** The rate an order was charged at, so older documents keep theirs when the setting changes. */
+export const vatOf = (o: Order) => { const v = Number(o.vat || 0), net = Number(o.total) - v; return v > 0 && net > 0 ? Math.round((v / net) * 1000) / 10 : vatNow(); };
 export const itemsOf = (o: Order): OrderItem[] => (o.items?.length ? o.items : [{ product_id: o.product_id, name: o.product_name || STATUS_LABEL[o.status], size: o.size, material: o.material, quantity: o.quantity, unit_price: Number(o.unit_price), total: Number(o.subtotal || (o.unit_price ? o.total : 0)) }]);
 const tail = (o: Order) => o.order_no.replace(/^\D+/, "");
-export const qtNo = (o: Order) => `QT-${tail(o)}`;
-export const poNo = (o: Order) => `PO-${tail(o)}`;
-export const dnNo = (o: Order) => `DN-${tail(o)}`;
-export const invNo = (o: Order) => `INV-${tail(o)}`;
+export const qtNo = (o: Order) => o.qt_no || `QT-${tail(o)}`;
+export const poNo = (o: Order) => o.po_no || `PO-${tail(o)}`;
+export const dnNo = (o: Order) => o.dn_no || `DN-${tail(o)}`;
+export const invNo = (o: Order) => o.inv_no || `INV-${tail(o)}`;
 export const dayOf = (s: string) => { const [y, m, d] = s.slice(0, 10).split("-").map(Number); return new Date(y, m - 1, d); };
 export const isoDay = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
@@ -123,13 +130,13 @@ async function letterhead(title: string, ref: string): Promise<Pdf> {
   const { jsPDF } = await import("jspdf");
   const pdf = new jsPDF({ unit: "pt", format: "a4", compress: true });
   pdf.setFillColor(1, 32, 86); pdf.rect(0, 0, 595, 92, "F"); pdf.setFillColor(253, 161, 0); pdf.rect(0, 92, 595, 5, "F");
-  pdf.setTextColor(255); pdf.setFont("helvetica", "bold"); pdf.setFontSize(22); pdf.text("VBrand Packaging", 40, 44);
+  pdf.setTextColor(255); pdf.setFont("helvetica", "bold"); pdf.setFontSize(22); pdf.text(pdf.splitTextToSize(plain(conf().business_name) || "VBrand Packaging", 330)[0], 40, 44);
   pdf.setFont("helvetica", "normal"); pdf.setFontSize(10); pdf.text("Packaging that makes lasting impressions", 40, 62);
   pdf.setFont("helvetica", "bold"); pdf.setFontSize(15); pdf.text(title.toUpperCase(), 555, 40, { align: "right" }); pdf.setFontSize(12); pdf.text(plain(ref), 555, 58, { align: "right" });
   pdf.setTextColor(11, 29, 69);
   return pdf;
 }
-const foot = (pdf: Pdf) => { const n = pdf.getNumberOfPages(); for (let i = 1; i <= n; i++) { pdf.setPage(i); pdf.setFont("helvetica", "normal"); pdf.setFontSize(9); pdf.setTextColor(100, 112, 143); pdf.text("0714 596 596   |   sales@vbrand.co.ke   |   Nairobi, Kenya", 297, 810, { align: "center" }); if (n > 1) pdf.text(`${i} / ${n}`, 555, 810, { align: "right" }); } return pdf; };
+const foot = (pdf: Pdf) => { const n = pdf.getNumberOfPages(); for (let i = 1; i <= n; i++) { pdf.setPage(i); pdf.setFont("helvetica", "normal"); pdf.setFontSize(9); pdf.setTextColor(100, 112, 143); pdf.text(plain([conf().phone || "0714 596 596", conf().public_email, conf().address, conf().website].filter(Boolean).join("   |   ")), 297, 810, { align: "center" }); if (n > 1) pdf.text(`${i} / ${n}`, 555, 810, { align: "right" }); } return pdf; };
 
 export type SheetKind = "order" | "quotation" | "invoice" | "delivery";
 /** The page a customer gets: a quotation, an invoice, or the order sheet for the factory. */
@@ -157,7 +164,10 @@ export async function orderSheet(o: Order, products: Product[] | null, cur: stri
     pdf.setDrawColor(210, 219, 238); pdf.line(L, y, R, y); y += 20;
   }
   if (y > 660) { pdf.addPage(); y = 60; }
+  const extra = kind === "order" ? "" : conf().doc_notes?.[kind]?.trim();
+  const say = (h: string, t: string, n: number) => { const l: string[] = t.split("\n").flatMap((x) => pdf.splitTextToSize(plain(x), R - L) as string[]).slice(0, n); y += 10; if (y + l.length * 12 > 780) { pdf.addPage(); y = 60; } pdf.setFontSize(9); pdf.setTextColor(100, 112, 143); pdf.setFont("helvetica", "normal"); pdf.text(h, L, y); pdf.setTextColor(11, 29, 69); pdf.setFontSize(10); pdf.text(l, L, y + 14); y += 14 + l.length * 12; };
   if (dn) {
+    if (extra) say("Please note", extra, 8);
     y = Math.max(y + 20, 560); pdf.setTextColor(11, 29, 69); pdf.setFontSize(11);
     for (const [a, x] of [["Delivered by", L], ["Received by", 320]] as [string, number][]) { pdf.setFont("helvetica", "bold"); pdf.text(a, x, y); pdf.setFont("helvetica", "normal"); ["Name", "Signature", "Date"].forEach((t, i) => { const yy = y + 34 + i * 34; pdf.text(t, x, yy); pdf.setDrawColor(120, 135, 170); pdf.line(x + 60, yy + 2, x + 220, yy + 2); }); }
     return foot(pdf);
@@ -166,10 +176,11 @@ export async function orderSheet(o: Order, products: Product[] | null, cur: stri
   const vat = Number(o.vat || 0);
   if (vat || Number(o.design_fee)) sum("Subtotal", cash(Number(o.total) - vat - Number(o.design_fee || 0)));
   if (Number(o.design_fee)) sum("Design", cash(o.design_fee));
-  if (vat) sum(`VAT (${VAT_RATE}%)`, cash(vat));
+  if (vat) sum(`VAT (${vatOf(o)}%)`, cash(vat));
   sum("Total", `${cur} ${cash(o.total)}`, true);
   if (kind !== "quotation") { sum("Paid", cash(o.amount_paid)); sum("Balance", cash(owing(o))); }
-  if (o.notes) { y += 10; pdf.setFontSize(9); pdf.setTextColor(100, 112, 143); pdf.setFont("helvetica", "normal"); pdf.text("Notes", L, y); pdf.setTextColor(11, 29, 69); pdf.setFontSize(10); pdf.text(pdf.splitTextToSize(plain(o.notes), R - L).slice(0, 8), L, y + 14); }
+  if (o.notes) say("Notes", o.notes, 8);
+  if (extra) say(kind === "invoice" ? "How to pay" : "Terms", extra, 10);
   return foot(pdf);
 }
 

@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { Loader2, X } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
+import { useApp } from "@/lib/store";
 
 export function Spinner({ className = "h-4 w-4" }: { className?: string }) {
   return <Loader2 className={`animate-spin ${className}`} aria-hidden />;
@@ -86,9 +87,10 @@ export function Sheet({
 }
 
 export function Logo({ compact = false, light = false }: { compact?: boolean; light?: boolean }) {
+  const own = useApp((s) => s.settings.logo_url);
   return (
     <span className={`inline-flex items-center ${light ? "rounded-lg bg-white px-2 py-1" : ""}`} aria-label="VBrand Packaging">
-      <img src="/media/brand/logo-2.webp" alt="VBrand Packaging" width={727} height={240} className={compact ? "h-8 w-auto" : "h-10 w-auto lg:h-11"} />
+      <img src={own || "/media/brand/logo-2.webp"} alt="VBrand Packaging" width={727} height={240} className={compact ? "h-8 w-auto object-contain" : "h-10 w-auto object-contain lg:h-11"} />
     </span>
   );
 }

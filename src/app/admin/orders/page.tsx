@@ -7,7 +7,7 @@ import { toCSV, useAdmin } from "@/lib/adminStore";
 import { useApp } from "@/lib/store";
 import { notify, supabase } from "@/lib/supabase";
 import { flowFor, num, STATUS_LABEL } from "@/lib/format";
-import { isOrder, itemsOf, dueOf, dueText, isLate, orderSheet, printOrder, progressOf, shortDate, STAGE, stageOf, stepsOf, type StageKey } from "@/lib/ops";
+import { isOrder, itemsOf, dueOf, dueText, isLate, orderSheet, printOrder, progressOf, shortDate, STAGE, stageOf, stepsOf, type StageKey, vatOf } from "@/lib/ops";
 import type { Order, OrderEvent } from "@/lib/types";
 import { Act, CARD, NavyTable, PageHead, Pager, Stats, Tab, TD, Thumb, TopSearch, toPrice } from "@/components/admin/ui";
 import OrderDrawer from "@/components/admin/OrderDrawer";
@@ -52,7 +52,7 @@ function Details({ o, onEdit }: { o: Order; onEdit: () => void }) {
         <h3 className="mb-1.5 flex items-center gap-2 text-[15px] font-bold"><Box className="h-4 w-4" /> Products</h3>
         <table className="w-full text-[13.5px] ring-1 ring-line"><thead className="bg-[#012056] text-white"><tr>{["#", "Product", "Qty", "Unit Price", `Total (${cur})`].map((h, i) => <th key={h} className={`px-1.5 py-1.5 font-semibold ${i > 1 ? "text-right" : "text-left"}`}>{h}</th>)}</tr></thead>
           <tbody>{itemsOf(o).map((it, i) => <tr key={i} className="border-t border-line align-top"><td className="px-1.5 py-1.5">{i + 1}</td><td className="px-1.5 py-1.5">{it.name}{(it.size || it.material) && <span className="block text-[12.5px] text-ink-3">{[it.size, it.material].filter(Boolean).join(" · ")}</span>}</td><td className="px-1.5 py-1.5 text-right tabular">{num(it.quantity)}</td><td className="px-1.5 py-1.5 text-right tabular">{Number(it.unit_price) ? Number(it.unit_price).toFixed(2) : "—"}</td><td className="px-1.5 py-1.5 text-right tabular">{Number(it.total) ? nice(it.total) : "—"}</td></tr>)}</tbody></table>
-        {Number(o.vat) > 0 && <div className="mt-1.5 flex justify-between px-2.5 text-[13px]"><span>VAT (16%)</span><span className="tabular">{nice(o.vat!)}</span></div>}
+        {Number(o.vat) > 0 && <div className="mt-1.5 flex justify-between px-2.5 text-[13px]"><span>VAT ({vatOf(o)}%)</span><span className="tabular">{nice(o.vat!)}</span></div>}
         <div className="mt-2 flex justify-between rounded-md bg-[#dbe5fb] px-2.5 py-1.5 text-[15px] font-bold"><span>Order Total</span><span className="tabular">{toPrice(o) ? "To price" : nice(o.total, cur)}</span></div>
         {Number(o.total) > 0 && <div className="mt-1.5 flex justify-between px-2.5 text-[13px] text-ink-2"><span>Paid {nice(o.amount_paid)}</span><span>Balance <b className="text-ink">{nice(Math.max(0, Number(o.total) - Number(o.amount_paid)))}</b></span></div>}
       </div>

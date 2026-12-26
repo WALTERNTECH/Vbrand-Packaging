@@ -8,7 +8,7 @@ import { useAdmin } from "@/lib/adminStore";
 import { useApp } from "@/lib/store";
 import { num, PRINT_FLOW, STATUS_LABEL } from "@/lib/format";
 import { loadClients, type Client } from "@/lib/clients";
-import { dayOf, daysLeft, dueOf, isoDay, isOrder, itemsOf, poNo, printOrder, progressOf, quoteState, saveCSV, shortDate } from "@/lib/ops";
+import { dayOf, daysLeft, dueOf, isoDay, isOrder, itemsOf, PLANTS, poNo, printOrder, progressOf, quoteState, saveCSV, shortDate } from "@/lib/ops";
 import type { Order, OrderStatus } from "@/lib/types";
 import { Field, Sheet, Spinner } from "@/components/ui";
 import { Act, More, NavyTable, PageHead, Pager, Panel, Stats, Tab, TD, Thumb, TopSearch } from "@/components/admin/ui";
@@ -35,7 +35,6 @@ const TYPES: { label: string; icon: LucideIcon; shelves: string[] }[] = [
   { label: "Laminates & Pouches", icon: Layers, shelves: ["Films & Laminates", "Pouches"] }, { label: "Boxes (Die-Cut)", icon: Package, shelves: ["Boxes (Die-Cut)"] },
   { label: "Labels & Stickers", icon: Tag, shelves: ["Labels & Stickers", "Tags & Labels"] }, { label: "Others", icon: Archive, shelves: [] },
 ];
-const PLANTS = ["Nairobi Factory (Flexo Plant)", "Nairobi Factory (Digital Plant)", "Thika Factory (Lamination Plant)", "Nairobi Factory (Converting Plant)", "Limuru Factory (Sack Plant)"];
 const POINT: Record<string, string> = { "Nairobi – Flexo": PLANTS[0], "Nairobi – Digital": PLANTS[1], "Nairobi – Lamination": "Nairobi Factory (Lamination Plant)", "Nairobi – Die-Cut": PLANTS[3], "Nairobi – Labels": "Nairobi Factory (Labels Plant)" };
 const LINES = ["Flexo Press (4C)", "Digital Press", "Lamination Line", "Lamination + Slitting", "Die-Cut / Sack Line"];
 const tint = (f: string) => (/digital/i.test(f) ? ["bg-[#fff0d6]", "text-[#ff9500]"] : /lamin/i.test(f) ? ["bg-[#f0e6ff]", "text-[#6d28d9]"] : /sack/i.test(f) ? ["bg-[#dcf7df]", "text-[#159a2c]"] : ["bg-[#e0ecff]", "text-[#1370f5]"]);
@@ -46,7 +45,7 @@ const Bar = ({ v, color, h = "h-2.5" }: { v: number; color: string; h?: string }
 
 export default function Manufacturing() {
   const router = useRouter();
-  const orders = useAdmin((s) => s.orders), products = useAdmin((s) => s.products), info = useAdmin((s) => s.info), upsert = useAdmin((s) => s.upsertOrder), cur = useApp((s) => s.settings.currency);
+  const orders = useAdmin((s) => s.orders), products = useAdmin((s) => s.products), info = useAdmin((s) => s.info), upsert = useAdmin((s) => s.upsertOrder), cur = useApp((s) => s.settings.currency), place = useApp((s) => s.settings.default_location) || "";
   const [clients, setClients] = useState<Client[]>([]);
   const [machines, setMachines] = useState<Machine[] | null>(null);
   const [checks, setChecks] = useState<Check[] | null>(null);
@@ -93,8 +92,8 @@ export default function Manufacturing() {
     const done = FINISHED.includes(o.status), due = dueOf(o, products), end = ended[o.id] || o.updated_at || o.created_at, start = o.start_date ? dayOf(o.start_date) : began[o.id] ? new Date(began[o.id]) : null;
     const key: Key = done ? "done" : daysLeft(due.date) < 0 ? "late" : WAITING.includes(o.status) ? "queue" : "run";
     const point = o.product_id ? info[o.product_id]?.production_point : null;
-    return { o, key, due, start, end: done ? new Date(end) : null, factory: o.factory || (point ? POINT[point] || point : "") };
-  }), [orders, products, info, began, ended]);
+    return { o, key, due, start, end: done ? new Date(end) : null, factory: o.factory || (point ? POINT[point] || point : place) };
+  }), [orders, products, info, began, ended, place]);
   const live = jobs.filter((j) => j.key !== "done"), fresh = jobs.filter((j) => j.key === "done" && j.end! >= month), shown = [...live, ...fresh];
   const n = (k: Key) => (k === "done" ? fresh.length : live.filter((j) => j.key === k).length), v = (x: number) => (orders ? num(x) : "…"), pct = (x: number) => (shown.length ? Math.round((x / shown.length) * 100) : 0);
   const on = (machines || []).filter((m) => m.state !== "off"), load0 = on.length ? Math.round(on.reduce((a, m) => a + m.utilization, 0) / on.length) : 0;

@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 
 /* Solid icons for the admin, as in the client's design. Same props as the line icons. */
@@ -30,3 +31,20 @@ export const Pie = solid("M11 2.050A10 10 0 1 0 21.950 13H11zM13 2.050V11h8.950A
 
 export const PlayDot = solid("M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM9.500 7.200v9.600l7.600-4.800z");
 export const FastLorry = solid("M1 7h6v1.700H1zM2.500 10.400H7v1.700H2.500zM1 13.800h6v1.700H1zM8.500 6H17v3h2.600L23 12.600V17h-1.400a2.300 2.300 0 0 1-4.600 0h-2.400a2.300 2.300 0 0 1-4.600 0H8.500zM17.800 10.500v2.300h3.500l-2.200-2.300zM12.400 15.900a1.100 1.100 0 1 0 0 2.200 1.100 1.100 0 0 0 0-2.200zM19.300 15.900a1.100 1.100 0 1 0 0 2.200 1.100 1.100 0 0 0 0-2.200z");
+
+/* Settings page, solid like the client's picture (26 Dec 2026). */
+const sol = (body: ReactNode) => {
+  const I = ({ className }: { className?: string }) => <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden>{body}</svg>;
+  return I as unknown as LucideIcon;
+};
+const cut = { fill: "none", stroke: "#fff", strokeWidth: 1.7, strokeLinecap: "round", strokeLinejoin: "round" } as const;
+export const Case = sol(<><path d="M9 6V4.6A1.6 1.6 0 0 1 10.6 3h2.8A1.6 1.6 0 0 1 15 4.6V6h-2V5h-2v1zM4 6h16a2 2 0 0 1 2 2v4.2a26 26 0 0 1-8 1.7V13h-4v.9a26 26 0 0 1-8-1.7V8a2 2 0 0 1 2-2z" /><path d="M2 13.8a28 28 0 0 0 8 1.7v1h4v-1a28 28 0 0 0 8-1.7V19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2z" /></>);
+export const Crate = sol(<><path d="M12 1.6 21 6.4v11L12 22.4 3 17.4v-11z" /><path d="M3.6 6.8 12 11.4l8.4-4.6M12 11.4v10.2M7.6 4.3l8.6 4.7v3.4" {...cut} strokeWidth={1.4} /></>);
+export const BellSolid = sol(<path d="M12 2a1.5 1.5 0 0 0-1.5 1.5v.6A6.5 6.5 0 0 0 5.5 10.5v4L3.6 17a.9.9 0 0 0 .7 1.5h15.4a.9.9 0 0 0 .7-1.5l-1.9-2.5v-4a6.5 6.5 0 0 0-5-6.4v-.6A1.5 1.5 0 0 0 12 2zm-2.6 17.6a2.7 2.7 0 0 0 5.2 0z" />);
+export const Shield = sol(<><path d="M12 1.8 20.5 5v6.2c0 5.2-3.5 9-8.5 11-5-2-8.5-5.8-8.5-11V5z" /><path d="m8.2 12 2.7 2.7 5-5.2" {...cut} strokeWidth={2.2} /></>);
+const cloud = <path d="M7 19.5a5 5 0 0 1-.7-9.95A6.2 6.2 0 0 1 18.2 8.7 5.4 5.4 0 0 1 17.4 19.5z" />;
+export const CloudUp = sol(<>{cloud}<path d="M12 17v-5.6m-2.6 2.4L12 11.2l2.6 2.6" {...cut} strokeWidth={2} /></>);
+export const CloudDown = sol(<>{cloud}<path d="M12 11v5.6m-2.6-2.4 2.6 2.6 2.6-2.6" {...cut} strokeWidth={2} /></>);
+export const Broom = sol(<><path d="M19.2 2.3a1.4 1.4 0 0 1 2.4 1.5l-4.4 7.1-2.4-1.5zM13.6 9.7l4.6 2.9-.9 1.9-5.4-3.4z" /><path d="m11 12.2 5.8 3.6c-.2 2.7-1.6 4.7-4 6.2l-1.6-1.6.3 2C7.9 22 4.900 20.700 2.500 18.400l2.700-.300-1.500-1.500c3.300-.400 5.700-1.800 7.300-4.400z" /></>);
+export const TrayUp = sol(<><path d="M12 2 6.500 7.800h3.700v6.700h3.600V7.800h3.700z" /><path d="M3 13.500h3.200V18h11.600v-4.500H21V19.500A1.700 1.700 0 0 1 19.300 21.200H4.700A1.700 1.700 0 0 1 3 19.500z" /></>);
+export const Stack = sol(<><ellipse cx="12" cy="4.900" rx="8" ry="3.100" /><path d="M4 7.400c1.500 1.500 4.500 2.200 8 2.200s6.500-.700 8-2.200v3.200c0 1.700-3.600 3.100-8 3.100s-8-1.400-8-3.100zM4 13c1.500 1.500 4.500 2.200 8 2.200s6.500-.700 8-2.200v3c0 1.700-3.600 3.100-8 3.100S4 17.700 4 16z" /><path d="M4 18.300c1.500 1.400 4.500 2 8 2s6.500-.600 8-2v.900c0 1.700-3.600 3-8 3s-8-1.300-8-3z" /></>);

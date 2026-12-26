@@ -3,7 +3,7 @@ import type { Product, Settings } from "./types";
 // Used only until the live catalogue loads from the database (or if the network is down).
 export const DEFAULT_SETTINGS: Settings = {
   business_name: "VBrand Packaging",
-  tagline: "Growing together. Printing the future.",
+  tagline: "Packaging that makes lasting impressions",
   phone: null,
   whatsapp: null,
   support_email: "vbrand.africa@gmail.com",
@@ -23,6 +23,10 @@ export const DEFAULT_SETTINGS: Settings = {
   manual_payment_enabled: true,
   manual_payment_instructions: "Pay via M-Pesa, then enter the M-Pesa confirmation code below. We verify within minutes.",
   site_url: null,
+  public_email: "sales@vbrand.co.ke",
+  vat_rate: 16,
+  tot_rate: 0,
+  fy_start: 1,
 };
 
 const p = (x: Partial<Product> & Pick<Product, "slug" | "name" | "category" | "mockup" | "unit_price" | "min_qty">): Product => ({

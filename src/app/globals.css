@@ -294,3 +294,17 @@ html { scroll-behavior: smooth; }
   .slim td button[aria-label]:hover, .slim td a[aria-label]:hover { background: #dbe5fb; }
   .slim .thumb { width: 36px; height: 34px; }
 }
+
+/* Dark mode for the staff pages: the page is turned dark, then pictures, the navy menu and navy bars are turned back. */
+html.vb-dark { background: #fff; filter: invert(1) hue-rotate(180deg); }
+html.vb-dark body { background: #f3f6fd; }
+.vb-dark .admin-narrow { background: #f3f6fd; }
+.vb-dark .bg-white, .vb-dark .input, .vb-dark .btn-out { background-color: #e3e9f5; }
+.vb-dark :is(img, video, canvas, iframe, aside, .vb-keep, thead, .btn-primary, [role="switch"], nav [aria-current="page"]) { filter: invert(1) hue-rotate(180deg); }
+.vb-dark :is(aside, .vb-keep, thead) :is(img, .btn-primary, nav [aria-current="page"]) { filter: none; }
+@media (max-width: 1023px) {
+  .vb-dark :is(.vb-bar, .vb-bar .vb-drop) { filter: invert(1) hue-rotate(180deg); }
+  .vb-dark .vb-bar img { filter: none; }
+}
+.vb-dark img[alt="Company logo"] { border-radius: 8px; background: #fff; padding: 6px; }
+@media print { html.vb-dark { filter: none; } }

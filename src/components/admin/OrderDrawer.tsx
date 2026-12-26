@@ -8,7 +8,7 @@ import { notify, supabase } from "@/lib/supabase";
 import { useAdmin } from "@/lib/adminStore";
 import { useApp } from "@/lib/store";
 import { dateTime, flowFor, KIND_LABEL, money, num, PAYMENT_LABEL, payTone, STATUS_LABEL, statusTone, waLink } from "@/lib/format";
-import { itemsOf, VAT_RATE } from "@/lib/ops";
+import { itemsOf, vatOf } from "@/lib/ops";
 import { balanceDue } from "@/lib/useOrder";
 import { downloadPDF, downloadPNG } from "@/lib/download";
 import { Badge, Field, Sheet, Spinner } from "../ui";
@@ -85,7 +85,7 @@ export default function OrderDrawer({ orderId, onClose }: { orderId: string | nu
   async function savePrice() {
     const total = Number(price.total), due = Number(price.due);
     if (!(total >= 0) || !(due >= 0) || due > total) return toast.error("Check the amounts: due now can't exceed the total");
-    const lines = itemsOf(o!), net = Number(o!.vat) ? total / (1 + VAT_RATE / 100) : total, goods = Math.round((net - Number(o!.design_fee || 0)) * 100) / 100, was = lines.reduce((a, i) => a + Number(i.total), 0);
+    const lines = itemsOf(o!), net = Number(o!.vat) ? total / (1 + vatOf(o!) / 100) : total, goods = Math.round((net - Number(o!.design_fee || 0)) * 100) / 100, was = lines.reduce((a, i) => a + Number(i.total), 0);
     if (o!.items && lines.length > 1 && !was) return toast.error("This one has several products. Price each from Quotations.");
     const items = o!.items?.map((i) => { const t = lines.length === 1 ? goods : Math.round(((Number(i.total) * goods) / was) * 100) / 100; return { ...i, total: t, unit_price: Math.round((t / i.quantity) * 1e4) / 1e4 }; });
     setBusy("price");
@@ -151,7 +151,7 @@ export default function OrderDrawer({ orderId, onClose }: { orderId: string | nu
             {itemsOf(o).length === 1 && o.quantity > 0 && <div><dt className="text-ink-3">Quantity</dt><dd className="font-semibold tabular">{num(o.quantity)} × {money(o.unit_price, settings.currency)}</dd></div>}
             {o.delivery_method && <div><dt className="text-ink-3">Delivery</dt><dd className="font-semibold">{o.delivery_method === "pickup" ? "Pick up" : o.delivery_location || "Delivery"}</dd></div>}
             {o.design_fee > 0 && <div><dt className="text-ink-3">Design fee</dt><dd className="font-semibold tabular">{money(o.design_fee, settings.currency)}</dd></div>}
-            {Number(o.vat) > 0 && <div><dt className="text-ink-3">VAT ({VAT_RATE}%)</dt><dd className="font-semibold tabular">{money(o.vat, settings.currency)}</dd></div>}
+            {Number(o.vat) > 0 && <div><dt className="text-ink-3">VAT ({vatOf(o)}%)</dt><dd className="font-semibold tabular">{money(o.vat, settings.currency)}</dd></div>}
             <div><dt className="text-ink-3">Total</dt><dd className="text-base font-extrabold tabular">{money(o.total, settings.currency)}</dd></div>
             <div><dt className="text-ink-3">Paid</dt><dd className="text-base font-extrabold tabular text-ok">{money(o.amount_paid, settings.currency)}</dd></div>
           </dl>

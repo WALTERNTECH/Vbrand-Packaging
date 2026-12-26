@@ -39,11 +39,19 @@ export const WaIcon = ({ className }: { className: string }) => (
   <svg viewBox="0 0 24 24" className={className} aria-hidden><path fill="currentColor" d="M12 2a10 10 0 00-8.6 15.1L2 22l5-1.3A10 10 0 1012 2zm0 18.2a8.2 8.2 0 01-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1112 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 01-3.3-2.9c-.2-.4.3-.4.8-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 00-.7.3 3 3 0 00-.9 2.2 5.2 5.2 0 001.1 2.7 11.8 11.8 0 004.5 4c1.7.7 2.3.8 3.2.6a2.7 2.7 0 001.8-1.3 2.2 2.2 0 00.2-1.3c-.1-.1-.3-.2-.5-.3z" /></svg>
 );
 
+/** Phone, email and place from Settings → Company Profile. */
+function useContact() {
+  const s = useApp((x) => x.settings);
+  return { ...CONTACT, email: s.public_email || CONTACT.email, city: s.address || CONTACT.city };
+}
+
 export function BrandLogoImg({ className = "h-[46px] lg:h-[58px]" }: { className?: string }) {
-  return <img src="/media/brand/logo-2.webp" alt="VBrand Packaging — Packaging that makes lasting impressions" width={727} height={240} className={`w-auto ${className}`} />;
+  const own = useApp((s) => s.settings.logo_url);
+  return <img src={own || "/media/brand/logo-2.webp"} alt="VBrand Packaging — Packaging that makes lasting impressions" width={727} height={240} className={`w-auto object-contain ${className}`} />;
 }
 
 export function SiteHeader() {
+  const contact = useContact();
   const path = usePathname() || "/";
   const session = useApp((s) => s.session);
   const isAdmin = useApp((s) => s.isAdmin);
@@ -63,11 +71,11 @@ export function SiteHeader() {
         <div className="mx-auto flex h-9 max-w-[1536px] items-center px-4 text-[13px] lg:h-10 lg:px-10 lg:text-[15px]">
           <a href={`tel:${CONTACT.tel}`} className="flex items-center gap-2 font-medium hover:text-[#fec300]"><Phone className="h-4 w-4 fill-current" strokeWidth={0} />{CONTACT.phone}</a>
           <span className="mx-4 hidden opacity-60 sm:block">|</span>
-          <a href={`mailto:${CONTACT.email}`} className="hidden items-center gap-2 hover:text-[#fec300] sm:flex"><Mail className="h-4 w-4" />{CONTACT.email}</a>
+          <a href={`mailto:${contact.email}`} className="hidden items-center gap-2 hover:text-[#fec300] sm:flex"><Mail className="h-4 w-4" />{contact.email}</a>
           <span className="mx-4 hidden opacity-60 md:block">|</span>
-          <span className="hidden items-center gap-2 md:flex"><MapPin className="h-4 w-4" />{CONTACT.city}</span>
+          <span className="hidden items-center gap-2 md:flex"><MapPin className="h-4 w-4" />{contact.city}</span>
           <span className="ml-auto hidden font-semibold italic xl:block">{CONTACT.tagline}</span>
-          <span className="ml-auto flex items-center gap-1.5 sm:hidden"><MapPin className="h-3.5 w-3.5" />{CONTACT.city}</span>
+          <span className="ml-auto flex items-center gap-1.5 sm:hidden"><MapPin className="h-3.5 w-3.5" />{contact.city}</span>
         </div>
       </div>
 
@@ -177,6 +185,7 @@ export function ContactBand() {
 }
 
 export function SiteFooter() {
+  const contact = useContact();
   return (
     <footer className="bg-[#001640] text-white/80">
       <div className="mx-auto flex max-w-[1536px] flex-col gap-4 px-4 py-6 text-[14px] sm:flex-row sm:items-center lg:px-10">
@@ -185,7 +194,7 @@ export function SiteFooter() {
           <Link href="/shop" className="hover:text-[#fec300]">Products</Link>
           <Link href="/orders" className="hover:text-[#fec300]">Track Order</Link>
           <Link href="/#reviews" className="hover:text-[#fec300]">Reviews</Link>
-          <a href={`mailto:${CONTACT.email}`} className="hover:text-[#fec300]">{CONTACT.email}</a>
+          <a href={`mailto:${contact.email}`} className="hover:text-[#fec300]">{contact.email}</a>
           <a href={`tel:${CONTACT.tel}`} className="hover:text-[#fec300]">{CONTACT.phone}</a>
         </nav>
         <span className="text-white/55">© {new Date().getFullYear()} VBrand Packaging</span>

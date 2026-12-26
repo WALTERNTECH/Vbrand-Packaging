@@ -21,6 +21,8 @@ Deno.serve(async (req) => {
     }
     const link = (p: string) => (site ? `${site}${p}` : p);
     const replyTo = settings?.support_email || null;
+    // Settings → Email/WhatsApp Notifications. Sign-in codes come from vb-auth and always go out.
+    if (settings?.notifications_on === false && type !== "test") return json({ ok: true, skipped: "notifications are off" });
 
     const loadOrder = async (id: string) => {
       const { data } = await db.from("vb_orders").select("*").eq("id", id).maybeSingle();

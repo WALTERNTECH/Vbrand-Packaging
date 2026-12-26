@@ -8,6 +8,7 @@ import { useAdmin } from "@/lib/adminStore";
 import { useApp } from "@/lib/store";
 import { money, num, waLink } from "@/lib/format";
 import { dayOf, daysLeft, dueOf, invNo, invoiceState, isInvoiced, isoDay, itemsOf, orderSheet, owing, printOrder, saveCSV, shortDate, tableSheet, type InvKey } from "@/lib/ops";
+import { fyMonth, fyOf } from "@/lib/reports";
 import type { Order } from "@/lib/types";
 import { Field, Sheet, Spinner } from "@/components/ui";
 import { Act, More, NavyTable, PageHead, Pager, Panel, Stats, Tab, TD, TopSearch } from "@/components/admin/ui";
@@ -54,19 +55,19 @@ export default function Accounting() {
   useEffect(() => { setPage(1); }, [q, tab]);
 
   const verify = (orders || []).filter((o) => o.payment_status === "pending" && o.payment_method === "mpesa_manual");
-  const year = new Date().getFullYear(), today = new Date();
+  const today = new Date(), year = today.getFullYear(), fy = fyOf(today);
   const invs = useMemo(() => (orders || []).filter(isInvoiced), [orders]);
-  const inYear = (d: string | Date, y: number, toDate = false) => { const x = typeof d === "string" ? new Date(d) : d; return x.getFullYear() === y && (!toDate || x <= new Date(y, today.getMonth(), today.getDate(), 23, 59)); };
+  const inYear = (d: string | Date, y: number, toDate = false) => { const x = typeof d === "string" ? new Date(d) : d; return fyOf(x) === y && (!toDate || x <= new Date(year - (fy - y), today.getMonth(), today.getDate(), 23, 59)); };
   const sales = (y: number) => sum(invs.filter((o) => inYear(o.created_at, y, true)), (o) => Number(o.total)), net = (y: number) => sum(invs.filter((o) => inYear(o.created_at, y, true)), (o) => Number(o.total) - Number(o.vat || 0));
   const spent = (y: number) => sum((exps || []).filter((e) => inYear(dayOf(e.spent_on), y, true)), (e) => e.amount);
   const up = (now: number, was: number) => (was > 0 ? Math.round(((now - was) / was) * 100) : null);
-  const S = sales(year), E = spent(year), mine = invs.filter((o) => inYear(o.created_at, year, true)), got = sum(mine, (o) => Math.min(Number(o.total), Number(o.amount_paid))), due = sum(mine, owing), share = (n: number) => (S ? Math.round((n / S) * 100) : 0);
-  const profit = net(year) - E, before = net(year - 1) - spent(year - 1);
+  const S = sales(fy), E = spent(fy), mine = invs.filter((o) => inYear(o.created_at, fy, true)), got = sum(mine, (o) => Math.min(Number(o.total), Number(o.amount_paid))), due = sum(mine, owing), share = (n: number) => (S ? Math.round((n / S) * 100) : 0);
+  const profit = net(fy) - E, before = net(fy - 1) - spent(fy - 1);
   const tr = (n: number | null) => (n == null ? undefined : `${n >= 0 ? "↑ +" : "↓ "}${n}%`);
   const month = (s: Date) => { const e = new Date(s.getFullYear(), s.getMonth() + 1, 1), hit = (d: Date) => d >= s && d < e; return { label: s.toLocaleDateString("en-GB", { month: "short" }), a: sum(invs.filter((o) => hit(new Date(o.created_at))), (o) => Number(o.total)), b: sum((exps || []).filter((x) => hit(dayOf(x.spent_on))), (x) => x.amount), in: sum((pays || []).filter((p) => p.status === "success" && hit(new Date(p.created_at))), (p) => Number(p.amount)), out: sum((exps || []).filter((x) => hit(dayOf(x.spent_on))), (x) => x.paid) }; };
   const months = Array.from({ length: span }, (_, i) => month(new Date(year, today.getMonth() - (span - 1 - i), 1)));
   const q0 = Math.floor(today.getMonth() / 3) * 3 - quarter * 3, flow = [0, 1, 2].map((i) => month(new Date(year, q0 + i, 1))).filter((_, i) => new Date(year, q0 + i, 1) <= today).map((m) => ({ label: m.label, value: m.in - m.out }));
-  const cats = CATS.map(([label, color]) => ({ label, color, value: sum((exps || []).filter((e) => e.category === label && inYear(dayOf(e.spent_on), year)), (e) => e.amount) }));
+  const cats = CATS.map(([label, color]) => ({ label, color, value: sum((exps || []).filter((e) => e.category === label && inYear(dayOf(e.spent_on), fy)), (e) => e.amount) }));
   const catTotal = sum(cats, (c) => c.value);
 
   const t = q.trim().toLowerCase(), hit = (...x: (string | null | undefined)[]) => !t || x.some((y) => y?.toLowerCase().includes(t)), by = (id: string | null) => orders?.find((o) => o.id === id);
@@ -105,8 +106,8 @@ export default function Accounting() {
     else { const l = (exps || []).filter((e) => e.supplier === name).sort((a, b) => a.spent_on.localeCompare(b.spent_on)); pdf(() => tableSheet("Supplier statement", shortDate(today), [name], ["Date", "Details", "Reference", "Amount", "Paid", "Balance"], l.map((e) => [shortDate(dayOf(e.spent_on)), e.description || e.category, e.reference || "-", e.amount, e.paid, e.amount - e.paid]), [["Total", sum(l, (e) => e.amount)], ["Paid", sum(l, (e) => e.paid)], ["Balance", sum(l, (e) => e.amount - e.paid)]], cur), `Supplier statement ${name}.pdf`); }
     setState(null);
   }
-  const yearRows = Array.from({ length: today.getMonth() + 1 }, (_, i) => { const s = new Date(year, i, 1), e = new Date(year, i + 1, 1), m = month(s), vat = sum(invs.filter((o) => { const d = new Date(o.created_at); return d >= s && d < e; }), (o) => Number(o.vat || 0)); return { ...m, vat, net: m.a - vat - m.b }; });
-  const report = () => pdf(() => tableSheet("Financial report", `${year} to date`, ["Sales, VAT, expenses and profit by month"], ["Month", "Sales", "VAT", "Expenses", "Net profit", "Received"], yearRows.map((m) => [m.label, m.a, m.vat, m.b, m.net, m.in]), [["Total sales", S], ["Total expenses", E], ["Net profit", profit]], cur), `VBrand financial report ${year}.pdf`);
+  const yearRows = Array.from({ length: ((today.getMonth() - fyMonth() + 12) % 12) + 1 }, (_, k) => { const i = fyMonth() + k, s = new Date(fy, i, 1), e = new Date(fy, i + 1, 1), m = month(s), vat = sum(invs.filter((o) => { const d = new Date(o.created_at); return d >= s && d < e; }), (o) => Number(o.vat || 0)); return { ...m, vat, net: m.a - vat - m.b }; });
+  const report = () => pdf(() => tableSheet("Financial report", `${fyMonth() ? `${fy}/${String(fy + 1).slice(2)}` : fy} to date`, ["Sales, VAT, expenses and profit by month"], ["Month", "Sales", "VAT", "Expenses", "Net profit", "Received"], yearRows.map((m) => [m.label, m.a, m.vat, m.b, m.net, m.in]), [["Total sales", S], ["Total expenses", E], ["Net profit", profit]], cur), `VBrand financial report ${year}.pdf`);
 
   const invTable = (rows: Order[], a0 = 0) => (
     <NavyTable flat min={860} loading={!orders} head={["#", "Invoice No.", "Customer", "Order Ref.", `Amount (${cur})`, `Paid (${cur})`, `Balance (${cur})`, "Status", "Due Date", "Actions"]} empty={orders && !rows.length ? (t ? "Nothing found." : <><p className="text-[16px] font-semibold text-ink">No invoices yet</p><p>Accepted quotations and new orders become invoices here.</p><button className="btn btn-primary mt-4" onClick={() => setInvoice(true)}>New Invoice</button></>) : undefined}>
@@ -129,10 +130,10 @@ export default function Accounting() {
     <div className="fit-z space-y-2.5">
       <PageHead icon={Coins} boxed gold title="Accounting" sub="Manage invoices, payments, expenses and financial reports." search={<TopSearch value={q} onChange={setQ} placeholder="Search invoice, transaction or customer…" />} />
       <Stats flip items={[
-        { icon: Bars, label: "Total Sales (YTD)", value: orders ? money(S, cur) : "…", sub: tr(up(S, sales(year - 1))), subColor: "text-[#159a2c]" },
+        { icon: Bars, label: "Total Sales (YTD)", value: orders ? money(S, cur) : "…", sub: tr(up(S, sales(fy - 1))), subColor: "text-[#159a2c]" },
         { icon: Purse, color: "text-[#159a2c]", label: "Payments Received", value: orders ? money(got, cur) : "…", sub: `(${share(got)}%)`, subColor: "text-[#159a2c]" },
         { icon: Layers, color: "text-[#ff8a1a]", label: "Outstanding (A/R)", value: orders ? money(due, cur) : "…", sub: `(${share(due)}%)`, subColor: "text-[#e4101c]" },
-        { icon: ShoppingCart, color: "text-[#ff1420]", label: "Total Expenses", value: exps ? money(E, cur) : "…", sub: tr(up(E, spent(year - 1))), subColor: "text-[#e4101c]" },
+        { icon: ShoppingCart, color: "text-[#ff1420]", label: "Total Expenses", value: exps ? money(E, cur) : "…", sub: tr(up(E, spent(fy - 1))), subColor: "text-[#e4101c]" },
         { icon: Coins, label: "Net Profit (YTD)", value: orders && exps ? money(profit, cur) : "…", sub: tr(up(profit, before)), subColor: "text-[#159a2c]" },
       ]} />
       {verify.length > 0 && <div className="rounded-xl bg-[#fff8e3] p-3 ring-1 ring-[#f5cf7d]"><h2 className="text-[16px] font-bold">{num(verify.length)} M-Pesa payment{verify.length === 1 ? "" : "s"} to verify</h2><ul className="mt-2 flex flex-wrap gap-2">{verify.slice(0, 12).map((o) => <li key={o.id}><button className="btn btn-out btn-sm" onClick={() => setOpen(o.id)}><Eye className="h-4 w-4" /> {o.order_no} · {who(o)}</button></li>)}</ul></div>}
@@ -159,7 +160,7 @@ export default function Accounting() {
         <section className="fit-t min-w-0 overflow-hidden rounded-xl bg-white ring-1 ring-line"><div className="flex items-center justify-between px-3 py-2.5"><h2 className="flex items-center gap-2 text-[16px] font-bold 2xl:text-[19px]"><Doc className="h-6 w-6" /> Recent Invoices</h2><button className="flex items-center gap-1 text-[14px] font-semibold hover:text-[#1d4fc4]" onClick={() => setTab("inv")}>View All Invoices <ArrowRight className="h-4 w-4" /></button></div>{invTable(invs.slice(0, 5))}</section>
         <Panel icon={Pie} title="Expense Summary"><div className="mt-3 flex items-center gap-3"><Donut size={150} top={[cur, short(catTotal)]} bottom="Total Expenses" parts={cats} />{legend(cats.map((c) => ({ ...c, note: `${catTotal ? Math.round((c.value / catTotal) * 100) : 0}%` })))}</div></Panel>
       </div> : view === "rep" ? <div className="grid gap-2.5 lg:grid-cols-[minmax(0,1fr)_320px]">
-        <section className="min-w-0 overflow-hidden rounded-xl bg-white ring-1 ring-line"><div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5"><h2 className="text-[17px] font-bold">{year} by month</h2><span className="flex gap-2"><button className="btn btn-out btn-sm" onClick={() => saveCSV("vbrand-report", [["Month", "Sales", "VAT", "Expenses", "Net Profit", "Money Received", "Money Paid Out"], ...yearRows.map((m) => [m.label, m.a, m.vat, m.b, m.net, m.in, m.out])])}><Download className="h-4 w-4" /> Export</button><button className="btn btn-primary btn-sm" onClick={report}><FileText className="h-4 w-4" /> PDF</button></span></div>
+        <section className="min-w-0 overflow-hidden rounded-xl bg-white ring-1 ring-line"><div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5"><h2 className="text-[17px] font-bold">{fyMonth() ? `${fy}/${String(fy + 1).slice(2)}` : fy} by month</h2><span className="flex gap-2"><button className="btn btn-out btn-sm" onClick={() => saveCSV("vbrand-report", [["Month", "Sales", "VAT", "Expenses", "Net Profit", "Money Received", "Money Paid Out"], ...yearRows.map((m) => [m.label, m.a, m.vat, m.b, m.net, m.in, m.out])])}><Download className="h-4 w-4" /> Export</button><button className="btn btn-primary btn-sm" onClick={report}><FileText className="h-4 w-4" /> PDF</button></span></div>
           <NavyTable flat min={680} head={["Month", `Sales (${cur})`, `VAT (${cur})`, `Expenses (${cur})`, `Net Profit (${cur})`, `Received (${cur})`]}>{yearRows.map((m) => <tr key={m.label}><td className={`${TD} font-bold`}>{m.label}</td>{[m.a, m.vat, m.b, m.net, m.in].map((x, i) => <td key={i} className={`${TD} border-l text-right tabular ${i === 3 ? `font-bold ${x < 0 ? "text-[#c30d18]" : ""}` : ""}`}>{num(Math.round(x))}</td>)}</tr>)}</NavyTable></section>
         <div className="space-y-2.5"><Panel icon={Pie} title="Expense Summary"><div className="mt-3">{legend(cats.map((c) => ({ ...c, note: money(c.value, cur) })))}</div></Panel><button className={`${big} w-full`} onClick={() => router.push("/admin/business")}><Bars className="h-5 w-5" /> All reports</button></div>
       </div> : <section className="fit-t overflow-hidden rounded-xl bg-white ring-1 ring-line">

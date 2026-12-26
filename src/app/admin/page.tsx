@@ -58,7 +58,7 @@ export default function Dashboard() {
   const [q, setQ] = useState("");
   useEffect(() => {
     loadClients().then(setClients).catch(() => setClients([]));
-    supabase.from("vb_stock").select("name, quantity, reorder_at").then(({ data }) => setStock(data || []));
+    supabase.from("vb_stock").select("name, quantity, reserved, reorder_at").then(({ data }) => setStock((data || []).map((x) => ({ ...x, quantity: Number(x.quantity) - Number(x.reserved || 0) }))));
     supabase.from("vb_secure_settings").select("*").eq("id", 1).maybeSingle().then(({ data }) => setSecure(data as SecureSettings));
   }, []);
 
@@ -96,7 +96,7 @@ export default function Dashboard() {
   const setup = secure ? [!settings.mpesa_shortcode && "M-Pesa details", !(secure.resend_api_key || (secure as any).smtp_pass) && "Email sending", !settings.google_review_url && "Google review link"].filter(Boolean) as string[] : [];
   const alerts = [
     late && { i: Flame, c: "bg-[#e4283c]", t: `${s(late, "Order")} overdue`, h: "/admin/orders" }, soon && { i: Flame, c: "bg-[#f0432c]", t: `${s(soon, "Order")} due in 0–3 days`, h: "/admin/orders" },
-    low.length && { i: AlertTriangle, c: "bg-[#ffb700] !text-[#0b1d45]", t: `Low stock: ${low.slice(0, 2).join(", ")}${low.length > 2 ? ` +${low.length - 2}` : ""}`, h: "/admin/inventory" },
+    settings.low_stock_alerts !== false && low.length && { i: AlertTriangle, c: "bg-[#ffb700] !text-[#0b1d45]", t: `Low stock: ${low.slice(0, 2).join(", ")}${low.length > 2 ? ` +${low.length - 2}` : ""}`, h: "/admin/inventory" },
     verify && { i: Info, c: "bg-[#e07a00]", t: `${s(verify, "M-Pesa payment")} to verify`, h: "/admin/accounting" }, quotes && { i: Info, c: "bg-[#1560e0]", t: `${s(quotes, "Quotation")} to price`, h: "/admin/quotations" },
     waiting && { i: Info, c: "bg-[#1560e0]", t: `${s(waiting, "Quotation")} awaiting approval`, h: "/admin/quotations" }, art && { i: Info, c: "bg-[#1560e0]", t: `${s(art, "Artwork")} to check`, h: "/admin/board" },
     setup.length && { i: Info, c: "bg-[#6b7690]", t: `Finish setup: ${setup.join(", ")}`, h: "/admin/settings" },

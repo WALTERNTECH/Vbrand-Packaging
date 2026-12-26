@@ -7,7 +7,7 @@ import { useAdmin } from "@/lib/adminStore";
 import { useApp } from "@/lib/store";
 import { money } from "@/lib/format";
 import { loadClients, type Client } from "@/lib/clients";
-import { isoDay, itemsOf, VAT_RATE } from "@/lib/ops";
+import { isoDay, itemsOf, vatNow } from "@/lib/ops";
 import type { Order } from "@/lib/types";
 import { Field, Sheet, Spinner } from "@/components/ui";
 
@@ -19,7 +19,9 @@ const WORD = { order: "order", quote: "quotation", invoice: "invoice" };
 /** Staff make an order, a quotation or an invoice, for one product or several. `from` fills it in: to edit that one, or to copy it. */
 export default function NewOrder({ open, mode = "order", from, copy, onClose, onDone }: { open: boolean; mode?: DocMode; from?: Order | null; copy?: boolean; onClose: () => void; onDone: (o: Order) => void }) {
   const products = useAdmin((s) => s.products);
-  const cur = useApp((s) => s.settings.currency);
+  const cur = useApp((s) => s.settings.currency), auto = useApp((s) => s.settings.auto_numbers !== false);
+  const [no, setNo] = useState("");
+  const rate = vatNow();
   const [clients, setClients] = useState<Client[] | null>(null);
   const [f, setF] = useState(EMPTY);
   const [lines, setLines] = useState([LINE]);
@@ -30,14 +32,15 @@ export default function NewOrder({ open, mode = "order", from, copy, onClose, on
   const line = (i: number, p: Partial<typeof LINE>) => setLines((l) => l.map((x, k) => (k === i ? { ...x, ...p } : x)));
   useEffect(() => {
     if (!open) return;
+    setNo("");
     const week = new Date(); week.setDate(week.getDate() + 7);
     const s = (v: unknown) => (v == null ? "" : String(v));
     setF(from ? { client_id: s(from.client_id), customer_name: s(from.customer_name), business_name: s(from.business_name), customer_phone: s(from.customer_phone), customer_email: s(from.customer_email), due_date: copy ? "" : s(from.due_date), valid_until: copy || !from.valid_until ? (quote ? isoDay(week) : "") : from.valid_until, delivery_method: from.delivery_method || "delivery", delivery_location: s(from.delivery_location), notes: s(from.notes) } : { ...EMPTY, valid_until: quote ? isoDay(week) : "" });
     setLines(from ? itemsOf(from).map((i) => ({ product_id: s(i.product_id), size: s(i.size), material: s(i.material), quantity: s(i.quantity || ""), unit_price: Number(i.unit_price) ? s(i.unit_price) : "" })) : [LINE]);
-    setVat(from ? Number(from.vat) > 0 || (quote && !Number(from.unit_price)) : mode !== "order");
+    setVat(from ? Number(from.vat) > 0 || (quote && !Number(from.unit_price)) : mode !== "order" && vatNow() > 0);
     loadClients().then(setClients).catch(() => setClients([]));
   }, [open, from, copy, quote, mode]);
-  const sub = lines.reduce((a, l) => a + Math.round((Number(l.unit_price) || 0) * (Number(l.quantity) || 0) * 100) / 100, 0) + (editing ? Number(from!.design_fee || 0) : 0), tax = vat ? Math.round(sub * VAT_RATE) / 100 : 0;
+  const sub = lines.reduce((a, l) => a + Math.round((Number(l.unit_price) || 0) * (Number(l.quantity) || 0) * 100) / 100, 0) + (editing ? Number(from!.design_fee || 0) : 0), tax = vat ? Math.round(sub * rate) / 100 : 0;
   const sorted = useMemo(() => [...(clients || [])].sort((a, b) => (a.company || a.name).localeCompare(b.company || b.name)), [clients]);
 
   function pick(id: string) {
@@ -50,8 +53,9 @@ export default function NewOrder({ open, mode = "order", from, copy, onClose, on
     if (lines.some((l) => !l.product_id)) return toast.error("Choose a product");
     if (lines.some((l) => !(Number(l.quantity) >= 1))) return toast.error("Enter the quantity");
     if (!quote && !editing && lines.some((l) => !(Number(l.unit_price) > 0))) return toast.error("Enter the price for one, or make it a quotation");
+    if (!auto && !editing && !no.trim()) return toast.error("Enter the order number");
     setBusy(true);
-    const { data, error } = await supabase.rpc("vb_admin_save_order", { p: { ...f, ...(editing ? { id: from!.id } : {}), quote, vat, items: lines } });
+    const { data, error } = await supabase.rpc("vb_admin_save_order", { p: { ...f, ...(!auto && !editing ? { order_no: no.trim() } : {}), ...(editing ? { id: from!.id } : {}), quote, vat, items: lines } });
     setBusy(false);
     if (error) return toast.error(error.message);
     const o = (Array.isArray(data) ? data[0] : data) as Order;
@@ -62,6 +66,7 @@ export default function NewOrder({ open, mode = "order", from, copy, onClose, on
   return (
     <Sheet open={open} onClose={onClose} side="right" title={editing ? `Edit ${WORD[mode]}` : `New ${WORD[mode]}`}>
       <form onSubmit={save} className="grid gap-4 p-5 sm:grid-cols-2">
+        {!auto && !editing && <Field label="Order number" className="sm:col-span-2"><input className="input" value={no} onChange={(e) => setNo(e.target.value)} placeholder="ORD-1068" maxLength={12} /></Field>}
         <Field label="Customer" className="sm:col-span-2"><select className="input" value={f.client_id} onChange={(e) => pick(e.target.value)}><option value="">{clients ? "Someone new" : "Loading customers…"}</option>{sorted.map((c) => <option key={c.id} value={c.id}>{c.company ? `${c.company} · ${c.name}` : c.name}</option>)}</select></Field>
         <Field label="Name"><input className="input" value={f.customer_name} onChange={(e) => set("customer_name", e.target.value)} /></Field>
         <Field label="Company"><input className="input" value={f.business_name} onChange={(e) => set("business_name", e.target.value)} /></Field>
@@ -82,7 +87,7 @@ export default function NewOrder({ open, mode = "order", from, copy, onClose, on
         {f.delivery_method === "delivery" && <Field label="Deliver to"><input className="input" value={f.delivery_location} onChange={(e) => set("delivery_location", e.target.value)} /></Field>}
         <Field label="Notes" className="sm:col-span-2"><textarea className="input" value={f.notes} onChange={(e) => set("notes", e.target.value)} /></Field>
         <div className="rounded-lg bg-mist px-4 py-3 sm:col-span-2">
-          <label className="flex items-center justify-between gap-3 text-[15px]"><span className="flex items-center gap-2.5"><input type="checkbox" className="h-5 w-5 accent-[#fda100]" checked={vat} onChange={(e) => setVat(e.target.checked)} /> Add VAT ({VAT_RATE}%)</span><span className="tabular">{tax ? money(tax, cur) : "—"}</span></label>
+          <label className="flex items-center justify-between gap-3 text-[15px]"><span className="flex items-center gap-2.5"><input type="checkbox" className="h-5 w-5 accent-[#fda100]" checked={vat} onChange={(e) => setVat(e.target.checked)} /> Add VAT ({rate}%)</span><span className="tabular">{tax ? money(tax, cur) : "—"}</span></label>
           <div className="mt-2 flex items-center justify-between border-t border-line pt-2 text-[17px] font-bold"><span>Total</span><span className="tabular">{sub ? money(sub + tax, cur) : "To be quoted"}</span></div>
         </div>
         <button className="btn btn-primary btn-lg sm:col-span-2" disabled={busy}>{busy && <Spinner />} {editing ? "Save" : `Create ${WORD[mode]}`}</button>

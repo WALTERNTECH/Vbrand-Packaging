@@ -6,6 +6,7 @@ import { supabase } from "@/lib/supabase";
 import { useApp } from "@/lib/store";
 import { money, num } from "@/lib/format";
 import { CONTACT } from "@/lib/landing";
+import { vatOf } from "@/lib/ops";
 
 const METHOD: Record<string, string> = { mpesa_stk: "M-Pesa", mpesa_c2b: "M-Pesa Paybill", manual: "M-Pesa", mpesa_manual: "M-Pesa", cash: "Cash", bank: "Bank", cheque: "Cheque" };
 
@@ -15,6 +16,7 @@ export default function InvoicePage({ params }: { params: Promise<{ id: string }
   const booted = useApp((s) => s.booted);
   const openAuth = useApp((s) => s.openAuth);
   const cur = useApp((s) => s.settings.currency);
+  const logo = useApp((s) => s.settings.logo_url) || "/media/brand/logo-2.webp";
   const [inv, setInv] = useState<any>(undefined);
 
   useEffect(() => {
@@ -24,7 +26,7 @@ export default function InvoicePage({ params }: { params: Promise<{ id: string }
 
   if (booted && !session) return (
     <div className="grid min-h-dvh place-items-center bg-[#f3f6fe] p-6 text-center">
-      <div><img src="/media/brand/logo-2.webp" alt="VBrand Packaging" className="mx-auto h-16" /><p className="mt-4 text-[#3b4766]">Sign in to view your invoice.</p><button className="btn btn-primary mt-4" onClick={() => openAuth("signin")}>Sign in</button></div>
+      <div><img src={logo} alt="VBrand Packaging" className="mx-auto h-16" /><p className="mt-4 text-[#3b4766]">Sign in to view your invoice.</p><button className="btn btn-primary mt-4" onClick={() => openAuth("signin")}>Sign in</button></div>
     </div>
   );
   if (inv === undefined) return <div className="grid min-h-dvh place-items-center bg-[#f3f6fe]"><div className="skel h-[600px] w-full max-w-[800px] rounded-2xl" /></div>;
@@ -35,7 +37,7 @@ export default function InvoicePage({ params }: { params: Promise<{ id: string }
   const rows: string[][] = o.items?.length ? o.items.map((i: any) => [i.name, [i.size, i.material].filter(Boolean).join(" · "), num(i.quantity), money(i.unit_price, cur), money(i.total, cur)]) : [[o.product_name || "Packaging", [o.size, o.material].filter(Boolean).join(" · "), o.quantity ? num(o.quantity) : "1", money(o.unit_price || o.total, cur), money(o.subtotal || o.total, cur)]];
   if (Number(o.design_fee) > 0) rows.push(["Design service", "", "1", money(o.design_fee, cur), money(o.design_fee, cur)]);
 
-  if (Number(o.vat) > 0) rows.push(["VAT (16%)", "", "", "", money(o.vat, cur)]);
+  if (Number(o.vat) > 0) rows.push([`VAT (${vatOf(o)}%)`, "", "", "", money(o.vat, cur)]);
 
   return (
     <div className="min-h-dvh bg-[#f3f6fe] px-3 py-6 print:bg-white print:p-0">
@@ -45,7 +47,7 @@ export default function InvoicePage({ params }: { params: Promise<{ id: string }
       </div>
       <article className="mx-auto max-w-[820px] overflow-hidden rounded-[18px] bg-white shadow-[0_20px_50px_-30px_rgba(1,32,86,.6)] print:rounded-none print:shadow-none">
         <header className="flex flex-wrap items-start justify-between gap-4 border-b-4 border-[#fec300] p-6 sm:p-8">
-          <img src="/media/brand/logo-2.webp" alt="VBrand Packaging" className="h-16 w-auto sm:h-20" />
+          <img src={logo} alt="VBrand Packaging" className="h-16 w-auto sm:h-20" />
           <div className="text-right text-[13px] text-[#3b4766]"><div className="text-[26px] font-bold tracking-wide text-[#012056]">INVOICE</div><div className="font-semibold text-[#0b1d45]">{inv.invoice_no}</div><div>{new Date(inv.created_at).toLocaleDateString("en-KE", { day: "numeric", month: "long", year: "numeric" })}</div></div>
         </header>
         <div className="grid gap-6 p-6 text-[14px] sm:grid-cols-2 sm:p-8">
