@@ -20,7 +20,7 @@ import { Gear, Person, Plant, PlayDot, Stock } from "@/components/admin/icons";
 
 type Machine = { id: string; name: string; utilization: number; state: "running" | "idle" | "maintenance" | "off"; notes: string | null; sort: number };
 type Check = { id: string; order_id: string | null; result: "pass" | "fail"; checked: number | null; rejected: number | null; notes: string | null; created_at: string };
-type Used = { id: number; stock_id: string | null; name: string; unit: string | null; change: number; created_at: string };
+type Used = { id: number; stock_id: string | null; name: string; unit: string | null; change: number; kind: string; created_at: string };
 type Key = "run" | "queue" | "done" | "late";
 type TabKey = "over" | "orders" | "plan" | "machines" | "material" | "quality";
 const LOOK: Record<Key, { label: string; icon: LucideIcon; chip: string; ic: string; color: string }> = {
@@ -191,7 +191,7 @@ export default function Manufacturing() {
   const monday = new Date(); monday.setHours(0, 0, 0, 0); monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7));
   const days = Array.from({ length: 14 }, (_, i) => new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + i)), off = (d: Date) => Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() - monday.getTime()) / 864e5), today = off(new Date());
   const plan = live.filter(hit).sort((a, b) => a.due.date.getTime() - b.due.date.getTime());
-  const since = new Date(Date.now() - 30 * 864e5).toISOString(), mats = Object.values((used || []).filter((u) => u.created_at >= since).reduce<Record<string, { name: string; unit: string | null; out: number; in: number; left: number | null }>>((a, u) => { const k = u.stock_id || u.name, x = (a[k] ||= { name: u.name, unit: u.unit, out: 0, in: 0, left: stock.find((s) => s.id === u.stock_id)?.quantity ?? null }); if (u.change < 0) x.out -= u.change; else x.in += u.change; return a; }, {})).filter((m) => !t || m.name.toLowerCase().includes(t)).sort((a, b) => b.out - a.out);
+  const since = new Date(Date.now() - 30 * 864e5).toISOString(), mats = Object.values((used || []).filter((u) => u.created_at >= since && (u.kind === "in" || u.kind === "out")).reduce<Record<string, { name: string; unit: string | null; out: number; in: number; left: number | null }>>((a, u) => { const k = u.stock_id || u.name, x = (a[k] ||= { name: u.name, unit: u.unit, out: 0, in: 0, left: stock.find((s) => s.id === u.stock_id)?.quantity ?? null }); if (u.change < 0) x.out -= u.change; else x.in += u.change; return a; }, {})).filter((m) => !t || m.name.toLowerCase().includes(t)).sort((a, b) => b.out - a.out);
   const seen = (checks || []).filter((c) => !t || orderName(c.order_id).toLowerCase().includes(t)), okRate = checks?.length ? Math.round((checks.filter((c) => c.result === "pass").length / checks.length) * 100) : 0;
   const top = "flex flex-wrap items-center justify-between gap-2 px-3 py-2.5", h2 = "text-[17px] font-bold 2xl:text-[19px]";
 

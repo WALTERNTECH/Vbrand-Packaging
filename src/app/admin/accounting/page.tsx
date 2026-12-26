@@ -15,6 +15,7 @@ import { AreaLine, Donut, PairBars, short } from "@/components/admin/charts";
 import NewOrder from "@/components/admin/NewOrder";
 import RecordPayment from "@/components/admin/RecordPayment";
 import OrderDrawer from "@/components/admin/OrderDrawer";
+import { Unmatched } from "@/components/admin/Money";
 import { Bars, Coins, Doc, Pie, Purse } from "@/components/admin/icons";
 
 type Exp = { id: string; spent_on: string; category: string; supplier: string | null; description: string | null; amount: number; paid: number; due_date: string | null; reference: string | null };
@@ -52,6 +53,7 @@ export default function Accounting() {
   useEffect(() => { load(); }, []);
   useEffect(() => { setPage(1); }, [q, tab]);
 
+  const verify = (orders || []).filter((o) => o.payment_status === "pending" && o.payment_method === "mpesa_manual");
   const year = new Date().getFullYear(), today = new Date();
   const invs = useMemo(() => (orders || []).filter(isInvoiced), [orders]);
   const inYear = (d: string | Date, y: number, toDate = false) => { const x = typeof d === "string" ? new Date(d) : d; return x.getFullYear() === y && (!toDate || x <= new Date(y, today.getMonth(), today.getDate(), 23, 59)); };
@@ -133,6 +135,8 @@ export default function Accounting() {
         { icon: ShoppingCart, color: "text-[#ff1420]", label: "Total Expenses", value: exps ? money(E, cur) : "…", sub: tr(up(E, spent(year - 1))), subColor: "text-[#e4101c]" },
         { icon: Coins, label: "Net Profit (YTD)", value: orders && exps ? money(profit, cur) : "…", sub: tr(up(profit, before)), subColor: "text-[#159a2c]" },
       ]} />
+      {verify.length > 0 && <div className="rounded-xl bg-[#fff8e3] p-3 ring-1 ring-[#f5cf7d]"><h2 className="text-[16px] font-bold">{num(verify.length)} M-Pesa payment{verify.length === 1 ? "" : "s"} to verify</h2><ul className="mt-2 flex flex-wrap gap-2">{verify.slice(0, 12).map((o) => <li key={o.id}><button className="btn btn-out btn-sm" onClick={() => setOpen(o.id)}><Eye className="h-4 w-4" /> {o.order_no} · {who(o)}</button></li>)}</ul></div>}
+      <Unmatched onDone={load} />
       <div role="tablist" className="no-scrollbar flex overflow-x-auto border-b border-line lg:justify-between">{TABS.map(([k, l, I]) => <Tab key={k} on={view === k} icon={I} onClick={() => { setTab(k); if (k === "over") setQ(""); }}>{l}</Tab>)}</div>
 
       {view === "over" && <div className="grid gap-2.5 md:grid-cols-2 lg:grid-cols-3">
@@ -157,7 +161,7 @@ export default function Accounting() {
       </div> : view === "rep" ? <div className="grid gap-2.5 lg:grid-cols-[minmax(0,1fr)_320px]">
         <section className="min-w-0 overflow-hidden rounded-xl bg-white ring-1 ring-line"><div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5"><h2 className="text-[17px] font-bold">{year} by month</h2><span className="flex gap-2"><button className="btn btn-out btn-sm" onClick={() => saveCSV("vbrand-report", [["Month", "Sales", "VAT", "Expenses", "Net Profit", "Money Received", "Money Paid Out"], ...yearRows.map((m) => [m.label, m.a, m.vat, m.b, m.net, m.in, m.out])])}><Download className="h-4 w-4" /> Export</button><button className="btn btn-primary btn-sm" onClick={report}><FileText className="h-4 w-4" /> PDF</button></span></div>
           <NavyTable flat min={680} head={["Month", `Sales (${cur})`, `VAT (${cur})`, `Expenses (${cur})`, `Net Profit (${cur})`, `Received (${cur})`]}>{yearRows.map((m) => <tr key={m.label}><td className={`${TD} font-bold`}>{m.label}</td>{[m.a, m.vat, m.b, m.net, m.in].map((x, i) => <td key={i} className={`${TD} border-l text-right tabular ${i === 3 ? `font-bold ${x < 0 ? "text-[#c30d18]" : ""}` : ""}`}>{num(Math.round(x))}</td>)}</tr>)}</NavyTable></section>
-        <div className="space-y-2.5"><Panel icon={Pie} title="Expense Summary"><div className="mt-3">{legend(cats.map((c) => ({ ...c, note: money(c.value, cur) })))}</div></Panel><button className={`${big} w-full`} onClick={() => router.push("/admin/business")}><Bars className="h-5 w-5" /> Sales reports</button></div>
+        <div className="space-y-2.5"><Panel icon={Pie} title="Expense Summary"><div className="mt-3">{legend(cats.map((c) => ({ ...c, note: money(c.value, cur) })))}</div></Panel><button className={`${big} w-full`} onClick={() => router.push("/admin/business")}><Bars className="h-5 w-5" /> All reports</button></div>
       </div> : <section className="fit-t overflow-hidden rounded-xl bg-white ring-1 ring-line">
         {view === "inv" && <>{invTable(cut(L.inv), (Math.min(page, Math.max(1, Math.ceil(L.inv.length / PER))) - 1) * PER)}{pager(L.inv.length, "invoices")}</>}
         {view === "exp" && expTable(L.exp, "No expenses yet. Add the first one with Add Expense.")}

@@ -174,18 +174,24 @@ export async function orderSheet(o: Order, products: Product[] | null, cur: stri
 }
 
 /** Statements and reports: a titled table. Number columns line up on the right. */
-export async function tableSheet(title: string, ref: string, lines: string[], head: string[], rows: (string | number)[][], totals: [string, number][], cur: string) {
+export async function tableSheet(title: string, ref: string, lines: string[], head: string[], rows: (string | number)[][], totals: [string, number][], cur: string, counts: number[] = []) {
   const pdf = await letterhead(title, ref);
   let y = 124; pdf.setFontSize(11);
   lines.filter(Boolean).forEach((l, i) => { pdf.setFont("helvetica", i ? "normal" : "bold"); pdf.text(plain(l), 40, y); y += 15; });
   y += 8;
-  const w = 515 / head.length, isNum = (i: number) => rows.some((r) => typeof r[i] === "number"), x = (i: number) => (isNum(i) ? 40 + w * (i + 1) - 6 : 46 + w * i);
+  const isNum = (i: number) => rows.some((r) => typeof r[i] === "number"), show = (c: string | number, i: number) => (typeof c === "number" ? (counts.includes(i) ? c.toLocaleString("en-KE") : cash(c)) : plain(c));
+  // Each column gets the room its words need. When that is too much for the page, the long text columns share what is left and wrap.
+  const need = head.map((h, i) => { pdf.setFont("helvetica", "bold"); pdf.setFontSize(9); const t = pdf.getTextWidth(plain(h)); pdf.setFont("helvetica", "normal"); pdf.setFontSize(9.5); return 14 + Math.max(t, ...rows.map((r) => pdf.getTextWidth(show(r[i] ?? "", i)))); });
+  const all = need.reduce((a, b) => a + b, 0), fair = 515 / head.length, over = need.map((n, i) => (!isNum(i) && n > fair ? n - fair : 0)), extra = over.reduce((a, b) => a + b, 0);
+  const wide = all <= 515 ? need.map((n) => n + (515 - all) / head.length) : need.map((n, i) => (extra ? n - (over[i] / extra) * Math.min(all - 515, extra) : n)), scale = 515 / wide.reduce((a, b) => a + b, 0), W = wide.map((n) => n * scale), L = W.map((_, i) => 40 + W.slice(0, i).reduce((a, b) => a + b, 0));
+  const x = (i: number) => (isNum(i) ? L[i] + W[i] - 6 : L[i] + 6);
   const top = () => { pdf.setFillColor(1, 32, 86); pdf.rect(40, y, 515, 22, "F"); pdf.setTextColor(255); pdf.setFont("helvetica", "bold"); pdf.setFontSize(9); head.forEach((h, i) => pdf.text(plain(h), x(i), y + 14, { align: isNum(i) ? "right" : "left" })); y += 36; pdf.setTextColor(11, 29, 69); pdf.setFont("helvetica", "normal"); };
   top();
   for (const r of rows) {
-    if (y > 770) { pdf.addPage(); y = 40; top(); }
-    pdf.setFontSize(9.5); r.forEach((c, i) => pdf.text(typeof c === "number" ? cash(c) : (pdf.splitTextToSize(plain(c), w - 10)[0] || ""), x(i), y, { align: isNum(i) ? "right" : "left" }));
-    pdf.setDrawColor(225, 231, 244); pdf.line(40, y + 6, 555, y + 6); y += 19;
+    if (y > 750) { pdf.addPage(); y = 40; top(); }
+    pdf.setFontSize(9.5); let tall = 1;
+    r.forEach((c, i) => { const t: string[] = typeof c === "number" ? [show(c, i)] : pdf.splitTextToSize(plain(c), W[i] - 10).slice(0, 3); tall = Math.max(tall, t.length); pdf.text(t, x(i), y, { align: isNum(i) ? "right" : "left" }); });
+    y += (tall - 1) * 11; pdf.setDrawColor(225, 231, 244); pdf.line(40, y + 6, 555, y + 6); y += 19;
   }
   if (!rows.length) { pdf.setFontSize(10); pdf.text("Nothing in this period.", 46, y); y += 20; }
   if (y > 720) { pdf.addPage(); y = 50; }

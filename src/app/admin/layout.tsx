@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import toast from "react-hot-toast";
 import { motion } from "framer-motion";
 import {
-  Bell, Box, ChevronDown, ExternalLink, Headset, KeyRound, LogOut, Mail, Menu, MessageCircle, ReceiptText, ShieldCheck, Star, UserRound, Users, X, type LucideIcon,
+  Bell, Box, Package, ChevronDown, ExternalLink, Headset, KeyRound, LogOut, Mail, Menu, MessageCircle, ReceiptText, ShieldCheck, Star, UserRound, Users, X, type LucideIcon,
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { refreshProfile, useApp } from "@/lib/store";
@@ -16,7 +16,7 @@ import { Logo, Spinner } from "@/components/ui";
 import { PressLoader } from "@/components/Splash";
 import { Fira_Sans_Condensed } from "next/font/google";
 import HelpSheet from "@/components/admin/HelpSheet";
-import { Bars, Cart, Coins, Purse, Doc, Gear, Home, Lorry, People, Person, Plant, Stock } from "@/components/admin/icons";
+import { Bars, Cart, Coins, Doc, Gear, Home, Lorry, People, Person, Plant } from "@/components/admin/icons";
 import { AdminLogo, toPrice } from "@/components/admin/ui";
 import { PasswordInput, passwordProblem, type AdminMe } from "@/components/admin/auth";
 
@@ -32,9 +32,8 @@ const NAV: { href: string; label: string; icon: LucideIcon }[] = [
   { href: "/admin/quotations", label: "Quotations", icon: Doc },
   { href: "/admin/board", label: "Manufacturing", icon: Plant },
   { href: "/admin/deliveries", label: "Deliveries", icon: Lorry },
-  { href: "/admin/inventory", label: "Inventory", icon: Stock },
+  { href: "/admin/inventory", label: "Inventory", icon: Package },
   { href: "/admin/business", label: "Reports", icon: Bars },
-  { href: "/admin/finance", label: "Finance", icon: Purse },
   { href: "/admin/settings", label: "Settings", icon: Gear },
 ];
 const MORE: typeof NAV = [
@@ -47,9 +46,7 @@ const MORE: typeof NAV = [
 function AuthFrame({ children }: { children: ReactNode }) {
   return (
     <div className="grid min-h-dvh bg-white lg:grid-cols-[1fr_1.05fr]">
-      <div className="bg-hero relative hidden overflow-hidden border-r border-ink lg:flex lg:flex-col lg:justify-between lg:p-12">
-        <div className="grid-floor" aria-hidden />
-        <div className="glow glow-v left-10 top-1/3 h-80 w-80" aria-hidden />
+      <div className="relative hidden overflow-hidden bg-gradient-to-br from-[#eaf1ff] to-[#d5e3ff] lg:flex lg:flex-col lg:justify-between lg:p-12">
         <div className="relative"><Logo /></div>
         <div className="relative">
           <PressLoader size={420} />
@@ -58,11 +55,12 @@ function AuthFrame({ children }: { children: ReactNode }) {
         </div>
         <div className="relative text-sm text-ink-3">VBrand staff workspace</div>
       </div>
-      <div className="bg-dots flex items-center justify-center px-4 py-10">
+      <div className="flex items-center justify-center bg-[#f5f8ff] px-4 py-10">
         <motion.div initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4 }}
-          className="w-full max-w-[420px] rounded-[20px] border border-ink bg-white p-6 shadow-[6px_6px_0_#191919] lg:p-8">
+          className="w-full max-w-[420px] rounded-[20px] bg-white p-6 shadow-[0_24px_60px_-28px_rgba(1,32,86,.5)] ring-1 ring-line lg:p-8">
           <div className="lg:hidden"><Logo /></div>
           {children}
+          <div className="mt-6 border-t border-line pt-4 text-[13.5px] leading-relaxed text-ink-3"><b className="text-ink">VBrand Packaging</b>, Nairobi, Kenya. This page is only for our own staff. We never ask customers for a password here.<br />Call <a className="font-semibold text-blue" href="tel:+254714596596">0714 596 596</a> · <Link className="font-semibold text-blue" href="/">Go to the shop</Link></div>
         </motion.div>
       </div>
     </div>
@@ -82,8 +80,8 @@ function SignIn() {
   }
   return (
     <AuthFrame>
-      <span className="mt-6 inline-flex items-center gap-2 rounded-full border border-ink px-3 py-1 text-[13px] lg:mt-0"><ShieldCheck className="h-3.5 w-3.5 text-blue" /> Staff only</span>
-      <h1 className="mt-4 text-[28px] font-semibold leading-tight">Sign in to the admin</h1>
+      <span className="mt-6 inline-flex items-center gap-2 rounded-full bg-[#e8eefe] px-3 py-1 text-[13px] lg:mt-0"><ShieldCheck className="h-3.5 w-3.5 text-blue" /> Staff only</span>
+      <h1 className="mt-4 text-[28px] font-semibold leading-tight">VBrand Packaging staff sign-in</h1>
       <p className="mt-1.5 text-[15px] text-ink-3">Use the staff email and password you were given.</p>
       <form onSubmit={submit} className="mt-6 space-y-4">
         <label className="block"><span className="field-label">Email</span><input className="input" type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} required /></label>
@@ -227,7 +225,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
   const badge: Record<string, number> = { "/admin/quotations": count(toPrice), "/admin/deliveries": count((o) => o.kind === "print" && o.status === "ready") };
   const alerts = [
     { label: "Quotes to price", n: badge["/admin/quotations"], href: "/admin/quotations" },
-    { label: "M-Pesa payments to verify", n: count((o) => o.payment_status === "pending" && o.payment_method === "mpesa_manual"), href: "/admin/orders" },
+    { label: "M-Pesa payments to verify", n: count((o) => o.payment_status === "pending" && o.payment_method === "mpesa_manual"), href: "/admin/accounting" },
     { label: "Artwork to check", n: count((o) => o.status === "artwork_review"), href: "/admin/board" },
     { label: "Orders ready to send", n: badge["/admin/deliveries"], href: "/admin/deliveries" },
   ].filter((a) => a.n > 0);

@@ -16,6 +16,8 @@ export const metadata: Metadata = {
   appleWebApp: { capable: true, title: "VBrand", statusBarStyle: "default" },
   icons: { icon: "/icon.svg", apple: "/icon.svg" },
   manifest: "/manifest.webmanifest",
+  // The code Google gives the site owner in Search Console, set on Vercel.
+  verification: { google: process.env.GOOGLE_SITE_VERIFICATION || undefined },
 };
 
 export const viewport: Viewport = {
