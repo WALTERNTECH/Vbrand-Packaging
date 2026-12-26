@@ -1,13 +1,14 @@
 "use client";
 import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
-import { Copy, Eye, EyeOff, Share2, Trash2 } from "lucide-react";
+import { Copy, Eye, EyeOff, Share2, Trash2, Star } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { timeAgo } from "@/lib/format";
 import { Stars } from "@/components/site/Reviews";
 import { ReplyBubble, ReplyEditor } from "@/components/site/ReviewReply";
+import { PageHead } from "@/components/admin/ui";
 
-const CARD = "rounded-[18px] bg-white p-4 ring-1 ring-line shadow-[0_8px_24px_-16px_rgba(1,32,86,.35)] lg:p-5";
+const CARD = "rounded-xl bg-white p-4 ring-1 ring-line shadow-[0_8px_24px_-18px_rgba(1,32,86,.45)] lg:p-5";
 
 export default function Reviews() {
   const [list, setList] = useState<any[] | null>(null);
@@ -23,10 +24,10 @@ export default function Reviews() {
 
   return (
     <div className="space-y-5">
-      <div><h1 className="display-md text-[30px] lg:text-[38px]">Reviews</h1><p className="text-ink-3">{pub.length ? `${avg.toFixed(1)} average from ${pub.length} published review${pub.length === 1 ? "" : "s"}.` : "No reviews yet."} New reviews go live straight away; reply to clients here and your reply shows under their review.</p></div>
+      <PageHead icon={Star} title="Reviews" sub={<>{pub.length ? `${avg.toFixed(1)} average from ${pub.length} published review${pub.length === 1 ? "" : "s"}.` : "No reviews yet."} New reviews go live straight away; reply to clients here and your reply shows under their review.</>} />
       <div className={`${CARD} flex flex-wrap items-center gap-3`}>
         <div className="min-w-0 flex-1"><b>Campaign link</b><div className="truncate text-sm text-ink-3">{link}</div></div>
-        <button className="btn btn-line btn-sm" onClick={() => { navigator.clipboard.writeText(link); toast.success("Link copied"); }}><Copy className="h-4 w-4" /> Copy</button>
+        <button className="btn btn-out btn-sm" onClick={() => { navigator.clipboard.writeText(link); toast.success("Link copied"); }}><Copy className="h-4 w-4" /> Copy</button>
         <a className="btn btn-primary btn-sm" href={share} target="_blank" rel="noreferrer"><Share2 className="h-4 w-4" /> Share on WhatsApp</a>
       </div>
       <div className={CARD}>
@@ -39,7 +40,7 @@ export default function Reviews() {
                 {r.reply && <ReplyBubble text={r.reply} />}
                 <ReplyEditor review={r} onSaved={load} />
               </div>
-              <button className="btn btn-line btn-sm" onClick={() => setStatus(r.id, r.status === "hidden" ? "published" : "hidden")}>{r.status === "hidden" ? <><Eye className="h-4 w-4" /> Show</> : <><EyeOff className="h-4 w-4" /> Hide</>}</button>
+              <button className="btn btn-out btn-sm" onClick={() => setStatus(r.id, r.status === "hidden" ? "published" : "hidden")}>{r.status === "hidden" ? <><Eye className="h-4 w-4" /> Show</> : <><EyeOff className="h-4 w-4" /> Hide</>}</button>
               <button className="btn btn-soft btn-icon" onClick={() => remove(r.id)} aria-label="Delete"><Trash2 className="h-4 w-4" /></button>
             </li>
           ))}</ul>

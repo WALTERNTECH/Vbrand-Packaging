@@ -1,14 +1,15 @@
 "use client";
 import { useState } from "react";
 import toast from "react-hot-toast";
-import { Plus, Trash2, Upload, X } from "lucide-react";
+import { Plus, Trash2, Upload, X, Box, Eye, EyeOff, Pencil, Search, Tags } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { uploadAsset } from "@/lib/upload";
 import { useAdmin } from "@/lib/adminStore";
 import { loadCatalog, useApp } from "@/lib/store";
-import { money, num } from "@/lib/format";
+import { num } from "@/lib/format";
 import type { MaterialOpt, Mockup, Product, SizeOpt } from "@/lib/types";
-import { Badge, Field, Sheet, Spinner } from "@/components/ui";
+import { Field, Sheet, Spinner } from "@/components/ui";
+import { Act, NavyTable, PageHead, Stats, TD } from "@/components/admin/ui";
 
 const MOCKUPS: { v: Mockup; l: string }[] = [{ v: "bag", l: "Bag (bread / food)" }, { v: "pouch", l: "Stand-up pouch" }, { v: "label", l: "Label on jar" }, { v: "roll", l: "Roll film" }, { v: "box", l: "Box" }];
 const blank = (): Partial<Product> => ({ name: "", slug: "", category: "", tagline: "", description: "", image_url: "", gallery: [], mockup: "bag", unit_price: 0, unit_label: "pc", min_qty: 1000, qty_step: 1000, sizes: [], materials: [], lead_time: "7–10 working days", canvas_w: 900, canvas_h: 1300, active: true, featured: false, sort_order: 50 });
@@ -56,7 +57,7 @@ function Editor({ value, onClose }: { value: Partial<Product>; onClose: () => vo
         <div key={i} className="grid grid-cols-[1fr_120px_40px] gap-2">
           <input className="input" value={r.label} onChange={(e) => set(k, list.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)))} placeholder="Label" aria-label="Label" />
           <input className="input" inputMode="decimal" value={(r as any)[priceKey] ?? ""} onChange={(e) => set(k, list.map((x, j) => (j === i ? { ...x, [priceKey]: e.target.value } : x)))} placeholder={priceLabel} aria-label={priceLabel} />
-          <button className="btn btn-line btn-icon" onClick={() => set(k, list.filter((_, j) => j !== i))} aria-label="Remove"><X className="h-4 w-4" /></button>
+          <button className="btn btn-out btn-icon" onClick={() => set(k, list.filter((_, j) => j !== i))} aria-label="Remove"><X className="h-4 w-4" /></button>
         </div>
       ))}
       <button className="btn btn-soft btn-sm" onClick={() => set(k, [...list, { label: "", [priceKey]: "" } as any])}><Plus className="h-4 w-4" /> Add {k === "sizes" ? "size" : "material"}</button>
@@ -118,7 +119,7 @@ function Editor({ value, onClose }: { value: Partial<Product>; onClose: () => vo
 
         <div className="sticky bottom-0 -mx-5 flex gap-2 border-t border-line bg-white px-5 py-4 lg:-mx-6 lg:px-6">
           <button className="btn btn-primary flex-1" onClick={save} disabled={busy}>{busy && <Spinner />} {isNew ? "Add product" : "Save changes"}</button>
-          <button className="btn btn-line" onClick={onClose}>Cancel</button>
+          <button className="btn btn-out" onClick={onClose}>Cancel</button>
         </div>
       </div>
     </Sheet>
@@ -130,6 +131,11 @@ export default function ProductsAdmin() {
   const settings = useApp((s) => s.settings);
   const [edit, setEdit] = useState<Partial<Product> | null>(null);
   const [confirm, setConfirm] = useState<string | null>(null);
+  const [q, setQ] = useState("");
+  const [cat, setCat] = useState("");
+  const [shown, setShown] = useState("");
+  const t = q.trim().toLowerCase();
+  const list = (products || []).filter((p) => (!cat || p.category === cat) && (!shown || p.active === (shown === "on")) && (!t || [p.name, p.category].some((v) => v?.toLowerCase().includes(t))));
 
   async function toggle(p: Product) {
     const { error } = await supabase.from("vb_products").update({ active: !p.active }).eq("id", p.id);
@@ -147,30 +153,33 @@ export default function ProductsAdmin() {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div><h1 className="display-md text-[30px] lg:text-[38px]">Products & prices</h1><p className="text-ink-3">Changes show in the customer app straight away.</p></div>
-        <button className="btn btn-primary btn-sm" onClick={() => setEdit(blank())}><Plus className="h-4 w-4" /> Add product</button>
+      <PageHead icon={Box} title="Products" sub="Changes show on the website straight away.">
+        <button className="btn btn-primary" onClick={() => setEdit(blank())}><Plus className="h-4 w-4" /> Add Product</button>
+      </PageHead>
+      <Stats items={[
+        { icon: Box, label: "Total Products", value: products ? num(products.length) : "…" },
+        { icon: Eye, label: "On the Website", value: products ? num(products.filter((p) => p.active).length) : "…" },
+        { icon: EyeOff, label: "Hidden", value: products ? num(products.filter((p) => !p.active).length) : "…" },
+        { icon: Tags, label: "Categories", value: products ? num(new Set(products.filter((p) => p.active).map((p) => p.category)).size) : "…" },
+      ]} />
+      <div className="grid grid-cols-2 gap-2 lg:grid-cols-[2fr_1fr_1fr]">
+        <label className="relative col-span-2 block lg:col-span-1"><Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-3" /><input className="input !pl-10" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by Product or Category…" /></label>
+        <select className="input" aria-label="Category" value={cat} onChange={(e) => setCat(e.target.value)}><option value="">All Categories</option>{[...new Set((products || []).map((p) => p.category))].sort().map((c) => <option key={c}>{c}</option>)}</select>
+        <select className="input" aria-label="Shown on the website" value={shown} onChange={(e) => setShown(e.target.value)}><option value="">All Products</option><option value="on">On the website</option><option value="off">Hidden</option></select>
       </div>
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        {(products || []).map((p) => (
-          <article key={p.id} className={`overflow-hidden rounded-[18px] bg-white border border-ink shadow-[3px_3px_0_#191919] ${p.active ? "" : "opacity-60"}`}>
-            <button className="block w-full text-left" onClick={() => setEdit(p)}>
-              <div className="aspect-[5/3] bg-mist">{p.image_url && <img src={p.image_url} alt="" className="h-full w-full object-cover" />}</div>
-              <div className="p-4">
-                <div className="flex items-start justify-between gap-2"><div className="font-bold">{p.name}</div>{!p.active ? <Badge>Hidden</Badge> : p.featured ? <Badge tone="gold">Popular</Badge> : null}</div>
-                <div className="text-sm text-ink-3">{p.category}</div>
-                <div className="mt-2 text-sm"><b className="tabular">{money(p.unit_price, settings.currency)}</b> <span className="text-ink-3">/ {p.unit_label} · {p.sizes.length} sizes · {p.materials.length} materials</span></div>
-              </div>
-            </button>
-            <div className="flex items-center justify-between border-t border-line px-4 py-2.5">
-              <button className="text-sm font-semibold text-blue" onClick={() => toggle(p)}>{p.active ? "Hide" : "Show"}</button>
-              {confirm === p.id ? (
-                <span className="flex items-center gap-2 text-sm"><button className="font-semibold text-bad" onClick={() => remove(p)}>Delete</button><button className="text-ink-3" onClick={() => setConfirm(null)}>Keep</button></span>
-              ) : <button className="text-ink-3 hover:text-bad" onClick={() => setConfirm(p.id)} aria-label="Delete product"><Trash2 className="h-4 w-4" /></button>}
-            </div>
-          </article>
+      <NavyTable min={820} loading={!products} head={["#", "Product", "Category", "Sizes", `Price (${settings.currency})`, "Website", "Actions"]} empty={products && !list.length ? "No products match." : undefined}>
+        {list.map((p, i) => (
+          <tr key={p.id} className="hover:bg-mist/50">
+            <td className={`${TD} text-center font-bold`}>{i + 1}</td>
+            <td className={`${TD} border-l`}><button className="flex items-center gap-3 text-left" onClick={() => setEdit(p)}><span className="block h-14 w-20 shrink-0 overflow-hidden rounded-lg bg-mist">{p.image_url && <img src={p.image_url} alt="" loading="lazy" className="h-full w-full object-cover" />}</span><span><span className="block text-[15px] font-bold">{p.name}</span>{p.featured && <span className="text-[12px] font-semibold text-[#1d4fc4]">Popular</span>}</span></button></td>
+            <td className={`${TD} border-l`}><span className="rounded-md bg-[#ffd84a] px-2 py-0.5 text-[12px] font-semibold text-[#0b1d45]">{p.category}</span></td>
+            <td className={`${TD} max-w-[260px] border-l text-ink-2`}>{p.sizes.slice(0, 3).map((s) => s.label).join(", ")}{p.sizes.length > 3 ? ` +${p.sizes.length - 3}` : ""}</td>
+            <td className={`${TD} whitespace-nowrap border-l tabular`}>{Number(p.unit_price) ? `${Number(p.unit_price).toLocaleString("en-KE", { minimumFractionDigits: 2 })} / ${p.unit_label}` : "On quote"}</td>
+            <td className={`${TD} border-l`}><button role="switch" aria-checked={p.active} aria-label={`Show ${p.name} on the website`} onClick={() => toggle(p)} className={`relative h-6 w-11 rounded-full transition ${p.active ? "bg-ok" : "bg-[#c3cce0]"}`}><span className={`absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform ${p.active ? "translate-x-5" : ""}`} /></button></td>
+            <td className={`${TD} border-l`}>{confirm === p.id ? <span className="flex items-center gap-3 text-sm"><button className="font-semibold text-bad" onClick={() => remove(p)}>Delete</button><button className="text-ink-3" onClick={() => setConfirm(null)}>Keep</button></span> : <span className="flex gap-1.5"><Act icon={Pencil} label={`Edit ${p.name}`} onClick={() => setEdit(p)} /><Act icon={Trash2} tone="bad" label={`Delete ${p.name}`} onClick={() => setConfirm(p.id)} /></span>}</td>
+          </tr>
         ))}
-      </div>
+      </NavyTable>
       {edit && <Editor value={edit} onClose={() => setEdit(null)} />}
     </div>
   );

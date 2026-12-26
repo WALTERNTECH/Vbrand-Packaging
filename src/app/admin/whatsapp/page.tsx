@@ -1,13 +1,14 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import toast from "react-hot-toast";
-import { CalendarHeart, Gift, Megaphone, Send } from "lucide-react";
+import { CalendarHeart, Gift, Megaphone, Send, MessageCircle } from "lucide-react";
 import { callFn, supabase } from "@/lib/supabase";
 import { useAdmin } from "@/lib/adminStore";
 import { timeAgo } from "@/lib/format";
 import { Spinner } from "@/components/ui";
+import { PageHead } from "@/components/admin/ui";
 
-const CARD = "rounded-[18px] bg-white p-4 ring-1 ring-line shadow-[0_8px_24px_-16px_rgba(1,32,86,.35)] lg:p-5";
+const CARD = "rounded-xl bg-white p-4 ring-1 ring-line shadow-[0_8px_24px_-18px_rgba(1,32,86,.45)] lg:p-5";
 type Holiday = { day: string; name: string; message: string; enabled: boolean };
 
 export default function WhatsApp() {
@@ -61,7 +62,7 @@ export default function WhatsApp() {
   if (!cfg) return <div className="skel h-64 rounded-2xl" />;
   return (
     <div className="space-y-5">
-      <div><h1 className="display-md text-[30px] lg:text-[38px]">WhatsApp messages</h1><p className="text-ink-3">Holiday greetings, business anniversaries and special announcements to all clients. {reach} client{reach === 1 ? "" : "s"} can be reached.</p></div>
+      <PageHead icon={MessageCircle} title="WhatsApp Messages" sub={<>Holiday greetings, business anniversaries and special announcements to all clients. {reach} client{reach === 1 ? "" : "s"} can be reached.</>} />
 
       {!ready && <div className="rounded-[14px] bg-[#fff6d6] p-4 text-[14px] text-[#5c4500]"><b>Not connected yet.</b> Fill in the WhatsApp Business details below and switch it on. Until then, greetings are prepared but not sent.</div>}
 
@@ -94,7 +95,7 @@ export default function WhatsApp() {
           <li key={h.day} className="grid gap-2 py-3 sm:grid-cols-[150px_1fr_auto] sm:items-center">
             <div><b className="block text-[14px]">{h.name}</b><span className="text-[13px] text-ink-3">{new Date(h.day + "T00:00:00").toLocaleDateString("en-KE", { weekday: "short", day: "numeric", month: "short", year: "numeric" })}</span></div>
             <input className="input" value={h.message} onChange={(e) => setHol(hol.map((x, j) => (j === i ? { ...x, message: e.target.value } : x)))} />
-            <div className="flex items-center gap-2"><label className="flex items-center gap-2 text-[14px]"><input type="checkbox" className="h-5 w-5 accent-[#012056]" checked={h.enabled} onChange={(e) => setHol(hol.map((x, j) => (j === i ? { ...x, enabled: e.target.checked } : x)))} /> On</label><button className="btn btn-line btn-sm" onClick={() => saveHoliday(h)}>Save</button></div>
+            <div className="flex items-center gap-2"><label className="flex items-center gap-2 text-[14px]"><input type="checkbox" className="h-5 w-5 accent-[#012056]" checked={h.enabled} onChange={(e) => setHol(hol.map((x, j) => (j === i ? { ...x, enabled: e.target.checked } : x)))} /> On</label><button className="btn btn-out btn-sm" onClick={() => saveHoliday(h)}>Save</button></div>
           </li>
         ))}</ul>
       </div>
@@ -119,7 +120,7 @@ export default function WhatsApp() {
         <div className="mt-4 flex flex-wrap items-end gap-3">
           <button className="btn btn-primary" onClick={saveCfg} disabled={!!busy}>{busy === "save" && <Spinner />} Save</button>
           <label className="block"><span className="field-label">Test number</span><input className="input" inputMode="tel" value={testTo} onChange={(e) => setTestTo(e.target.value)} placeholder="0712 345 678" /></label>
-          <button className="btn btn-line" onClick={test} disabled={!!busy}>{busy === "test" && <Spinner />} Send test</button>
+          <button className="btn btn-out" onClick={test} disabled={!!busy}>{busy === "test" && <Spinner />} Send test</button>
         </div>
       </div>
     </div>

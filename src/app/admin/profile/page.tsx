@@ -6,6 +6,7 @@ import { supabase } from "@/lib/supabase";
 import { refreshProfile, useApp } from "@/lib/store";
 import { Spinner } from "@/components/ui";
 import { PasswordInput, passwordProblem, type AdminMe } from "@/components/admin/auth";
+import { PageHead } from "@/components/admin/ui";
 
 async function authFn<T = any>(action: string, body: Record<string, unknown>): Promise<T> {
   const { data, error } = await supabase.functions.invoke(`vb-auth?action=${action}`, { body });
@@ -24,7 +25,7 @@ async function confirmPassword(email: string, password: string) {
 }
 
 const Card = ({ icon: Icon, title, sub, children }: { icon: any; title: string; sub: string; children: React.ReactNode }) => (
-  <section className="rounded-[20px] border border-ink bg-white p-5 shadow-[4px_4px_0_#191919] lg:p-6">
+  <section className="rounded-xl bg-white p-5 ring-1 ring-line shadow-[0_8px_24px_-18px_rgba(1,32,86,.45)] lg:p-6">
     <div className="flex items-start gap-3">
       <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-lilac text-blue"><Icon className="h-5 w-5" /></span>
       <div><h2 className="text-[18px] font-medium">{title}</h2><p className="text-sm text-ink-3">{sub}</p></div>
@@ -131,10 +132,7 @@ export default function AdminProfile() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="display-md text-[30px] lg:text-[38px]">My profile</h1>
-        <p className="text-ink-3">Your staff login for the VBrand admin.</p>
-      </div>
+      <PageHead icon={UserRound} title="My Profile" sub="Your staff login for the VBrand admin." />
 
       {placeholder && (
         <div className="max-w-3xl rounded-2xl border border-ink bg-[#fff7d6] p-4 text-sm">
@@ -164,7 +162,7 @@ export default function AdminProfile() {
               )}
               <div className="flex flex-wrap gap-2">
                 <button className="btn btn-primary" disabled={busy === "move"}>{busy === "move" && <Spinner />} Move my admin access</button>
-                {!codeSent && <button type="button" className="btn btn-line" onClick={sendMoveCode} disabled={busy === "code"}>{busy === "code" && <Spinner />} Email me a code instead</button>}
+                {!codeSent && <button type="button" className="btn btn-out" onClick={sendMoveCode} disabled={busy === "code"}>{busy === "code" && <Spinner />} Email me a code instead</button>}
                 <button type="button" className="px-3 text-sm text-ink-3 hover:text-ink" onClick={() => setTaken(null)}>Cancel</button>
               </div>
               <p className="text-xs text-ink-3">Afterwards you sign in with {taken} and that login&apos;s password. Your old one-time login is switched off.</p>

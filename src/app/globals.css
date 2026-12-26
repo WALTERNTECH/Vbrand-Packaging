@@ -89,6 +89,9 @@ body {
 .btn-soft:hover:not(:disabled) { background: #d9e3fd; }
 .btn-line { background: #e8eefe; color: #012056; }
 .btn-line:hover:not(:disabled) { background: #d9e3fd; }
+.admin-narrow :is(h1, h2, h3, button, input, select, textarea, .btn, .input) { font-family: inherit; }
+.btn-out { background: #fff; color: #0b1d45; box-shadow: inset 0 0 0 1px #c3cfe8; }
+.btn-out:hover:not(:disabled) { background: #f3f6fe; box-shadow: inset 0 0 0 1px #1d4fc4; }
 .btn-danger { background: var(--color-bad); color: #fff; }
 .btn-sm { min-height: 36px; padding: 0 .8rem; font-size: 14px; border-radius: 10px; }
 .btn-lg { min-height: 48px; padding: 0 1.4rem; font-size: 16px; border-radius: 10px; }
@@ -259,3 +262,19 @@ html { scroll-behavior: smooth; }
 /* The loading screen leaves on its own, so a slow connection never hides a page that is already there */
 .splash{animation:splash-out .5s ease 2.5s forwards}
 @keyframes splash-out{to{opacity:0;visibility:hidden}}
+
+/* Customer table on laptops: sized to fit all nine columns, as in the client's design. */
+.cust-t td .cust-lines { white-space: nowrap; }
+.cust-t th:nth-child(4) { width: 99%; }
+@media (min-width: 1280px) and (max-width: 1535px) {
+  .cust-t { font-size: 13px; letter-spacing: -.022em; }
+  .cust-t td { padding: 3px 6px; }
+  .cust-t th, .cust-t th button { padding-left: 6px; padding-right: 6px; }
+  .cust-t th button { gap: 4px; }
+  .cust-t .cust-lines { font-size: 13px; }
+  .cust-t .cust-name { font-size: 15px; }
+  .cust-t td .gap-2 { gap: 5px; }
+  .cust-t td svg.h-4 { width: 14px; height: 14px; }
+  .cust-t td svg.h-7 { width: 24px; height: 24px; }
+  .cust-t .cust-act button { width: 26px; height: 26px; }
+}

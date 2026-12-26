@@ -120,10 +120,10 @@ export default function OrderDrawer({ orderId, onClose }: { orderId: string | nu
           {o.print_file_url && (
             <div className="grid grid-cols-2 gap-2">
               <button className="btn btn-ink btn-sm" onClick={() => downloadPDF(o.print_file_url!, fname).catch(() => toast.error("Download failed"))}><Download className="h-4 w-4" /> PDF</button>
-              <button className="btn btn-line btn-sm" onClick={() => downloadPNG(o.print_file_url!, fname).catch(() => toast.error("Download failed"))}><Download className="h-4 w-4" /> PNG</button>
+              <button className="btn btn-out btn-sm" onClick={() => downloadPNG(o.print_file_url!, fname).catch(() => toast.error("Download failed"))}><Download className="h-4 w-4" /> PNG</button>
             </div>
           )}
-          {o.kind === "design_service" && o.preview_url && <a href={o.preview_url} target="_blank" rel="noreferrer" className="btn btn-line btn-sm w-full"><Download className="h-4 w-4" /> Customer's logo file</a>}
+          {o.kind === "design_service" && o.preview_url && <a href={o.preview_url} target="_blank" rel="noreferrer" className="btn btn-out btn-sm w-full"><Download className="h-4 w-4" /> Customer's logo file</a>}
 
           <div className="rounded-2xl border border-line p-4 text-sm">
             <div className="font-bold">{o.customer_name || "Customer"}</div>
@@ -192,7 +192,7 @@ export default function OrderDrawer({ orderId, onClose }: { orderId: string | nu
               <div className="mt-3 grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
                 <Field label="Order total"><input className="input" inputMode="decimal" value={price.total} onChange={(e) => setPrice({ ...price, total: e.target.value })} /></Field>
                 <Field label="Due before production"><input className="input" inputMode="decimal" value={price.due} onChange={(e) => setPrice({ ...price, due: e.target.value })} /></Field>
-                <button className="btn btn-line" disabled={!!busy} onClick={savePrice}>Save</button>
+                <button className="btn btn-out" disabled={!!busy} onClick={savePrice}>Save</button>
               </div>
             </details>
             {Number(o.total) > 0 && o.payment_status !== "paid" && o.customer_phone && <a className="btn btn-soft btn-sm mt-3" target="_blank" rel="noreferrer" href={waLink(o.customer_phone, `Hello ${o.customer_name?.split(" ")[0] || ""}, your VBrand quote for ${[o.product_name, o.size, o.quantity ? `${num(o.quantity)} pcs` : ""].filter(Boolean).join(", ")} is ${money(o.total, settings.currency)}. View and pay here: ${window.location.origin}/orders/${o.id}`) || undefined}><MessageCircle className="h-4 w-4" /> Send quote on WhatsApp</a>}
@@ -213,7 +213,7 @@ export default function OrderDrawer({ orderId, onClose }: { orderId: string | nu
 
           <div className="border-t border-line pt-4">
             {confirmDelete ? (
-              <div className="flex flex-wrap items-center gap-3 text-sm"><span>Delete {o.order_no} permanently?</span><button className="btn btn-danger btn-sm" onClick={del} disabled={!!busy}>Delete order</button><button className="btn btn-line btn-sm" onClick={() => setConfirmDelete(false)}>Keep it</button></div>
+              <div className="flex flex-wrap items-center gap-3 text-sm"><span>Delete {o.order_no} permanently?</span><button className="btn btn-danger btn-sm" onClick={del} disabled={!!busy}>Delete order</button><button className="btn btn-out btn-sm" onClick={() => setConfirmDelete(false)}>Keep it</button></div>
             ) : (
               <button className="flex items-center gap-2 text-sm font-semibold text-bad" onClick={() => setConfirmDelete(true)}><Trash2 className="h-4 w-4" /> Delete order</button>
             )}

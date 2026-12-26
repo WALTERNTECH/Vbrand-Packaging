@@ -1,16 +1,17 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { AlertCircle, CheckCircle2, Circle } from "lucide-react";
+import { AlertCircle, Box, Image as ImageIcon, Plus, ShoppingCart } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { useAdmin } from "@/lib/adminStore";
 import { useApp } from "@/lib/store";
 import { money, num, PAYMENT_LABEL, payTone, PRINT_FLOW, STATUS_LABEL, statusTone, timeAgo } from "@/lib/format";
 import type { SecureSettings } from "@/lib/types";
 import { Badge } from "@/components/ui";
+import { CARD, inFactory, NavyTable, PageHead, Stats, TD, Thumb, toPrice } from "@/components/admin/ui";
 import OrderDrawer from "@/components/admin/OrderDrawer";
+import { Cart, Doc, Home, Lorry, People, Plant, Purse, Stock } from "@/components/admin/icons";
 
-const PRODUCTION = ["approved", "plate_making", "printing", "converting", "packing", "ready", "dispatched"];
 
 function RevenueChart({ days }: { days: { date: Date; value: number; count: number }[] }) {
   const [hover, setHover] = useState<number | null>(null);
@@ -22,7 +23,7 @@ function RevenueChart({ days }: { days: { date: Date; value: number; count: numb
   return (
     <div className="relative">
       <svg viewBox={`0 0 ${W} ${H}`} className="h-[200px] w-full" role="img" aria-label="Order value per day, last 30 days" onMouseLeave={() => setHover(null)}>
-        {ticks.map((t, i) => <line key={i} x1={0} x2={W} y1={(H - padB) * (1 - t / max)} y2={(H - padB) * (1 - t / max)} stroke="#eeeaf5" strokeWidth={1} />)}
+        {ticks.map((t, i) => <line key={i} x1={0} x2={W} y1={(H - padB) * (1 - t / max)} y2={(H - padB) * (1 - t / max)} stroke="#e3e9f6" strokeWidth={1} />)}
         {days.map((d, i) => {
           const bh = d.value > 0 ? Math.max(3, ((H - padB) * d.value) / max) : 0;
           const x = padL + i * bw + gap / 2, y = H - padB - bh;
@@ -53,11 +54,16 @@ function RevenueChart({ days }: { days: { date: Date; value: number; count: numb
 
 export default function Overview() {
   const orders = useAdmin((s) => s.orders);
-  const customers = useAdmin((s) => s.customers);
   const products = useAdmin((s) => s.products);
   const settings = useApp((s) => s.settings);
   const [secure, setSecure] = useState<SecureSettings | null>(null);
   const [open, setOpen] = useState<string | null>(null);
+  const [clients, setClients] = useState<number | null>(null);
+  const [lowStock, setLowStock] = useState(0);
+  useEffect(() => {
+    supabase.from("vb_clients").select("id", { count: "exact", head: true }).then(({ count }) => setClients(count));
+    supabase.from("vb_stock").select("quantity, reorder_at").then(({ data }) => setLowStock((data || []).filter((x) => Number(x.quantity) <= Number(x.reorder_at)).length));
+  }, []);
 
   useEffect(() => { supabase.from("vb_secure_settings").select("*").eq("id", 1).single().then(({ data }) => setSecure(data as SecureSettings)); }, []);
 
@@ -72,16 +78,11 @@ export default function Overview() {
     recent.forEach((o) => { if (o.product_name) prodCount[o.product_name] = (prodCount[o.product_name] || 0) + 1; });
     return {
       collected: recent.reduce((a, o) => a + Number(o.amount_paid), 0),
-      booked: recent.reduce((a, o) => a + Number(o.total), 0),
-      count: recent.length,
-      awaiting: list.filter((o) => ["unpaid", "failed"].includes(o.payment_status) && Number(o.amount_due_now) > 0),
       verify: list.filter((o) => o.payment_status === "pending" && o.payment_method === "mpesa_manual"),
-      production: list.filter((o) => PRODUCTION.includes(o.status)).length,
-      newCustomers: (customers || []).filter((c) => new Date(c.created_at).getTime() >= since).length,
       days, byStatus,
-      top: Object.entries(prodCount).sort((a, b) => b[1] - a[1]).slice(0, 4),
+      sold: prodCount,
     };
-  }, [orders, customers]);
+  }, [orders]);
 
   const checklist = [
     { ok: (settings.notify_emails?.length || 0) > 0 || !!settings.support_email, label: "Email address for new-order alerts", href: "/admin/settings?tab=email" },
@@ -93,89 +94,94 @@ export default function Overview() {
   const setupLeft = checklist.filter((c) => !c.ok).length;
   const maxStage = Math.max(1, ...stats.byStatus.map((x) => x.n));
 
+  const v = (n: number) => (orders ? num(n) : "…");
+  const h = new Date().getHours();
+  const todo = [
+    { icon: Doc, label: "Quotes to price", n: (orders || []).filter(toPrice).length, href: "/admin/quotations" },
+    { icon: Purse, label: "M-Pesa payments to verify", n: stats.verify.length, href: "/admin/orders" },
+    { icon: ImageIcon, label: "Artwork to check", n: (orders || []).filter((o) => o.status === "artwork_review").length, href: "/admin/board" },
+    { icon: Lorry, label: "Orders ready to send", n: (orders || []).filter((o) => o.kind === "print" && o.status === "ready").length, href: "/admin/deliveries" },
+    { icon: Stock, label: "Stock running low", n: lowStock, href: "/admin/inventory" },
+  ];
+  const pic = (id: string | null) => products?.find((p) => p.id === id)?.image_url;
+
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div><h1 className="display-md text-[30px] lg:text-[38px]">Dashboard</h1><p className="text-ink-3">{new Date().getHours() < 12 ? "Good morning" : new Date().getHours() < 17 ? "Good afternoon" : "Good evening"}. Here is the last 30 days.</p></div>
-        <Link href="/admin/orders" className="btn btn-primary btn-sm">All orders</Link>
+    <div className="space-y-4">
+      <PageHead icon={Home} title="Dashboard" sub={`${h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening"}. ${new Date().toLocaleDateString("en-KE", { weekday: "long", day: "numeric", month: "long" })}`}>
+        <Link href="/admin/customers?add" className="btn btn-primary"><Plus className="h-4 w-4" /> Add Customer</Link>
+        <Link href="/admin/orders" className="btn btn-out"><ShoppingCart className="h-4 w-4" /> All Orders</Link>
+      </PageHead>
+
+      <Stats items={[
+        { icon: People, label: "Total Customers", value: clients == null ? "…" : num(clients), href: "/admin/customers" },
+        { icon: Box, label: "Products on Website", value: products ? num(products.filter((p) => p.active).length) : "…", href: "/admin/products" },
+        { icon: Cart, label: "Active Orders", value: v((orders || []).filter((o) => !["delivered", "completed", "cancelled"].includes(o.status)).length), href: "/admin/orders" },
+        { icon: Plant, label: "In Manufacturing", value: v((orders || []).filter(inFactory).length), href: "/admin/board" },
+        { icon: Purse, label: "Received (30 Days)", value: orders ? money(stats.collected, settings.currency) : "…", href: "/admin/business" },
+      ]} />
+
+      <div className="grid gap-4 xl:grid-cols-[1fr_330px]">
+        <div className="min-w-0 space-y-2">
+          <NavyTable min={720} loading={!orders} head={["#", "Customer", "Product", "Quantity", `Total (${settings.currency})`, "Stage", "Payment"]}
+            empty={orders && !orders.length ? <><p className="text-[16px] font-semibold text-ink">No orders yet</p><p>Orders and quote requests from the website appear here straight away.</p></> : undefined}>
+            {(orders || []).slice(0, 8).map((o, i) => (
+              <tr key={o.id} onClick={() => setOpen(o.id)} className="cursor-pointer hover:bg-mist/60">
+                <td className={`${TD} text-center font-bold`}>{i + 1}</td>
+                <td className={`${TD} border-l`}><button className="text-left"><span className="block text-[15px] font-bold">{o.customer_name}</span><span className="block text-[12px] text-ink-3">{o.order_no} · {timeAgo(o.created_at)}</span></button></td>
+                <td className={`${TD} border-l`}><span className="flex items-center gap-2.5"><Thumb src={pic(o.product_id) || o.preview_url} /><span className="font-semibold">{o.product_name || o.kind}</span></span></td>
+                <td className={`${TD} border-l tabular`}>{o.quantity ? num(o.quantity) : "—"}</td>
+                <td className={`${TD} border-l font-bold tabular`}>{toPrice(o) ? <Badge tone="warn">To price</Badge> : num(o.total)}</td>
+                <td className={`${TD} border-l`}><Badge tone={statusTone(o.status)} dot>{STATUS_LABEL[o.status]}</Badge></td>
+                <td className={`${TD} border-l`}><Badge tone={payTone(o.payment_status)}>{PAYMENT_LABEL[o.payment_status]}</Badge></td>
+              </tr>
+            ))}
+          </NavyTable>
+        </div>
+        <section className={CARD}>
+          <h2 className="text-[16px] font-bold">Waiting for You</h2>
+          <ul className="mt-2 space-y-1.5">{todo.map((x) => (
+            <li key={x.label}><Link href={x.href} className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-[14px] font-semibold transition ${x.n ? "bg-[#fff4cc] hover:bg-[#ffe99a]" : "bg-mist text-ink-3 hover:bg-[#e8eefe]"}`}><x.icon className={`h-5 w-5 ${x.n ? "text-[#a86a00]" : "text-[#8fa3d0]"}`} />{x.label}<b className="ml-auto text-[16px] tabular">{orders ? x.n : "…"}</b></Link></li>
+          ))}</ul>
+        </section>
       </div>
 
-      {setupLeft > 0 && (
-        <section className="rounded-3xl border-[1.5px] border-gold/60 bg-[#fffaf0] p-5">
-          <div className="flex items-center gap-2 font-bold"><AlertCircle className="h-5 w-5 text-gold-deep" /> Finish setup · {setupLeft} left</div>
-          <p className="mt-1 text-sm text-ink-2">Once these are filled in, payments, emails and alerts connect automatically.</p>
-          <ul className="mt-4 grid gap-2 sm:grid-cols-2">
-            {checklist.map((c) => (
-              <li key={c.label}><Link href={c.href} className="flex items-center gap-2.5 rounded-xl bg-white px-3 py-2.5 text-sm font-semibold hover:ring-1 hover:ring-gold">{c.ok ? <CheckCircle2 className="h-4 w-4 text-ok" /> : <Circle className="h-4 w-4 text-ink-3" />}<span className={c.ok ? "text-ink-3 line-through" : ""}>{c.label}</span></Link></li>
+      <div className="grid gap-4 xl:grid-cols-[1fr_330px]">
+        <section className={CARD}>
+          <h2 className="text-[16px] font-bold">Order Value per Day</h2>
+          <div className="mt-3">{orders ? <RevenueChart days={stats.days} /> : <div className="skel h-[200px] rounded-xl" />}</div>
+        </section>
+        <section className={CARD}>
+          <div className="flex items-center justify-between"><h2 className="text-[16px] font-bold">Orders by Stage</h2><Link href="/admin/board" className="text-sm font-semibold text-blue">Open</Link></div>
+          <ul className="mt-3 space-y-2">
+            {stats.byStatus.map(({ s, n }) => (
+              <li key={s} className="grid grid-cols-[122px_1fr_24px] items-center gap-2.5 text-[13px]">
+                <span className="truncate text-ink-2">{STATUS_LABEL[s]}</span>
+                <span className="h-2.5 overflow-hidden rounded-full bg-[#e8eefe]"><span className="block h-full rounded-full bg-[#fec300]" style={{ width: `${(n / maxStage) * 100}%` }} /></span>
+                <span className="text-right font-bold tabular">{n}</span>
+              </li>
             ))}
           </ul>
         </section>
-      )}
+      </div>
 
-      <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {[
-          { label: "Collected", value: money(stats.collected, settings.currency), sub: `of ${money(stats.booked, settings.currency)} ordered` },
-          { label: "Orders", value: num(stats.count), sub: `${num(stats.newCustomers)} new customers` },
-          { label: "In production", value: num(stats.production), sub: "approved to dispatched" },
-          { label: "Awaiting payment", value: num(stats.awaiting.length), sub: money(stats.awaiting.reduce((a, o) => a + Number(o.amount_due_now) - Number(o.amount_paid), 0), settings.currency) },
-        ].map((k) => (
-          <div key={k.label} className="rounded-2xl bg-white p-4 border border-ink shadow-[3px_3px_0_#191919] lg:p-5">
-            <div className="text-sm text-ink-3">{k.label}</div>
-            <div className="mt-1 text-[22px] font-extrabold tabular wide lg:text-[26px]">{orders ? k.value : <span className="skel inline-block h-7 w-24 rounded" />}</div>
-            <div className="mt-0.5 text-xs text-ink-3">{k.sub}</div>
-          </div>
-        ))}
+      <section className={CARD}>
+        <div className="flex items-center justify-between"><h2 className="text-[16px] font-bold">Products</h2><Link href="/admin/products" className="text-sm font-semibold text-blue">Manage</Link></div>
+        <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-5">
+          {(products || []).filter((p) => p.active).slice(0, 10).map((p) => (
+            <Link key={p.id} href="/admin/products" className="group overflow-hidden rounded-lg ring-1 ring-line transition hover:-translate-y-0.5 hover:ring-[#1d4fc4]">
+              <span className="block aspect-[2/1] overflow-hidden bg-mist">{p.image_url && <img src={p.image_url} alt="" loading="lazy" className="h-full w-full object-cover transition duration-500 group-hover:scale-105" />}</span>
+              <span className="flex items-center justify-between gap-2 px-2.5 py-2 text-[13px] font-semibold leading-tight">{p.name}{stats.sold[p.name] > 0 && <span className="shrink-0 rounded-full bg-[#fec300] px-1.5 text-[12px] tabular" title="Orders in the last 30 days">{stats.sold[p.name]}</span>}</span>
+            </Link>
+          ))}
+        </div>
       </section>
 
-      {stats.verify.length > 0 && (
-        <section className="rounded-2xl bg-warn-soft p-4">
-          <div className="font-bold text-warn">{stats.verify.length} M-Pesa payment{stats.verify.length > 1 ? "s" : ""} to verify</div>
-          <div className="mt-2 flex flex-wrap gap-2">{stats.verify.map((o) => <button key={o.id} className="btn btn-line btn-sm" onClick={() => setOpen(o.id)}>{o.order_no} · {o.mpesa_receipt}</button>)}</div>
+      {setupLeft > 0 && secure && (
+        <section className={CARD}>
+          <h2 className="flex items-center gap-2 text-[16px] font-bold"><AlertCircle className="h-5 w-5 text-gold-deep" /> Finish Setup · {setupLeft} left</h2>
+          <div className="mt-2.5 flex flex-wrap gap-2">{checklist.filter((c) => !c.ok).map((c) => <Link key={c.label} href={c.href} className="rounded-lg bg-[#fff4cc] px-3 py-2 text-[13.5px] font-semibold hover:bg-[#ffe99a]">{c.label}</Link>)}</div>
         </section>
       )}
-
-      <div className="grid gap-6 lg:grid-cols-[1.5fr_1fr]">
-        <section className="rounded-[18px] bg-white p-5 border border-ink shadow-[3px_3px_0_#191919]">
-          <h2 className="font-bold">Order value per day</h2>
-          <div className="mt-4">{orders ? <RevenueChart days={stats.days} /> : <div className="skel h-[200px] rounded-xl" />}</div>
-        </section>
-        <section className="rounded-[18px] bg-white p-5 border border-ink shadow-[3px_3px_0_#191919]">
-          <div className="flex items-center justify-between"><h2 className="font-bold">Print orders by stage</h2><Link href="/admin/board" className="text-sm font-semibold text-blue">Board</Link></div>
-          <ul className="mt-4 space-y-2">
-            {stats.byStatus.map(({ s, n }) => (
-              <li key={s} className="grid grid-cols-[130px_1fr_32px] items-center gap-3 text-sm">
-                <span className="truncate text-ink-2">{STATUS_LABEL[s]}</span>
-                <span className="h-2.5 overflow-hidden rounded-full bg-mist"><span className="block h-full rounded-full bg-blue" style={{ width: `${(n / maxStage) * 100}%` }} /></span>
-                <span className="text-right font-semibold tabular">{n}</span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      </div>
-
-      <div className="grid gap-6 lg:grid-cols-[1.5fr_1fr]">
-        <section className="rounded-[18px] bg-white p-5 border border-ink shadow-[3px_3px_0_#191919]">
-          <div className="flex items-center justify-between"><h2 className="font-bold">Latest orders</h2><span className="text-xs text-ink-3">Updates live</span></div>
-          {orders && orders.length === 0 && <p className="mt-6 text-sm text-ink-3">No orders yet. They appear here the moment a customer sends one.</p>}
-          <ul className="mt-3 divide-y divide-line">
-            {(orders || []).slice(0, 8).map((o) => (
-              <li key={o.id}>
-                <button onClick={() => setOpen(o.id)} className="flex w-full items-center gap-3 py-3 text-left">
-                  <span className="checker grid h-12 w-10 shrink-0 place-items-center overflow-hidden rounded-lg">{o.preview_url && <img src={o.preview_url} alt="" className="max-h-full max-w-full" />}</span>
-                  <span className="min-w-0 flex-1"><span className="block font-bold tabular">{o.order_no} <span className="font-normal text-ink-3">· {o.customer_name}</span></span><span className="block truncate text-xs text-ink-3">{o.product_name || o.kind} · {timeAgo(o.created_at)}</span></span>
-                  <span className="hidden flex-col items-end gap-1 sm:flex"><Badge tone={statusTone(o.status)}>{STATUS_LABEL[o.status]}</Badge><Badge tone={payTone(o.payment_status)}>{PAYMENT_LABEL[o.payment_status]}</Badge></span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </section>
-        <section className="rounded-[18px] bg-white p-5 border border-ink shadow-[3px_3px_0_#191919]">
-          <h2 className="font-bold">Most ordered</h2>
-          {stats.top.length === 0 ? <p className="mt-4 text-sm text-ink-3">Shows once orders come in.</p> : (
-            <ol className="mt-3 space-y-2.5">{stats.top.map(([name, n]) => <li key={name} className="flex justify-between text-sm"><span>{name}</span><span className="font-semibold tabular">{n}</span></li>)}</ol>
-          )}
-        </section>
-      </div>
 
       <OrderDrawer orderId={open} onClose={() => setOpen(null)} />
     </div>

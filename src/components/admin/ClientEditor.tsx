@@ -68,7 +68,7 @@ export default function ClientEditor({ value, points, password, onClose, onSaved
                     <input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" aria-label={`Picture for product ${i + 1}`} onChange={(e) => picture(i, e.target.files?.[0])} />
                   </label>
                   <div className="min-w-0 flex-1"><Field label={`Product ${i + 1}`}><input className="input" list="cl-products" value={p.name} onChange={(e) => name(i, e.target.value)} placeholder="e.g. Sliced Bread Bag (Flexo)" /></Field></div>
-                  <button className="btn btn-line btn-icon self-end" onClick={() => setC({ ...c, products: c.products.filter((_, j) => j !== i) })} aria-label={`Remove product ${i + 1}`}><Trash2 className="h-4 w-4" /></button>
+                  <button className="btn btn-out btn-icon self-end" onClick={() => setC({ ...c, products: c.products.filter((_, j) => j !== i) })} aria-label={`Remove product ${i + 1}`}><Trash2 className="h-4 w-4" /></button>
                 </div>
                 <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
                   <Field label="Price (KES)"><input className="input tabular" inputMode="decimal" value={p.price ?? ""} onChange={(e) => setP(i, { price: decimal(e.target.value) })} /></Field>
@@ -86,7 +86,7 @@ export default function ClientEditor({ value, points, password, onClose, onSaved
         <Field label="Notes"><textarea className="input" value={c.notes || ""} onChange={(e) => set("notes", e.target.value)} /></Field>
         <div className="sticky bottom-0 -mx-5 flex gap-2 border-t border-line bg-white px-5 py-3 lg:-mx-6 lg:px-6">
           <button className="btn btn-primary flex-1" disabled={busy || uploading !== null} onClick={save}>{busy ? "Saving…" : "Save customer"}</button>
-          <button className="btn btn-line" onClick={onClose}>Cancel</button>
+          <button className="btn btn-out" onClick={onClose}>Cancel</button>
         </div>
       </div>
     </Sheet>

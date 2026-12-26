@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import toast from "react-hot-toast";
 import { motion } from "framer-motion";
 import {
-  Boxes, ChevronDown, ExternalLink, Factory, KeyRound, LayoutDashboard, LogOut, Mail, Menu, ReceiptText, Settings, ShieldCheck, UserRound, Users, X, LineChart, MessageCircle, Star,
+  Bell, Box, ChevronDown, Ellipsis, ExternalLink, KeyRound, LogOut, Mail, Menu, MessageCircle, ReceiptText, ShieldCheck, Star, UserRound, Users, X, type LucideIcon,
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { refreshProfile, useApp } from "@/lib/store";
@@ -14,28 +14,30 @@ import { money } from "@/lib/format";
 import type { Order } from "@/lib/types";
 import { Logo, Spinner } from "@/components/ui";
 import { PressLoader } from "@/components/Splash";
+import { Fira_Sans_Condensed } from "next/font/google";
+import { Bars, Cart, Doc, Gear, Home, Lorry, People, Person, Plant, Stock } from "@/components/admin/icons";
+import { AdminLogo, toPrice } from "@/components/admin/ui";
 import { PasswordInput, passwordProblem, type AdminMe } from "@/components/admin/auth";
 
-const NAV = [
-  { group: "Run the shop", items: [
-    { href: "/admin", label: "Dashboard", icon: LayoutDashboard },
-    { href: "/admin/orders", label: "Orders", icon: ReceiptText },
-    { href: "/admin/board", label: "Production", icon: Factory },
-    { href: "/admin/customers", label: "Customers", icon: Users },
-    { href: "/admin/business", label: "Business & invoices", icon: LineChart },
-  ] },
-  { group: "Grow", items: [
-    { href: "/admin/whatsapp", label: "WhatsApp messages", icon: MessageCircle },
-    { href: "/admin/reviews", label: "Reviews", icon: Star },
-  ] },
-  { group: "Catalogue", items: [
-    { href: "/admin/products", label: "Products & prices", icon: Boxes },
-  ] },
-  { group: "Account", items: [
-    { href: "/admin/emails", label: "Email log", icon: Mail },
-    { href: "/admin/settings", label: "Settings", icon: Settings },
-    { href: "/admin/profile", label: "My profile", icon: UserRound },
-  ] },
+const narrow = Fira_Sans_Condensed({ subsets: ["latin"], weight: ["400", "500", "600", "700"], display: "swap" });
+
+// The client's menu, in his order. Pages that aren't in his design sit under "More".
+const NAV: { href: string; label: string; icon: LucideIcon }[] = [
+  { href: "/admin", label: "Dashboard", icon: Home },
+  { href: "/admin/customers", label: "Customers", icon: People },
+  { href: "/admin/products", label: "Products", icon: Box },
+  { href: "/admin/orders", label: "Orders", icon: Cart },
+  { href: "/admin/quotations", label: "Quotations", icon: Doc },
+  { href: "/admin/board", label: "Manufacturing", icon: Plant },
+  { href: "/admin/deliveries", label: "Deliveries", icon: Lorry },
+  { href: "/admin/inventory", label: "Inventory", icon: Stock },
+  { href: "/admin/business", label: "Reports", icon: Bars },
+  { href: "/admin/settings", label: "Settings", icon: Gear },
+];
+const MORE: typeof NAV = [
+  { href: "/admin/whatsapp", label: "WhatsApp", icon: MessageCircle },
+  { href: "/admin/reviews", label: "Reviews", icon: Star },
+  { href: "/admin/emails", label: "Email log", icon: Mail },
 ];
 
 /** Split screen used by the sign-in and first-password screens. */
@@ -163,6 +165,8 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
   const [me, setMe] = useState<AdminMe | null>(null);
   const [menu, setMenu] = useState(false);
   const [account, setAccount] = useState(false);
+  const [bell, setBell] = useState(false);
+  const orders = useAdmin((s) => s.orders);
   const accRef = useRef<HTMLDivElement>(null);
   const uid = session?.user.id;
 
@@ -171,9 +175,9 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
     supabase.rpc("vb_admin_me").then(({ data }) => setMe((data as AdminMe) || null));
   }, [isAdmin, uid]);
   const reloadMe = () => supabase.rpc("vb_admin_me").then(({ data }) => setMe((data as AdminMe) || null));
-  useEffect(() => { setMenu(false); setAccount(false); }, [path]);
+  useEffect(() => { setMenu(false); setAccount(false); setBell(false); }, [path]);
   useEffect(() => {
-    const close = (e: MouseEvent) => { if (accRef.current && !accRef.current.contains(e.target as Node)) setAccount(false); };
+    const close = (e: MouseEvent) => { if (accRef.current && !accRef.current.contains(e.target as Node)) { setAccount(false); setBell(false); } };
     document.addEventListener("mousedown", close);
     return () => document.removeEventListener("mousedown", close);
   }, []);
@@ -215,82 +219,95 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
   if (me.must_change_password) return <FirstPassword me={me} onDone={reloadMe} />;
 
   const active = (href: string) => (href === "/admin" ? path === "/admin" : path?.startsWith(href));
+  const count = (f: (o: Order) => boolean) => (orders || []).filter(f).length;
+  const badge: Record<string, number> = { "/admin/quotations": count(toPrice), "/admin/deliveries": count((o) => o.kind === "print" && o.status === "ready") };
+  const alerts = [
+    { label: "Quotes to price", n: badge["/admin/quotations"], href: "/admin/quotations" },
+    { label: "M-Pesa payments to verify", n: count((o) => o.payment_status === "pending" && o.payment_method === "mpesa_manual"), href: "/admin/orders" },
+    { label: "Artwork to check", n: count((o) => o.status === "artwork_review"), href: "/admin/board" },
+    { label: "Orders ready to send", n: badge["/admin/deliveries"], href: "/admin/deliveries" },
+  ].filter((a) => a.n > 0);
+  const waiting = alerts.reduce((a, x) => a + x.n, 0);
   const name = me.full_name || profile?.full_name || session.user.email || "Staff";
-  const initials = name.split(/[\s@.]+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
-
+  const link = (n: (typeof NAV)[number]) => (
+    <li key={n.href} className="border-t border-white/12 py-[3px] first:border-0">
+      <Link href={n.href} aria-current={active(n.href) ? "page" : undefined} className={`flex items-center gap-3 rounded-lg px-2.5 py-2 text-[15px] font-semibold transition max-lg:py-2.5 ${active(n.href) ? "bg-[#fec300] text-[#0b1d45]" : "text-white hover:bg-white/10"}`}>
+        <n.icon className="h-[22px] w-[22px] shrink-0" /> {n.label}
+        {!!badge[n.href] && <span className="ml-auto rounded-full bg-[#e4283c] px-2 py-0.5 text-[12px] font-bold leading-none text-white tabular">{badge[n.href]}</span>}
+      </Link>
+    </li>
+  );
   const nav = (
-    <nav className="space-y-6" aria-label="Admin">
-      {NAV.map((g) => (
-        <div key={g.group}>
-          <div className="px-3 pb-1.5 text-[12px] uppercase tracking-[.12em] text-white/50">{g.group}</div>
-          <ul className="space-y-0.5">
-            {g.items.map((n) => (
-              <li key={n.href}>
-                <Link href={n.href} className={`relative flex items-center gap-3 rounded-lg px-3 py-2.5 text-[15px] transition ${active(n.href) ? "bg-[#fec300] font-semibold text-ink" : "text-white/85 hover:bg-white/10 hover:text-white"}`}>
-                  <n.icon className="h-[18px] w-[18px]" /> {n.label}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </div>
-      ))}
+    <nav aria-label="Admin">
+      <ul>{NAV.map(link)}</ul>
+      <details className="mt-1 border-t border-white/12 pt-1" open={MORE.some((n) => active(n.href)) || undefined}>
+        <summary className="flex cursor-pointer list-none items-center gap-3 rounded-lg px-3 py-2.5 text-[14px] font-medium text-white/75 hover:bg-white/10"><Ellipsis className="h-[22px] w-[22px]" /> More <ChevronDown className="ml-auto h-4 w-4" /></summary>
+        <ul>{MORE.map(link)}</ul>
+      </details>
     </nav>
+  );
+  const status = (
+    <div className="mt-auto space-y-1 border-t border-white/12 px-1 pt-3 text-[13px] text-white/80">
+      <span className="flex items-center gap-2 px-2"><span className={`h-2 w-2 rounded-full ${live ? "bg-[#3ddc97]" : "bg-white/40"}`} />{live ? "Live updates on" : "Connecting…"}</span>
+      <Link href="/" target="_blank" className="flex items-center gap-2 rounded-lg px-2 py-1.5 hover:bg-white/10"><ExternalLink className="h-4 w-4" /> View website</Link>
+    </div>
   );
 
   return (
-    <div className="min-h-dvh bg-[#fbfaff]">
-      <header className="sticky top-0 z-40 h-14 border-b border-ink bg-white/95 backdrop-blur">
-        <div className="flex h-full items-center gap-3 px-3 lg:px-5">
-          <button className="grid h-10 w-10 place-items-center rounded-lg hover:bg-mist lg:hidden" onClick={() => setMenu(true)} aria-label="Open menu"><Menu className="h-5 w-5" /></button>
-          <Link href="/admin" className="flex items-center gap-2.5"><Logo /><span className="hidden rounded-md bg-ink px-2 py-0.5 text-[12px] text-white sm:inline">Admin</span></Link>
-          <div className="ml-auto flex items-center gap-2">
-            <span className="hidden items-center gap-2 rounded-full border border-line px-3 py-1.5 text-[13px] text-ink-3 sm:flex">
-              <span className="relative flex h-2 w-2">{live && <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-ok opacity-60" />}<span className={`relative inline-flex h-2 w-2 rounded-full ${live ? "bg-ok" : "bg-line"}`} /></span>
-              {live ? "Live" : "Connecting…"}
-            </span>
-            <Link href="/" target="_blank" className="btn btn-line btn-sm hidden md:inline-flex"><ExternalLink className="h-4 w-4" /> View site</Link>
-            <div className="relative" ref={accRef}>
-              <button onClick={() => setAccount(!account)} className="flex items-center gap-2 rounded-full border border-ink py-1 pl-1 pr-2.5 hover:bg-mist" aria-expanded={account} aria-label="Account menu">
-                <span className="grid h-8 w-8 place-items-center rounded-full bg-blue text-[12px] font-semibold text-white">{initials}</span>
-                <ChevronDown className="h-4 w-4" />
-              </button>
-              {account && (
-                <motion.div initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} className="absolute right-0 mt-2 w-64 overflow-hidden rounded-xl border border-ink bg-white shadow-[4px_4px_0_#191919]">
-                  <div className="border-b border-line px-4 py-3"><div className="truncate font-medium">{name}</div><div className="truncate text-xs text-ink-3">{session.user.email} · {me.role}</div></div>
-                  <Link href="/admin/profile" className="flex items-center gap-2.5 px-4 py-2.5 text-sm hover:bg-mist"><UserRound className="h-4 w-4" /> My profile & password</Link>
-                  <Link href="/" target="_blank" className="flex items-center gap-2.5 px-4 py-2.5 text-sm hover:bg-mist"><ExternalLink className="h-4 w-4" /> Open customer site</Link>
-                  <button onClick={() => supabase.auth.signOut()} className="flex w-full items-center gap-2.5 border-t border-line px-4 py-2.5 text-left text-sm text-bad hover:bg-bad/5"><LogOut className="h-4 w-4" /> Sign out</button>
-                </motion.div>
-              )}
+    <div className={`${narrow.className} admin-narrow min-h-dvh bg-[#eef3ff] lg:flex`}>
+      <aside className="sticky top-0 hidden h-dvh w-[184px] shrink-0 flex-col overflow-y-auto no-scrollbar bg-[#012056] px-1.5 pb-3 pt-2.5 2xl:w-[214px] lg:flex">
+        <Link href="/admin" className="mb-1.5 block border-b border-white/15 px-3 pb-2.5"><AdminLogo /></Link>
+        {nav}
+        {status}
+      </aside>
+
+      {menu && (
+        <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal aria-label="Menu">
+          <button className="absolute inset-0 bg-black/50" onClick={() => setMenu(false)} aria-label="Close menu" />
+          <motion.div initial={{ x: -300 }} animate={{ x: 0 }} transition={{ type: "spring", damping: 28, stiffness: 300 }} className="absolute inset-y-0 left-0 flex w-[272px] flex-col overflow-y-auto bg-[#012056] px-2.5 py-4">
+            <div className="mb-3 flex items-start justify-between border-b border-white/15 px-2 pb-3"><AdminLogo /><button className="grid h-10 w-10 place-items-center rounded-lg text-white hover:bg-white/10" onClick={() => setMenu(false)} aria-label="Close menu"><X className="h-5 w-5" /></button></div>
+            {nav}
+            {status}
+          </motion.div>
+        </div>
+      )}
+
+      <div className="min-w-0 flex-1">
+        {/* Phone: the bar sticks and the title scrolls. Computer: title, bell and account share one row. */}
+        <header className="contents lg:sticky lg:top-0 lg:z-40 lg:flex lg:items-center lg:gap-2 lg:bg-white lg:px-3 lg:py-2 lg:shadow-[0_6px_18px_-14px_rgba(1,32,86,.6)]">
+          <div className="sticky top-0 z-40 flex h-14 items-center gap-2 bg-[#012056] px-3 text-white lg:static lg:order-2 lg:ml-auto lg:h-auto lg:shrink-0 lg:bg-transparent lg:px-0 lg:text-[#0b1d45]">
+            <button className="grid h-10 w-10 place-items-center rounded-lg hover:bg-white/10 lg:hidden" onClick={() => setMenu(true)} aria-label="Open menu"><Menu className="h-6 w-6" /></button>
+            <Link href="/admin" className="lg:hidden [&_svg]:w-[96px]"><AdminLogo /></Link>
+            <div className="ml-auto flex items-center gap-1.5" ref={accRef}>
+              <div className="relative">
+                <button onClick={() => { setBell(!bell); setAccount(false); }} className="relative grid h-10 w-10 place-items-center rounded-lg hover:bg-white/10 lg:hover:bg-mist" aria-expanded={bell} aria-label={`Alerts: ${waiting}`}><Bell className="h-6 w-6" />{waiting > 0 && <span className="absolute right-1.5 top-1.5 h-3 w-3 rounded-full bg-[#e4283c] ring-2 ring-[#012056] lg:ring-white" />}</button>
+                {bell && (
+                  <motion.div initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} className="absolute right-0 z-50 mt-2 w-[270px] overflow-hidden rounded-xl bg-white text-[#0b1d45] shadow-[0_18px_40px_-12px_rgba(1,32,86,.55)] ring-1 ring-line max-lg:-right-11">
+                    <div className="border-b border-line px-4 py-3 font-bold">Waiting for you</div>
+                    {alerts.length ? alerts.map((a) => <Link key={a.label} href={a.href} className="flex items-center justify-between gap-3 px-4 py-3 text-sm hover:bg-mist">{a.label}<b className="rounded-full bg-[#fec300] px-2 py-0.5 text-[13px] tabular">{a.n}</b></Link>) : <p className="px-4 py-5 text-sm text-ink-3">Nothing waiting.</p>}
+                  </motion.div>
+                )}
+              </div>
+              <div className="relative">
+                <button onClick={() => { setAccount(!account); setBell(false); }} className="flex items-center gap-2 rounded-lg p-1 hover:bg-white/10 lg:hover:bg-mist" aria-expanded={account} aria-label="Account menu">
+                  <span className="grid h-9 w-9 place-items-center rounded-full bg-white text-[#012056] lg:bg-[#012056] lg:text-white"><Person className="h-6 w-6" /></span>
+                  <span className="hidden max-w-[150px] truncate text-[14.5px] font-semibold xl:block">{name}</span><ChevronDown className="hidden h-4 w-4 lg:block" />
+                </button>
+                {account && (
+                  <motion.div initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} className="absolute right-0 z-50 mt-2 w-64 overflow-hidden rounded-xl bg-white text-[#0b1d45] shadow-[0_18px_40px_-12px_rgba(1,32,86,.55)] ring-1 ring-line">
+                    <div className="border-b border-line px-4 py-3"><div className="truncate font-bold">{name}</div><div className="truncate text-xs text-ink-3">{session.user.email} · {me.role}</div></div>
+                    <Link href="/admin/profile" className="flex items-center gap-2.5 px-4 py-3 text-sm hover:bg-mist"><UserRound className="h-4 w-4" /> My profile & password</Link>
+                    <Link href="/admin/settings?tab=team" className="flex items-center gap-2.5 px-4 py-3 text-sm hover:bg-mist"><Users className="h-4 w-4" /> Team & logins</Link>
+                    <button onClick={() => supabase.auth.signOut()} className="flex w-full items-center gap-2.5 border-t border-line px-4 py-3 text-left text-sm text-bad hover:bg-bad/5"><LogOut className="h-4 w-4" /> Sign out</button>
+                  </motion.div>
+                )}
+              </div>
             </div>
           </div>
-        </div>
-      </header>
+          <div id="admin-head" className="min-w-0 bg-white px-3 py-3.5 lg:order-1 lg:flex-1 lg:bg-transparent lg:p-0" />
+        </header>
 
-      <div className="lg:flex">
-        <aside className="sticky top-14 hidden h-[calc(100dvh-56px)] w-[248px] shrink-0 flex-col overflow-y-auto no-scrollbar bg-[#012056] px-3 py-5 lg:flex">
-          {nav}
-          <div className="mt-auto rounded-xl border border-ink bg-lilac p-3 text-[13px]">
-            <div className="font-medium">Grow the team</div>
-            <p className="mt-0.5 text-ink-3">Create staff logins and connect design tools in Settings.</p>
-            <Link href="/admin/settings?tab=team" className="mt-2 inline-flex items-center gap-1 text-blue">Team & logins →</Link>
-          </div>
-        </aside>
-
-        {menu && (
-          <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal>
-            <button className="absolute inset-0 bg-black/40" onClick={() => setMenu(false)} aria-label="Close menu" />
-            <motion.div initial={{ x: -300 }} animate={{ x: 0 }} transition={{ type: "spring", damping: 28, stiffness: 300 }} className="absolute inset-y-0 left-0 flex w-[280px] flex-col overflow-y-auto bg-[#012056] px-3 py-4">
-              <div className="mb-5 flex items-center justify-between px-2"><Logo light /><button className="grid h-9 w-9 place-items-center rounded-lg text-white hover:bg-white/10" onClick={() => setMenu(false)} aria-label="Close menu"><X className="h-5 w-5" /></button></div>
-              {nav}
-              <button onClick={() => supabase.auth.signOut()} className="mt-6 flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm text-white/85 hover:bg-white/10"><LogOut className="h-4 w-4" /> Sign out</button>
-            </motion.div>
-          </div>
-        )}
-
-        <main className="bg-dots min-w-0 flex-1">
-          <div className="mx-auto max-w-[1360px] px-4 py-6 lg:px-8 lg:py-8">{children}</div>
-        </main>
+        <main className="min-w-0 px-3 py-3.5 lg:px-2.5 lg:py-2.5">{children}</main>
       </div>
     </div>
   );

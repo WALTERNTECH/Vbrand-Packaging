@@ -2,15 +2,17 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import toast from "react-hot-toast";
-import { FileText, Link2 } from "lucide-react";
+import { FileText, Link2, ReceiptText, TrendingUp, HandCoins } from "lucide-react";
 import { callFn, supabase } from "@/lib/supabase";
 import { useAdmin } from "@/lib/adminStore";
 import { useApp } from "@/lib/store";
 import { money, num, STATUS_LABEL, timeAgo } from "@/lib/format";
 import type { Order } from "@/lib/types";
+import { PageHead, Stats } from "@/components/admin/ui";
+import { Bars, Purse } from "@/components/admin/icons";
 
 type Range = "week" | "month" | "year";
-const CARD = "rounded-[18px] bg-white p-4 ring-1 ring-line shadow-[0_8px_24px_-16px_rgba(1,32,86,.35)] lg:p-5";
+const CARD = "rounded-xl bg-white p-4 ring-1 ring-line shadow-[0_8px_24px_-18px_rgba(1,32,86,.45)] lg:p-5";
 const METHOD: Record<string, string> = { mpesa_stk: "M-Pesa prompt", mpesa_c2b: "Paybill / till", manual: "M-Pesa code", cash: "Cash", bank: "Bank" };
 
 // Buckets: weekly = last 12 weeks, monthly = last 12 months, annual = last 5 years.
@@ -114,21 +116,18 @@ export default function Business() {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div><h1 className="display-md text-[30px] lg:text-[38px]">Business</h1><p className="text-ink-3">Sales, payments, production and invoices.</p></div>
+      <PageHead icon={Bars} title="Reports" sub="Sales, payments, production and invoices.">
         <div className="flex rounded-[12px] bg-[#e8eefe] p-1">
           {(["week", "month", "year"] as Range[]).map((r) => <button key={r} onClick={() => setRange(r)} className={`rounded-[9px] px-4 py-2 text-[14px] font-semibold transition ${range === r ? "bg-[#012056] text-white" : "text-[#012056]"}`}>{r === "week" ? "Weekly" : r === "month" ? "Monthly" : "Annual"}</button>)}
         </div>
-      </div>
+      </PageHead>
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {[["Money received", money(total, cur), range === "week" ? "last 12 weeks" : range === "month" ? "last 12 months" : "last 5 years"],
-          ["Orders", num(totalOrders), "same period"],
-          [range === "week" ? "This week" : range === "month" ? "This month" : "This year", money(last, cur), change == null ? "—" : `${change >= 0 ? "▲" : "▼"} ${Math.abs(change)}% vs previous`],
-          ["Still to collect", money(outstanding, cur), "unpaid balances"]].map(([k, v, s]) => (
-          <div key={k} className={CARD}><div className="text-[13px] text-ink-3">{k}</div><div className="mt-1 text-[22px] font-bold tabular lg:text-[26px]">{v}</div><div className="text-[12px] text-ink-3">{s}</div></div>
-        ))}
-      </div>
+      <Stats items={[
+        { icon: Purse, label: "Money Received", value: money(total, cur), sub: range === "week" ? "last 12 weeks" : range === "month" ? "last 12 months" : "last 5 years" },
+        { icon: ReceiptText, label: "Orders", value: num(totalOrders), sub: "same period", href: "/admin/orders" },
+        { icon: TrendingUp, label: range === "week" ? "This Week" : range === "month" ? "This Month" : "This Year", value: money(last, cur), sub: change == null ? undefined : `${change >= 0 ? "▲" : "▼"} ${Math.abs(change)}% vs previous` },
+        { icon: HandCoins, label: "Still to Collect", value: money(outstanding, cur), sub: "unpaid balances" },
+      ]} />
 
       <div className={CARD}><LineChart points={points} cur={cur} /></div>
 
@@ -171,7 +170,7 @@ export default function Business() {
               <FileText className="h-4 w-4 text-blue" /><b>{v.invoice_no}</b>
               <span className="min-w-0 flex-1 truncate text-ink-3">{v.vb_orders?.order_no} · {v.vb_orders?.business_name || v.vb_orders?.customer_name} · {METHOD[v.method] || v.method} {v.receipt ? `· ${v.receipt}` : ""}</span>
               <b className="tabular">{money(v.amount, cur)}</b>
-              <Link href={`/invoice/${v.id}`} target="_blank" className="btn btn-line btn-sm">Open</Link>
+              <Link href={`/invoice/${v.id}`} target="_blank" className="btn btn-out btn-sm">Open</Link>
             </li>
           ))}</ul>
         )}

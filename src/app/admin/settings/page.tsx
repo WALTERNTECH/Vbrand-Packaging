@@ -7,6 +7,8 @@ import { callFn, notify, supabase } from "@/lib/supabase";
 import { loadCatalog, useApp } from "@/lib/store";
 import type { SecureSettings, Settings } from "@/lib/types";
 import { Field, Spinner } from "@/components/ui";
+import { PageHead } from "@/components/admin/ui";
+import { Gear } from "@/components/admin/icons";
 
 const TABS = [
   { id: "business", label: "Business" },
@@ -150,12 +152,12 @@ function SettingsPage() {
 
   return (
     <div className="space-y-6">
-      <div><h1 className="display-md text-[30px] lg:text-[38px]">Settings</h1><p className="text-ink-3">Everything here syncs to the customer app and emails instantly.</p></div>
+      <PageHead icon={Gear} title="Settings" sub="Everything here syncs to the website and emails instantly." />
       <div className="no-scrollbar flex gap-1.5 overflow-x-auto">
-        {TABS.map((t) => <button key={t.id} onClick={() => router.replace(`/admin/settings?tab=${t.id}`, { scroll: false })} className={`shrink-0 rounded-lg border px-3.5 py-2 text-[14px] transition ${tab === t.id ? "border-ink bg-ink text-white" : "border-[#c9c6d1] bg-white text-ink-2 hover:border-ink"}`}>{t.label}</button>)}
+        {TABS.map((t) => <button key={t.id} onClick={() => router.replace(`/admin/settings?tab=${t.id}`, { scroll: false })} className={`shrink-0 rounded-lg border px-3.5 py-2 text-[14px] transition ${tab === t.id ? "border-[#fec300] bg-[#fec300] font-semibold text-ink" : "border-line bg-white text-ink-2 hover:border-[#1d4fc4]"}`}>{t.label}</button>)}
       </div>
 
-      <div className="max-w-3xl rounded-[20px] border border-ink bg-white p-5 shadow-[4px_4px_0_#191919] lg:p-7">
+      <div className="max-w-3xl rounded-xl bg-white p-5 ring-1 ring-line shadow-[0_8px_24px_-18px_rgba(1,32,86,.45)] lg:p-7">
         {tab === "business" && (
           <div className="space-y-4">
             <div className="grid gap-4 sm:grid-cols-2">
@@ -175,7 +177,7 @@ function SettingsPage() {
         {tab === "email" && (
           <div className="space-y-4">
             <Field label="Send new-order alerts to" hint="Separate several addresses with commas. New orders, payments and sign-ups go here."><input className="input" value={emails} onChange={(e) => setEmails(e.target.value)} placeholder="orders@vbrand.co.ke, owner@gmail.com" /></Field>
-            <div className="rounded-2xl border border-ink bg-white p-4 shadow-[3px_3px_0_#191919]">
+            <div className="rounded-xl bg-white p-4 ring-1 ring-line">
               <div className="text-sm font-medium">What gets sent automatically</div>
               <ul className="mt-2 grid gap-1.5 text-sm text-ink-2 sm:grid-cols-2">
                 {["6-digit code to confirm a new account", "Sign-in code and password-reset code", "Welcome email after sign-up", "Design request received, with the brief", "Order received and payment confirmed", "Every production stage update"].map((t) => <li key={t} className="flex gap-2"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-ok" />{t}</li>)}
@@ -211,7 +213,7 @@ function SettingsPage() {
                 <Field label="Send emails from" hint='Format: Name <address@yourdomain.com>'><input className="input" value={sec.email_from || ""} onChange={(e) => setSecure("email_from", e.target.value)} /></Field>
               </>
             )}
-            <SaveBar which="both" extra={<button className="btn btn-line" onClick={testEmail} disabled={!!busy}>{busy === "email" && <Spinner />} Send test email</button>} />
+            <SaveBar which="both" extra={<button className="btn btn-out" onClick={testEmail} disabled={!!busy}>{busy === "email" && <Spinner />} Send test email</button>} />
           </div>
         )}
 
@@ -246,7 +248,7 @@ function SettingsPage() {
               </div>
               <p className="mt-2 text-xs text-ink-3">{(s as any).c2b_registered_at ? `Connected ${new Date((s as any).c2b_registered_at).toLocaleString("en-KE")}.` : "Save your shortcode and keys first, then press Connect."} Payments with an unknown account number appear in Business → Unmatched payments.</p>
             </section>
-            <SaveBar which="both" extra={<button className="btn btn-line" onClick={testMpesa} disabled={!!busy}>{busy === "mpesa" && <Spinner />} Test connection</button>} />
+            <SaveBar which="both" extra={<button className="btn btn-out" onClick={testMpesa} disabled={!!busy}>{busy === "mpesa" && <Spinner />} Test connection</button>} />
           </div>
         )}
 
@@ -283,7 +285,7 @@ function SettingsPage() {
               const v = (s as any)[x.field] as string | null;
               const ready = !!v && (x.field !== "canva_client_id" || !!sec.canva_client_secret);
               return (
-                <section key={x.field} className="rounded-2xl border border-ink p-4 shadow-[3px_3px_0_#191919]">
+                <section key={x.field} className="rounded-xl bg-white p-4 ring-1 ring-line">
                   <div className="flex items-start justify-between gap-3">
                     <div><div className="font-medium">{x.name}</div><p className="mt-0.5 text-xs text-ink-3">{x.where}</p></div>
                     <span className={`flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-xs ${ready && x.live ? "bg-ok/15 text-ok" : v ? "bg-gold/20 text-ink-2" : "bg-mist text-ink-3"}`}>
@@ -346,7 +348,7 @@ function SettingsPage() {
                 <div className="mt-4 rounded-xl border border-ink bg-lilac p-3 text-sm">
                   <div className="font-medium">Share these once. They must change the password when they sign in.</div>
                   <div className="mt-2 font-mono">{created.email}<br />{created.password}</div>
-                  <button className="btn btn-line btn-sm mt-2" onClick={() => { navigator.clipboard?.writeText(`${location.origin}/admin\n${created.email}\n${created.password}`); toast.success("Copied"); }}><Copy className="h-4 w-4" /> Copy</button>
+                  <button className="btn btn-out btn-sm mt-2" onClick={() => { navigator.clipboard?.writeText(`${location.origin}/admin\n${created.email}\n${created.password}`); toast.success("Copied"); }}><Copy className="h-4 w-4" /> Copy</button>
                 </div>
               )}
             </section>
@@ -359,7 +361,7 @@ function SettingsPage() {
               </div>
               <div className="mt-4 text-sm font-medium">Admin setup code</div>
               <p className="mt-1 text-sm text-ink-3">Anyone signed in with this code can activate admin access at /admin. Change it after sharing.</p>
-              <div className="mt-3 flex items-center gap-3"><code className="rounded-lg bg-white px-3 py-2 text-lg font-bold tracking-widest">{sec.admin_setup_code}</code><button className="btn btn-line btn-sm" onClick={newCode}><RefreshCw className="h-4 w-4" /> New code</button></div>
+              <div className="mt-3 flex items-center gap-3"><code className="rounded-lg bg-white px-3 py-2 text-lg font-bold tracking-widest">{sec.admin_setup_code}</code><button className="btn btn-out btn-sm" onClick={newCode}><RefreshCw className="h-4 w-4" /> New code</button></div>
             </details>
           </div>
         )}
