@@ -123,13 +123,14 @@ export function Empty({ icon, title, body, action }: { icon: ReactNode; title: s
 export function Stepper({ value, onChange, min = 1, step = 1, unit }: { value: number; onChange: (n: number) => void; min?: number; step?: number; unit?: string }) {
   return (
     <div className="flex items-stretch overflow-hidden rounded-xl border-[1.5px] border-line">
-      <button type="button" className="w-12 text-xl font-bold text-ink-2 hover:bg-mist active:bg-line" onClick={() => onChange(Math.max(min, value - step))} aria-label="Decrease">−</button>
+      <button type="button" className="w-12 text-xl font-bold text-ink-2 hover:bg-mist active:bg-line" onClick={() => { if (value > step) onChange(Math.max(min, value - step)); }} aria-label="Decrease">−</button>
       <input
         className="min-w-0 flex-1 border-x-[1.5px] border-line bg-white py-3 text-center text-base font-bold tabular outline-none"
         inputMode="numeric"
         value={value ? value.toLocaleString("en-KE") : ""}
-        onChange={(e) => onChange(Number(e.target.value.replace(/\D/g, "")) || 0)}
-        onBlur={() => value < min && onChange(min)}
+        placeholder="Enter quantity"
+        onChange={(e) => onChange(Number(e.target.value.replace(/\D/g, "").slice(0, 8)) || 0)}
+        onBlur={() => value > 0 && value < min && onChange(min)}
         aria-label={unit ? `Quantity in ${unit}` : "Quantity"}
       />
       <button type="button" className="w-12 text-xl font-bold text-ink-2 hover:bg-mist active:bg-line" onClick={() => onChange(value + step)} aria-label="Increase">+</button>

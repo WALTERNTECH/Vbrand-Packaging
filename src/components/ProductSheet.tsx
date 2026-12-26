@@ -48,7 +48,7 @@ export default function ProductSheet({ product, onClose }: { product: Product | 
     setImg(0);
     setSize(product.sizes.find((s) => s.label !== CUSTOM_SIZE)?.label || product.sizes[0]?.label || "");
     setMaterial(product.materials[0]?.label || "");
-    setQty(product.min_qty);
+    setQty(0);
     setStep("pick"); setOrder(null); setFile(null);
   }, [product]);
   useEffect(() => { if (profile) setC((v) => ({ ...v, name: v.name || profile.full_name || "", phone: v.phone || profile.phone || "", business: v.business || profile.business_name || "" })); }, [profile]);
@@ -81,9 +81,9 @@ export default function ProductSheet({ product, onClose }: { product: Product | 
   const p = product;
   const q = p ? quote(p, settings, { kind: "print", size, material, qty }) : null;
   const tbc = !!q && q.unit === 0; // no set price: VBrand confirms it before payment
-  const next = () => { if (size === CUSTOM_SIZE) return toast.error("Enter the width and length you need"); requireAuth(() => setStep("details"), "Sign in so we can track your order and send your invoice."); };
+  const next = () => { if (size === CUSTOM_SIZE) return toast.error("Enter the width and length you need"); if (qty < 1) return toast.error("Enter the quantity you need"); requireAuth(() => setStep("details"), "Sign in so we can track your order and send your invoice."); };
   const gallery = p ? (p.gallery.length ? p.gallery : p.image_url ? [p.image_url] : []) : [];
-  const wa = p ? waLink(settings.whatsapp || settings.phone, `Hello VBrand, I'd like a quote: ${p.name}, ${size}, ${material}, ${num(qty)} ${p.unit_label}.`) : null;
+  const wa = p ? waLink(settings.whatsapp || settings.phone, `Hello VBrand, I'd like a quote: ${[p.name, size, material, qty > 0 && `${num(qty)} ${p.unit_label}`].filter(Boolean).join(", ")}.`) : null;
 
   return (
     <Sheet open={!!p} onClose={onClose} wide>
@@ -129,8 +129,8 @@ export default function ProductSheet({ product, onClose }: { product: Product | 
               </div>
             )}
             <div className="mt-5">
-              <div className="field-label">Quantity ({p.unit_label === "pc" ? "pieces" : p.unit_label}) · minimum {num(p.min_qty)}</div>
-              <Stepper value={qty} onChange={setQty} min={p.min_qty} step={p.qty_step} unit={p.unit_label} />
+              <div className="field-label">Quantity ({p.unit_label === "pc" ? "pieces" : p.unit_label})</div>
+              <Stepper value={qty} onChange={setQty} step={p.qty_step} unit={p.unit_label} />
             </div>
 
             <div className="mt-6 rounded-2xl bg-mist p-4">

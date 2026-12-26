@@ -96,7 +96,6 @@ function Editor({ value, onClose }: { value: Partial<Product>; onClose: () => vo
         <section className="grid gap-3 rounded-2xl bg-mist p-4 sm:grid-cols-4">
           <Field label="Base price"><input className="input" inputMode="decimal" value={p.unit_price ?? ""} onChange={(e) => set("unit_price", e.target.value)} /></Field>
           <Field label="Per"><input className="input" value={p.unit_label} onChange={(e) => set("unit_label", e.target.value)} placeholder="pc / kg" /></Field>
-          <Field label="Minimum qty"><input className="input" inputMode="numeric" value={p.min_qty ?? ""} onChange={(e) => set("min_qty", e.target.value)} /></Field>
           <Field label="Qty step"><input className="input" inputMode="numeric" value={p.qty_step ?? ""} onChange={(e) => set("qty_step", e.target.value)} /></Field>
         </section>
 
@@ -160,7 +159,7 @@ export default function ProductsAdmin() {
               <div className="p-4">
                 <div className="flex items-start justify-between gap-2"><div className="font-bold">{p.name}</div>{!p.active ? <Badge>Hidden</Badge> : p.featured ? <Badge tone="gold">Popular</Badge> : null}</div>
                 <div className="text-sm text-ink-3">{p.category}</div>
-                <div className="mt-2 text-sm"><b className="tabular">{money(p.unit_price, settings.currency)}</b> <span className="text-ink-3">/ {p.unit_label} · min {num(p.min_qty)} · {p.sizes.length} sizes · {p.materials.length} materials</span></div>
+                <div className="mt-2 text-sm"><b className="tabular">{money(p.unit_price, settings.currency)}</b> <span className="text-ink-3">/ {p.unit_label} · {p.sizes.length} sizes · {p.materials.length} materials</span></div>
               </div>
             </button>
             <div className="flex items-center justify-between border-t border-line px-4 py-2.5">

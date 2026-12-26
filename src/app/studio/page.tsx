@@ -125,7 +125,7 @@ function Studio() {
     setProduct(p);
     setSize((s) => (p.sizes.some((x) => x.label === s) ? s : p.sizes[0]?.label || ""));
     setMaterial((m) => (p.materials.some((x) => x.label === m) ? m : p.materials[0]?.label || ""));
-    setQty((q) => (q >= p.min_qty ? q : p.min_qty));
+    setQty((q) => q || p.qty_step);
     if (go) { setJson(null); setDesignId(null); setEditorKey((k) => k + 1); setRestored(false); setStep("design"); }
   }
 
@@ -187,7 +187,7 @@ function Studio() {
   function placeOrder() {
     if (!product || !exports) return;
     if (!productsLive || product.id.startsWith("local-")) return toast.error("Couldn't reach VBrand. Check your internet and try again.");
-    if (purpose === "print" && qty < product.min_qty) return toast.error(`Minimum order is ${num(product.min_qty)} ${product.unit_label}`);
+    if (purpose === "print" && qty < 1) return toast.error("Enter the quantity you need");
     if (purpose === "print" && delivery === "delivery" && location.trim().length < 3) return toast.error("Add a delivery location");
     requireAuth(async () => {
       setBusy("order");
@@ -491,7 +491,7 @@ function Studio() {
                     <section className="space-y-5">
                       {product.sizes.length > 0 && <div><div className="field-label">Size</div><Chips options={product.sizes.map((s) => s.label)} value={size} onChange={setSize} /></div>}
                       {product.materials.length > 0 && <div><div className="field-label">Material</div><Chips options={product.materials.map((s) => s.label)} value={material} onChange={setMaterial} /></div>}
-                      <div className="max-w-sm"><div className="field-label">Quantity ({product.unit_label === "pc" ? "pieces" : product.unit_label}) · minimum {num(product.min_qty)}</div><Stepper value={qty} onChange={setQty} min={product.min_qty} step={product.qty_step} /></div>
+                      <div className="max-w-sm"><div className="field-label">Quantity ({product.unit_label === "pc" ? "pieces" : product.unit_label})</div><Stepper value={qty} onChange={setQty} step={product.qty_step} /></div>
                       <label className="flex cursor-pointer items-start gap-3 rounded-2xl bg-mist p-4">
                         <input type="checkbox" checked={designHelp} onChange={(e) => setDesignHelp(e.target.checked)} className="mt-1 h-5 w-5 accent-blue" />
                         <span><b>Have a designer polish my file</b> <span className="text-ink-3">+{money(settings.design_service_fee, settings.currency)}</span><span className="block text-sm text-ink-3">We fix spacing, colours and print details and send you a proof to approve.</span></span>
