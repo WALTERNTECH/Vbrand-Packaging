@@ -14,7 +14,7 @@ function TikTokIcon({ className = "h-5 w-5" }: { className?: string }) {
   );
 }
 
-const MARQUEE = ["Bread bags", "Stand-up pouches", "Ziplock bags", "Product labels", "Roll film", "Kraft paper", "Window bags", "Foil pouches"];
+const MARQUEE = ["Bread bags", "Shrink sleeves", "Garbage bags", "Product labels", "Roll film", "Kraft paper", "Window bags", "Polysacks"];
 
 export default function SiteFooter() {
   const settings = useApp((s) => s.settings);
@@ -118,7 +118,7 @@ export default function SiteFooter() {
 
         <div className="mt-6 flex flex-col gap-2 border-t border-white/10 pt-6 text-[13px] text-white/50 sm:flex-row sm:items-center sm:justify-between">
           <span>© {new Date().getFullYear()} {settings.business_name}</span>
-          <span>Printed in Kenya · Bread bags, pouches, labels & roll film</span>
+          <span>Printed in Kenya · Bread bags, shrink sleeves, labels & roll film</span>
         </div>
       </div>
     </footer>

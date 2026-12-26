@@ -11,7 +11,7 @@ export const LANDING_PRODUCTS: LandingItem[] = [
   { name: "Laminates", img: "/media/products/laminates.webp", href: "/shop?p=laminates" },
   { name: "Vacuum & Freezer Bags", img: "/media/products/freezer-bags.webp", href: "/shop?p=vacuum-bags" },
   { name: "Die-Cut Boxes", img: "/media/products/die-cut.webp", href: "/shop?p=die-cut-boxes" },
-  { name: "Packaging Pouches", img: "/media/mock/packaging-pouches.webp", href: "/shop?p=foil-ziplock-pouches" },
+  { name: "Shrink Sleeves", img: "/media/products/shrink-sleeves.webp", href: "/shop?p=shrink-sleeves" },
   { name: "Polysacks", img: "/media/products/polysacks-main.webp", href: "/shop?p=polysacks" },
 ];
 

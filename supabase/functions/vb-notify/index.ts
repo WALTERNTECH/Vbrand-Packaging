@@ -37,7 +37,7 @@ Deno.serve(async (req) => {
           title: `Karibu ${first}!`,
           intro: `Thanks for joining ${esc2(brand)}. You can now order packaging online, pay with M-Pesa and track it through our factory.`,
           body: `<ol style="margin:0;padding-left:18px;color:#46506a;font-size:14px;line-height:1.9">
-            <li>Pick a product: polysacks, garbage bags, bread bags, labels, laminates, vacuum and freezer bags, boxes or pouches</li>
+            <li>Pick a product: polysacks, garbage bags, bread bags, labels, laminates, vacuum and freezer bags, boxes or shrink sleeves</li>
             <li>Choose size and quantity, and attach your logo</li>
             <li>Get your custom quote and pay with M-Pesa</li>
             <li>We print, pack and deliver</li></ol>`,

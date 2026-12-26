@@ -40,10 +40,10 @@ export function RatingBubble() {
   const r = useRating();
   if (!r?.n) return null;
   return (
-    <motion.a href="#reviews" initial={{ opacity: 0, y: 10, scale: 0.9 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ delay: 0.8, type: "spring", stiffness: 260, damping: 20 }} aria-label={`Customer rating ${r.avg.toFixed(1)} out of 5 from ${r.n} reviews`}
+    <motion.a href="#reviews" initial={{ opacity: 0, y: 10, scale: 0.9 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ delay: 0.8, type: "spring", stiffness: 260, damping: 20 }} aria-label={`Customer rating ${r.avg.toFixed(1)} out of 5 from ${r.n} review${r.n === 1 ? "" : "s"}`}
       className="relative block rounded-[12px] border-2 border-[#10845a] bg-white px-2.5 py-1.5 text-center text-[#0b1d45] shadow-[0_10px_26px_-10px_rgba(0,0,0,.5)] transition hover:-translate-y-0.5">
       <span className="flex items-center gap-1.5"><b className="text-[15px] leading-none tabular">{r.avg.toFixed(1)}<span className="text-[11px]">/5</span></b><Stars value={Math.round(r.avg)} size="h-3 w-3" /></span>
-      <span className="mt-1 block text-[10.5px] font-semibold leading-none">Customer Rating</span>
+      <span className="mt-1 block text-[10.5px] font-semibold leading-none">{r.n} customer review{r.n === 1 ? "" : "s"}</span>
       <span className="absolute -bottom-[7px] left-6 h-3 w-3 rotate-45 border-b-2 border-r-2 border-[#10845a] bg-white" />
     </motion.a>
   );

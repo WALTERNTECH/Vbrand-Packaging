@@ -106,13 +106,12 @@ function Home() {
       {/* Hero */}
       <section ref={hero} className="relative overflow-hidden bg-[#032360]">
         <svg className="absolute left-0 top-0 z-[1] hidden h-[42px] w-[330px] lg:block" viewBox="0 0 330 42" preserveAspectRatio="none" aria-hidden><path d="M0 0h330c-40 0-70 30-170 36C90 40 40 42 0 42z" fill="#fff" /></svg>
-        <div className="relative mx-auto max-w-[1536px] lg:h-[400px]">
+        <div className="relative mx-auto max-w-[1536px] lg:h-[400px] xl:h-[430px] 2xl:h-[460px]">
           <motion.div style={{ y: imgY, scale: imgScale }} initial={{ opacity: 0, scale: 1.04 }} animate={{ opacity: 1 }} transition={{ duration: 0.9 }}
-            className="overflow-hidden max-lg:aspect-[936/382] lg:absolute lg:inset-y-0 lg:right-0 lg:w-[61%] lg:[mask-image:linear-gradient(90deg,transparent,#000_6%)]">
+            className="overflow-hidden max-lg:aspect-[2.2/1] lg:absolute lg:inset-y-0 lg:right-0 lg:w-[61%] lg:[mask-image:linear-gradient(90deg,transparent,#000_4%)] min-[1600px]:[mask-image:linear-gradient(90deg,transparent,#000_4%,#000_96%,transparent)]">
             <div className="relative h-full w-full">
-              <video src="/media/v/hero-factory.mp4" poster="/media/mock/hero-factory.jpg" autoPlay muted loop playsInline preload="auto" aria-hidden className="absolute inset-0 h-full w-full scale-[1.03] object-cover blur-[2px] lg:origin-bottom-left lg:scale-[1.32]" />
+              <img src="/media/mock/hero-full-range.webp" srcSet="/media/mock/hero-full-range-m.webp 960w, /media/mock/hero-full-range.webp 1920w" sizes="(min-width:1024px) 61vw, 100vw" fetchPriority="high" alt="The VBrand range: polysacks, garbage bags, shrink sleeves, bread bags, laminates, labels, boxes, tags and freezer bags" className="absolute inset-0 h-full w-full object-cover object-[50%_60%]" />
               <div aria-hidden className="hero-air pointer-events-none absolute inset-0 overflow-hidden">{[0, 1, 2, 3, 4, 5, 6, 7].map((k) => <span key={k} />)}</div>
-              <img src="/media/mock/hero-range.webp" alt="VBrand packaging: vacuum and freezer bags, laminates, 3D prints, labels and boxes" className="absolute inset-0 h-full w-full object-cover lg:object-contain lg:object-[right_bottom]" />
               <div aria-hidden className="hero-sheen pointer-events-none absolute inset-0" />
             </div>
           </motion.div>
