@@ -1,7 +1,8 @@
 "use client";
+import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { Loader2, X } from "lucide-react";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 export function Spinner({ className = "h-4 w-4" }: { className?: string }) {
   return <Loader2 className={`animate-spin ${className}`} aria-hidden />;
@@ -53,7 +54,10 @@ export function Sheet({
       ? `lg:inset-y-0 lg:right-0 lg:left-auto lg:top-0 lg:h-full lg:max-h-none ${wide ? "lg:w-[780px]" : "lg:w-[520px]"} lg:rounded-none lg:rounded-l-3xl`
       : `lg:inset-auto lg:left-1/2 lg:top-1/2 lg:-translate-x-1/2 lg:-translate-y-1/2 lg:rounded-3xl lg:max-h-[88vh] ${wide ? "lg:w-[860px]" : "lg:w-[520px]"}`;
 
-  return (
+  const [ready, setReady] = useState(false);
+  useEffect(() => setReady(true), []);
+  if (!ready) return null;
+  return createPortal(
     <AnimatePresence>
       {open && (
         <div className="fixed inset-0 z-[80]" role="dialog" aria-modal="true">
@@ -76,7 +80,8 @@ export function Sheet({
           </motion.div>
         </div>
       )}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.querySelector(".admin-narrow") || document.body,
   );
 }
 

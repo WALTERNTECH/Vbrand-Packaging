@@ -25,6 +25,7 @@ export type Product = {
   active: boolean;
   featured: boolean;
   sort_order: number;
+  created_at?: string;
 };
 
 export type Settings = {
@@ -137,6 +138,8 @@ export type Order = {
   admin_notes: string | null;
   preview_url: string | null;
   print_file_url: string | null;
+  due_date?: string | null;
+  client_id?: string | null;
   created_at: string;
   updated_at: string;
 };

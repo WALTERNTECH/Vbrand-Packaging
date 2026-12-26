@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import toast from "react-hot-toast";
 import { motion } from "framer-motion";
 import {
-  Bell, Box, ChevronDown, Ellipsis, ExternalLink, KeyRound, LogOut, Mail, Menu, MessageCircle, ReceiptText, ShieldCheck, Star, UserRound, Users, X, type LucideIcon,
+  Bell, Box, ChevronDown, ExternalLink, Headset, KeyRound, LogOut, Mail, Menu, MessageCircle, ReceiptText, ShieldCheck, Star, UserRound, Users, X, type LucideIcon,
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { refreshProfile, useApp } from "@/lib/store";
@@ -15,13 +15,14 @@ import type { Order } from "@/lib/types";
 import { Logo, Spinner } from "@/components/ui";
 import { PressLoader } from "@/components/Splash";
 import { Fira_Sans_Condensed } from "next/font/google";
-import { Bars, Cart, Doc, Gear, Home, Lorry, People, Person, Plant, Stock } from "@/components/admin/icons";
+import HelpSheet from "@/components/admin/HelpSheet";
+import { Bars, Cart, Coins, Doc, Gear, Home, Lorry, People, Person, Plant, Stock } from "@/components/admin/icons";
 import { AdminLogo, toPrice } from "@/components/admin/ui";
 import { PasswordInput, passwordProblem, type AdminMe } from "@/components/admin/auth";
 
 const narrow = Fira_Sans_Condensed({ subsets: ["latin"], weight: ["400", "500", "600", "700"], display: "swap" });
 
-// The client's menu, in his order. Pages that aren't in his design sit under "More".
+// The client's menu, in his order. Pages that aren't in his design sit in the account menu.
 const NAV: { href: string; label: string; icon: LucideIcon }[] = [
   { href: "/admin", label: "Dashboard", icon: Home },
   { href: "/admin/customers", label: "Customers", icon: People },
@@ -32,10 +33,11 @@ const NAV: { href: string; label: string; icon: LucideIcon }[] = [
   { href: "/admin/deliveries", label: "Deliveries", icon: Lorry },
   { href: "/admin/inventory", label: "Inventory", icon: Stock },
   { href: "/admin/business", label: "Reports", icon: Bars },
+  { href: "/admin/finance", label: "Finance", icon: Coins },
   { href: "/admin/settings", label: "Settings", icon: Gear },
 ];
 const MORE: typeof NAV = [
-  { href: "/admin/whatsapp", label: "WhatsApp", icon: MessageCircle },
+  { href: "/admin/whatsapp", label: "WhatsApp messages", icon: MessageCircle },
   { href: "/admin/reviews", label: "Reviews", icon: Star },
   { href: "/admin/emails", label: "Email log", icon: Mail },
 ];
@@ -166,6 +168,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
   const [menu, setMenu] = useState(false);
   const [account, setAccount] = useState(false);
   const [bell, setBell] = useState(false);
+  const [help, setHelp] = useState(false);
   const orders = useAdmin((s) => s.orders);
   const accRef = useRef<HTMLDivElement>(null);
   const uid = session?.user.id;
@@ -229,55 +232,49 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
   ].filter((a) => a.n > 0);
   const waiting = alerts.reduce((a, x) => a + x.n, 0);
   const name = me.full_name || profile?.full_name || session.user.email || "Staff";
-  const link = (n: (typeof NAV)[number]) => (
-    <li key={n.href} className="border-t border-white/12 py-[3px] first:border-0">
-      <Link href={n.href} aria-current={active(n.href) ? "page" : undefined} className={`flex items-center gap-3 rounded-lg px-2.5 py-2 text-[15px] font-semibold transition max-lg:py-2.5 ${active(n.href) ? "bg-[#fec300] text-[#0b1d45]" : "text-white hover:bg-white/10"}`}>
-        <n.icon className="h-[22px] w-[22px] shrink-0" /> {n.label}
-        {!!badge[n.href] && <span className="ml-auto rounded-full bg-[#e4283c] px-2 py-0.5 text-[12px] font-bold leading-none text-white tabular">{badge[n.href]}</span>}
-      </Link>
-    </li>
-  );
   const nav = (
-    <nav aria-label="Admin">
-      <ul>{NAV.map(link)}</ul>
-      <details className="mt-1 border-t border-white/12 pt-1" open={MORE.some((n) => active(n.href)) || undefined}>
-        <summary className="flex cursor-pointer list-none items-center gap-3 rounded-lg px-3 py-2.5 text-[14px] font-medium text-white/75 hover:bg-white/10"><Ellipsis className="h-[22px] w-[22px]" /> More <ChevronDown className="ml-auto h-4 w-4" /></summary>
-        <ul>{MORE.map(link)}</ul>
-      </details>
-    </nav>
+    <nav aria-label="Admin" className="relative z-10"><ul className="space-y-[3px] 2xl:space-y-1.5">{NAV.map((n) => (
+      <li key={n.href}>
+        <Link href={n.href} aria-current={active(n.href) ? "page" : undefined} className={`flex items-center gap-4 rounded-xl px-3.5 py-2 text-[15.5px] font-semibold transition max-lg:py-2.5 2xl:gap-5 2xl:py-2.5 2xl:text-[17px] ${active(n.href) ? "bg-gradient-to-r from-[#ff9500] to-[#feb000] text-[#0b1d45]" : "text-white hover:bg-white/10"}`}>
+          <n.icon className="h-6 w-6 shrink-0" /> {n.label}
+          {!!badge[n.href] && <span className="ml-auto rounded-full bg-[#e4283c] px-2 py-0.5 text-[12px] font-bold leading-none text-white tabular">{badge[n.href]}</span>}
+        </Link>
+      </li>
+    ))}</ul></nav>
   );
-  const status = (
-    <div className="mt-auto space-y-1 border-t border-white/12 px-1 pt-3 text-[13px] text-white/80">
-      <span className="flex items-center gap-2 px-2"><span className={`h-2 w-2 rounded-full ${live ? "bg-[#3ddc97]" : "bg-white/40"}`} />{live ? "Live updates on" : "Connecting…"}</span>
-      <Link href="/" target="_blank" className="flex items-center gap-2 rounded-lg px-2 py-1.5 hover:bg-white/10"><ExternalLink className="h-4 w-4" /> View website</Link>
+  const support = (
+    <div className="relative mt-auto shrink-0 pt-24">
+      <svg aria-hidden viewBox="0 0 200 110" preserveAspectRatio="none" className="absolute -bottom-3 left-0 h-[120px] w-[calc(100%+12px)] -translate-x-1.5"><path d="M0 108C80 100 160 60 200 0V110H0z" fill="#ff9a0a" /><path d="M0 112C90 106 165 72 200 22V112H0z" fill="#0b44b8" /></svg>
+      <button onClick={() => { setMenu(false); setHelp(true); }} className="relative mb-6 ml-1 flex items-center gap-2 rounded-xl bg-[#123a86] px-3.5 py-2 text-[14.5px] font-semibold text-white shadow-lg transition hover:bg-[#1a4aa6]"><Headset className="h-5 w-5" /> Help &amp; Support</button>
     </div>
   );
 
   return (
     <div className={`${narrow.className} admin-narrow min-h-dvh bg-[#eef3ff] lg:flex`}>
-      <aside className="sticky top-0 hidden h-dvh w-[184px] shrink-0 flex-col overflow-y-auto no-scrollbar bg-[#012056] px-1.5 pb-3 pt-2.5 2xl:w-[214px] lg:flex">
-        <Link href="/admin" className="mb-1.5 block border-b border-white/15 px-3 pb-2.5"><AdminLogo /></Link>
+      <aside className="sticky top-0 hidden h-dvh w-[200px] shrink-0 flex-col overflow-y-auto overflow-x-hidden no-scrollbar bg-gradient-to-b from-[#012056] to-[#01256a] px-1.5 pb-3 pt-3 2xl:w-[240px] lg:flex">
+        <Link href="/admin" className="mb-3 block px-2.5"><AdminLogo /></Link>
         {nav}
-        {status}
+        {support}
       </aside>
 
       {menu && (
         <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal aria-label="Menu">
           <button className="absolute inset-0 bg-black/50" onClick={() => setMenu(false)} aria-label="Close menu" />
-          <motion.div initial={{ x: -300 }} animate={{ x: 0 }} transition={{ type: "spring", damping: 28, stiffness: 300 }} className="absolute inset-y-0 left-0 flex w-[272px] flex-col overflow-y-auto bg-[#012056] px-2.5 py-4">
-            <div className="mb-3 flex items-start justify-between border-b border-white/15 px-2 pb-3"><AdminLogo /><button className="grid h-10 w-10 place-items-center rounded-lg text-white hover:bg-white/10" onClick={() => setMenu(false)} aria-label="Close menu"><X className="h-5 w-5" /></button></div>
+          <motion.div initial={{ x: -300 }} animate={{ x: 0 }} transition={{ type: "spring", damping: 28, stiffness: 300 }} className="absolute inset-y-0 left-0 flex w-[272px] flex-col overflow-y-auto overflow-x-hidden bg-[#012056] px-2.5 py-4">
+            <div className="mb-3 flex items-start justify-between px-2"><AdminLogo /><button className="grid h-10 w-10 place-items-center rounded-lg text-white hover:bg-white/10" onClick={() => setMenu(false)} aria-label="Close menu"><X className="h-5 w-5" /></button></div>
             {nav}
-            {status}
+            {support}
           </motion.div>
         </div>
       )}
 
-      <div className="min-w-0 flex-1">
+      <div className="relative min-w-0 flex-1 pb-10">
+        <svg aria-hidden viewBox="0 0 520 90" preserveAspectRatio="none" className="pointer-events-none absolute bottom-0 right-0 h-[64px] w-[min(520px,70%)]"><path d="M0 90C190 84 380 52 520 0V90z" fill="#ff9a0a" /><path d="M70 90C240 86 400 62 520 24V90z" fill="#0b3fae" /></svg>
         {/* Phone: the bar sticks and the title scrolls. Computer: title, bell and account share one row. */}
         <header className="contents lg:sticky lg:top-0 lg:z-40 lg:flex lg:items-center lg:gap-2 lg:bg-white lg:px-3 lg:py-2 lg:shadow-[0_6px_18px_-14px_rgba(1,32,86,.6)]">
           <div className="sticky top-0 z-40 flex h-14 items-center gap-2 bg-[#012056] px-3 text-white lg:static lg:order-2 lg:ml-auto lg:h-auto lg:shrink-0 lg:bg-transparent lg:px-0 lg:text-[#0b1d45]">
             <button className="grid h-10 w-10 place-items-center rounded-lg hover:bg-white/10 lg:hidden" onClick={() => setMenu(true)} aria-label="Open menu"><Menu className="h-6 w-6" /></button>
-            <Link href="/admin" className="lg:hidden [&_svg]:w-[96px]"><AdminLogo /></Link>
+            <Link href="/admin" className="lg:hidden [&_img]:w-[104px]"><AdminLogo /></Link>
             <div className="ml-auto flex items-center gap-1.5" ref={accRef}>
               <div className="relative">
                 <button onClick={() => { setBell(!bell); setAccount(false); }} className="relative grid h-10 w-10 place-items-center rounded-lg hover:bg-white/10 lg:hover:bg-mist" aria-expanded={bell} aria-label={`Alerts: ${waiting}`}><Bell className="h-6 w-6" />{waiting > 0 && <span className="absolute right-1.5 top-1.5 h-3 w-3 rounded-full bg-[#e4283c] ring-2 ring-[#012056] lg:ring-white" />}</button>
@@ -295,9 +292,10 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
                 </button>
                 {account && (
                   <motion.div initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} className="absolute right-0 z-50 mt-2 w-64 overflow-hidden rounded-xl bg-white text-[#0b1d45] shadow-[0_18px_40px_-12px_rgba(1,32,86,.55)] ring-1 ring-line">
-                    <div className="border-b border-line px-4 py-3"><div className="truncate font-bold">{name}</div><div className="truncate text-xs text-ink-3">{session.user.email} · {me.role}</div></div>
+                    <div className="border-b border-line px-4 py-3"><div className="truncate font-bold">{name}</div><div className="truncate text-xs text-ink-3">{session.user.email} · {me.role}</div><div className="mt-1 flex items-center gap-1.5 text-xs text-ink-3"><span className={`h-2 w-2 rounded-full ${live ? "bg-[#1fa85a]" : "bg-[#c3cce0]"}`} />{live ? "Live updates on" : "Connecting…"}</div></div>
                     <Link href="/admin/profile" className="flex items-center gap-2.5 px-4 py-3 text-sm hover:bg-mist"><UserRound className="h-4 w-4" /> My profile & password</Link>
                     <Link href="/admin/settings?tab=team" className="flex items-center gap-2.5 px-4 py-3 text-sm hover:bg-mist"><Users className="h-4 w-4" /> Team & logins</Link>
+                    <div className="border-t border-line">{MORE.map((n) => <Link key={n.href} href={n.href} className="flex items-center gap-2.5 px-4 py-2.5 text-sm hover:bg-mist"><n.icon className="h-4 w-4" /> {n.label}</Link>)}<Link href="/" target="_blank" className="flex items-center gap-2.5 px-4 py-2.5 text-sm hover:bg-mist"><ExternalLink className="h-4 w-4" /> View website</Link></div>
                     <button onClick={() => supabase.auth.signOut()} className="flex w-full items-center gap-2.5 border-t border-line px-4 py-3 text-left text-sm text-bad hover:bg-bad/5"><LogOut className="h-4 w-4" /> Sign out</button>
                   </motion.div>
                 )}
@@ -307,7 +305,8 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
           <div id="admin-head" className="min-w-0 bg-white px-3 py-3.5 lg:order-1 lg:flex-1 lg:bg-transparent lg:p-0" />
         </header>
 
-        <main className="min-w-0 px-3 py-3.5 lg:px-2.5 lg:py-2.5">{children}</main>
+        <HelpSheet open={help} onClose={() => setHelp(false)} />
+        <main className="relative min-w-0 px-3 py-3.5 lg:px-2.5 lg:py-2.5">{children}</main>
       </div>
     </div>
   );

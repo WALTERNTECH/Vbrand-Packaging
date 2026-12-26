@@ -73,7 +73,7 @@ export default function Customers() {
 
   const load = () => loadClients().then((l) => { setList(l); setFailed(false); }).catch(() => setFailed(true));
   const refresh = async () => { await load(); if (pass) { const { data } = await supabase.rpc("vb_cost_view", { p_password: pass }); if (data?.status === "ok") setCosts(data.costs); else lock(); } };
-  useEffect(() => { load(); supabase.rpc("vb_cost_status").then(({ data }) => setStatus(data)); if (new URLSearchParams(window.location.search).has("add")) setEdit(blankClient()); }, []);
+  useEffect(() => { load(); supabase.rpc("vb_cost_status").then(({ data }) => setStatus(data)); if (new URLSearchParams(window.location.search).has("add")) setEdit(blankClient()); const find = new URLSearchParams(window.location.search).get("q"); if (find) setF((x) => ({ ...x, q: find })); }, []);
 
   const opt = useMemo(() => ({ loc: uniq((list || []).map((c) => c.location)), cat: uniq((list || []).map((c) => c.category)), prod: uniq((list || []).flatMap((c) => c.products.map((p) => p.name))), point: uniq((list || []).flatMap((c) => c.products.map((p) => p.manufacturing_point))) }), [list]);
   const rows = useMemo(() => {

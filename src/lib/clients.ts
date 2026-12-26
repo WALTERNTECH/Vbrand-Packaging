@@ -34,7 +34,7 @@ export function clientsCSV(list: Client[], costs: Record<string, number> | null)
   return "\ufeff" + [[...COLS, ...(costs ? ["Production Cost"] : [])], ...rows].map((r) => r.map(esc).join(",")).join("\r\n");
 }
 
-function parseCSV(text: string) {
+export function parseCSV(text: string) {
   const t = text.replace(/^\ufeff/, ""), first = t.split(/\r?\n/)[0] || "";
   const sep = first.split(";").length > first.split(",").length ? ";" : ",";
   const rows: string[][] = []; let row: string[] = [], cell = "", q = false;
