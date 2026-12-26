@@ -7,7 +7,7 @@ import { toCSV, useAdmin } from "@/lib/adminStore";
 import { useApp } from "@/lib/store";
 import { notify, supabase } from "@/lib/supabase";
 import { flowFor, num, STATUS_LABEL } from "@/lib/format";
-import { dueOf, dueText, isLate, orderSheet, printOrder, progressOf, shortDate, STAGE, stageOf, stepsOf, type StageKey } from "@/lib/ops";
+import { isOrder, itemsOf, dueOf, dueText, isLate, orderSheet, printOrder, progressOf, shortDate, STAGE, stageOf, stepsOf, type StageKey } from "@/lib/ops";
 import type { Order, OrderEvent } from "@/lib/types";
 import { Act, CARD, NavyTable, PageHead, Pager, Stats, Tab, TD, Thumb, TopSearch, toPrice } from "@/components/admin/ui";
 import OrderDrawer from "@/components/admin/OrderDrawer";
@@ -51,7 +51,8 @@ function Details({ o, onEdit }: { o: Order; onEdit: () => void }) {
       <div className="border-t border-line px-3 py-2.5">
         <h3 className="mb-1.5 flex items-center gap-2 text-[15px] font-bold"><Box className="h-4 w-4" /> Products</h3>
         <table className="w-full text-[13.5px] ring-1 ring-line"><thead className="bg-[#012056] text-white"><tr>{["#", "Product", "Qty", "Unit Price", `Total (${cur})`].map((h, i) => <th key={h} className={`px-1.5 py-1.5 font-semibold ${i > 1 ? "text-right" : "text-left"}`}>{h}</th>)}</tr></thead>
-          <tbody><tr className="align-top"><td className="px-1.5 py-1.5">1</td><td className="px-1.5 py-1.5">{o.product_name || STATUS_LABEL[o.status]}{(o.size || o.material) && <span className="block text-[12.5px] text-ink-3">{[o.size, o.material].filter(Boolean).join(" · ")}</span>}</td><td className="px-1.5 py-1.5 text-right tabular">{num(o.quantity)}</td><td className="px-1.5 py-1.5 text-right tabular">{Number(o.unit_price) ? Number(o.unit_price).toFixed(2) : "—"}</td><td className="px-1.5 py-1.5 text-right tabular">{Number(o.total) ? nice(o.subtotal || o.total) : "—"}</td></tr></tbody></table>
+          <tbody>{itemsOf(o).map((it, i) => <tr key={i} className="border-t border-line align-top"><td className="px-1.5 py-1.5">{i + 1}</td><td className="px-1.5 py-1.5">{it.name}{(it.size || it.material) && <span className="block text-[12.5px] text-ink-3">{[it.size, it.material].filter(Boolean).join(" · ")}</span>}</td><td className="px-1.5 py-1.5 text-right tabular">{num(it.quantity)}</td><td className="px-1.5 py-1.5 text-right tabular">{Number(it.unit_price) ? Number(it.unit_price).toFixed(2) : "—"}</td><td className="px-1.5 py-1.5 text-right tabular">{Number(it.total) ? nice(it.total) : "—"}</td></tr>)}</tbody></table>
+        {Number(o.vat) > 0 && <div className="mt-1.5 flex justify-between px-2.5 text-[13px]"><span>VAT (16%)</span><span className="tabular">{nice(o.vat!)}</span></div>}
         <div className="mt-2 flex justify-between rounded-md bg-[#dbe5fb] px-2.5 py-1.5 text-[15px] font-bold"><span>Order Total</span><span className="tabular">{toPrice(o) ? "To price" : nice(o.total, cur)}</span></div>
         {Number(o.total) > 0 && <div className="mt-1.5 flex justify-between px-2.5 text-[13px] text-ink-2"><span>Paid {nice(o.amount_paid)}</span><span>Balance <b className="text-ink">{nice(Math.max(0, Number(o.total) - Number(o.amount_paid)))}</b></span></div>}
       </div>
@@ -95,7 +96,7 @@ function Orders() {
   const setOpen = (id: string | null) => router.replace(id ? `/admin/orders?o=${id}` : "/admin/orders", { scroll: false });
   useEffect(() => { if (open) setSel(open); }, [open]);
 
-  const all = useMemo(() => orders || [], [orders]);
+  const all = useMemo(() => (orders || []).filter(isOrder), [orders]);
   const live = useMemo(() => all.filter((o) => o.status !== "cancelled"), [all]);
   const inTab = (o: Order, k: TabKey) => k === "all" || (k === "late" ? isLate(o, products) : k === "ready" ? ["ready", "out"].includes(stageOf(o)) : k === "production" ? ["production", "packaging"].includes(stageOf(o)) : stageOf(o) === k);
   const count = (k: TabKey) => all.filter((o) => inTab(o, k)).length;
@@ -185,7 +186,7 @@ function Orders() {
               <tr key={o.id} onClick={() => see(o)} className={`cursor-pointer ${shown?.id === o.id ? "xl:bg-[#eef3ff]" : "hover:bg-mist/50"}`}>
                 <td className={`${TD} text-center`} onClick={(e) => e.stopPropagation()}><input type="checkbox" aria-label={`Select ${o.order_no}`} className="h-4 w-4 align-middle accent-[#fda100]" checked={picked.has(o.id)} onChange={() => flip(o.id)} /></td>
                 <td className={`${TD} whitespace-nowrap border-l`}><b className="block text-[14.5px]">{o.order_no}</b><span className="text-[13px]">{shortDate(o.created_at)}</span></td>
-                <td className={`${TD} min-w-[210px] border-l`}><b className="block text-[15px]">{o.business_name || o.customer_name}</b><span className="mt-1 flex items-center gap-2"><Thumb src={pic(o)} /><span className="text-[13.5px] leading-snug">{o.product_name || "Design"} × {num(o.quantity)} pcs{o.size && <span className="block text-ink-3">{o.size}</span>}</span></span></td>
+                <td className={`${TD} min-w-[210px] border-l`}><b className="block text-[15px]">{o.business_name || o.customer_name}</b><span className="mt-1 flex items-center gap-2"><Thumb src={pic(o)} /><span className="text-[13.5px] leading-snug">{itemsOf(o).slice(0, 2).map((it, i) => <span key={i} className="block">{it.name} × {num(it.quantity)} pcs</span>)}{itemsOf(o).length > 2 && <span className="block text-ink-3">+{itemsOf(o).length - 2} more</span>}{o.size && <span className="block text-ink-3">{o.size}</span>}</span></span></td>
                 <td className={`${TD} border-l text-right text-[15px] font-bold tabular`}>{toPrice(o) ? <span className="text-[#b45309]">To price</span> : nice(o.total)}</td>
                 <td className={`${TD} border-l`}><StageChip o={o} /><span className="mt-2 flex items-center gap-2"><span className="h-2 min-w-[72px] flex-1 overflow-hidden rounded-full bg-[#dfe6f4]"><span className="block h-full rounded-full bg-[#1560e0]" style={{ width: `${p}%` }} /></span><b className="text-[13px] tabular">{p}%</b></span></td>
                 <td className={`${TD} whitespace-nowrap border-l text-center text-[13.5px]`}><span className="flex items-center justify-center gap-1.5"><CalendarDays className="h-4 w-4 text-[#123a94]" />{shortDate(dueOf(o, products).date)}</span><span className={`mt-1 inline-block rounded-md px-2 py-0.5 text-[13px] font-semibold ${DUE[t.tone]}`}>{t.text === "Delivered" && <Check className="mr-1 inline h-4 w-4 text-[#15892b]" strokeWidth={3} />}{t.text}</span></td>
@@ -197,7 +198,7 @@ function Orders() {
         {shown && <div className="max-xl:hidden 2xl:sticky 2xl:top-[78px]"><Details o={shown} onEdit={() => setOpen(shown.id)} /></div>}
       </div>
       <OrderDrawer orderId={open} onClose={() => setOpen(null)} />
-      <NewOrder open={!!adding} quotation={adding === "quote"} onClose={() => router.replace("/admin/orders", { scroll: false })} onDone={(o) => { if (adding === "quote") router.push("/admin/quotations"); else { setSel(o.id); setTab("all"); router.replace("/admin/orders", { scroll: false }); } }} />
+      <NewOrder open={!!adding} mode={adding === "quote" ? "quote" : "order"} onClose={() => router.replace("/admin/orders", { scroll: false })} onDone={(o) => { if (adding === "quote") router.push("/admin/quotations"); else { setSel(o.id); setTab("all"); router.replace("/admin/orders", { scroll: false }); } }} />
     </div>
   );
 }

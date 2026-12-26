@@ -1,7 +1,7 @@
 import type { LucideIcon } from "lucide-react";
 import { Check, CircleCheck, CirclePlus, Hourglass, Package, Settings, Truck, X } from "lucide-react";
 import { STATUS_LABEL } from "./format";
-import type { Order, OrderEvent, OrderStatus, Product } from "./types";
+import type { Order, OrderEvent, OrderItem, OrderStatus, Product } from "./types";
 
 /* How the admin talks about an order, in the client's own words (his designs, 26 Dec 2026). */
 
@@ -83,40 +83,122 @@ export function stockState(p: Product, i: ProductInfo | undefined, making: boole
 }
 const MAKING: StockState = { key: "making", label: "In Production", chip: "bg-[#ffe59a] text-[#5c4300]" };
 
-/** One-page order sheet, for printing or sending to the client. */
-export async function orderSheet(o: Order, products: Product[] | null, cur: string) {
+/* ---------- quotations, invoices and production orders ---------- */
+export const VAT_RATE = 16;
+export const itemsOf = (o: Order): OrderItem[] => (o.items?.length ? o.items : [{ product_id: o.product_id, name: o.product_name || STATUS_LABEL[o.status], size: o.size, material: o.material, quantity: o.quantity, unit_price: Number(o.unit_price), total: Number(o.subtotal || (o.unit_price ? o.total : 0)) }]);
+const tail = (o: Order) => o.order_no.replace(/^\D+/, "");
+export const qtNo = (o: Order) => `QT-${tail(o)}`;
+export const poNo = (o: Order) => `PO-${tail(o)}`;
+export const dnNo = (o: Order) => `DN-${tail(o)}`;
+export const invNo = (o: Order) => `INV-${tail(o)}`;
+export const dayOf = (s: string) => { const [y, m, d] = s.slice(0, 10).split("-").map(Number); return new Date(y, m - 1, d); };
+export const isoDay = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
+export type QuoteKey = "draft" | "sent" | "pending" | "accepted" | "converted" | "declined" | "expired";
+/** Where a quotation stands. Paying for it, or work starting on it, counts as accepting it. */
+export function quoteState(o: Order): QuoteKey {
+  if (o.quote_status === "converted" || Number(o.amount_paid) > 0) return "converted";
+  if (o.quote_status === "declined" || o.status === "cancelled") return "declined";
+  if (o.status !== "received") return "converted";
+  if (o.quote_status === "accepted") return "accepted";
+  if (o.quote_status === "draft" || !Number(o.unit_price)) return "draft";
+  if (o.valid_until && daysLeft(dayOf(o.valid_until)) < 0) return "expired";
+  return Date.now() - new Date(o.quote_sent_at || o.created_at).getTime() > 2 * DAY ? "pending" : "sent";
+}
+/** Print requests that went through a price, not the orders staff entered directly. */
+export const isQuote = (o: Order) => o.kind === "print" && !(o.quote_status === "converted" && !o.valid_until && !o.quote_sent_at && !o.user_id);
+/** A quotation staff are still working on is not an order yet. */
+export const isOrder = (o: Order) => !["draft", "sent", "declined"].includes(o.quote_status || "") || Number(o.amount_paid) > 0 || o.status !== "received";
+/** Money the customer has agreed to pay. */
+export const isInvoiced = (o: Order) => o.status !== "cancelled" && Number(o.total) > 0 && (o.kind !== "print" || ["accepted", "converted"].includes(quoteState(o)));
+export const owing = (o: Order) => Math.max(0, Math.round((Number(o.total) - Number(o.amount_paid)) * 100) / 100);
+export type InvKey = "paid" | "part" | "overdue" | "open";
+export const invoiceState = (o: Order, products?: Product[] | null): InvKey => (owing(o) <= 0.5 ? "paid" : daysLeft(dueOf(o, products).date) < 0 ? "overdue" : Number(o.amount_paid) > 0 ? "part" : "open");
+
+/* ---------- PDF pages ---------- */
+const plain = (s?: string | null) => (s || "").replace(/[–—]/g, "-").replace(/×/g, "x").replace(/[^\x20-\xff]/g, "");
+const cash = (v: number) => Number(v || 0).toLocaleString("en-KE", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+type Pdf = import("jspdf").jsPDF;
+async function letterhead(title: string, ref: string): Promise<Pdf> {
   const { jsPDF } = await import("jspdf");
   const pdf = new jsPDF({ unit: "pt", format: "a4", compress: true });
-  const n = (v: number) => Number(v || 0).toLocaleString("en-KE", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  const plain = (s?: string | null) => (s || "").replace(/[–—]/g, "-").replace(/×/g, "x").replace(/[^\x20-\xff]/g, "");
-  const L = 40, R = 555;
   pdf.setFillColor(1, 32, 86); pdf.rect(0, 0, 595, 92, "F"); pdf.setFillColor(253, 161, 0); pdf.rect(0, 92, 595, 5, "F");
-  pdf.setTextColor(255); pdf.setFont("helvetica", "bold"); pdf.setFontSize(22); pdf.text("VBrand Packaging", L, 44);
-  pdf.setFont("helvetica", "normal"); pdf.setFontSize(10); pdf.text("Packaging that makes lasting impressions", L, 62);
-  pdf.setFont("helvetica", "bold"); pdf.setFontSize(15); pdf.text("ORDER", R, 40, { align: "right" }); pdf.setFontSize(12); pdf.text(o.order_no, R, 58, { align: "right" });
+  pdf.setTextColor(255); pdf.setFont("helvetica", "bold"); pdf.setFontSize(22); pdf.text("VBrand Packaging", 40, 44);
+  pdf.setFont("helvetica", "normal"); pdf.setFontSize(10); pdf.text("Packaging that makes lasting impressions", 40, 62);
+  pdf.setFont("helvetica", "bold"); pdf.setFontSize(15); pdf.text(title.toUpperCase(), 555, 40, { align: "right" }); pdf.setFontSize(12); pdf.text(plain(ref), 555, 58, { align: "right" });
   pdf.setTextColor(11, 29, 69);
-  let y = 132;
-  const row = (a: string, b: string, x: number, yy: number) => { pdf.setFont("helvetica", "normal"); pdf.setFontSize(9); pdf.setTextColor(100, 112, 143); pdf.text(a, x, yy); pdf.setTextColor(11, 29, 69); pdf.setFontSize(11); pdf.setFont("helvetica", "bold"); pdf.text(pdf.splitTextToSize(plain(b) || "-", 240)[0], x, yy + 14); };
-  row("Customer", o.business_name || o.customer_name || "", L, y); row("Order date", shortDate(o.created_at), 320, y); y += 38;
-  row("Contact", [o.business_name ? o.customer_name : "", o.customer_phone].filter(Boolean).join(" - "), L, y); row("Est. delivery", shortDate(dueOf(o, products).date), 320, y); y += 38;
-  row("Email", o.customer_email || "", L, y); row("Status", STATUS_LABEL[o.status], 320, y); y += 38;
-  row(o.delivery_method === "pickup" ? "Delivery" : "Deliver to", o.delivery_method === "pickup" ? "Customer picks up" : o.delivery_location || "", L, y); y += 44;
-  pdf.setFillColor(1, 32, 86); pdf.rect(L, y, R - L, 24, "F"); pdf.setTextColor(255); pdf.setFontSize(10);
-  pdf.text("Product", L + 10, y + 16); pdf.text("Qty", 340, y + 16, { align: "right" }); pdf.text("Unit price", 430, y + 16, { align: "right" }); pdf.text(`Total (${cur})`, R - 10, y + 16, { align: "right" });
-  y += 44; pdf.setTextColor(11, 29, 69); pdf.setFontSize(11); pdf.text(plain(o.product_name) || "Order", L + 10, y);
-  pdf.setFont("helvetica", "normal"); const priced = Number(o.unit_price) > 0;
-  pdf.text(Number(o.quantity).toLocaleString("en-KE"), 340, y, { align: "right" }); pdf.text(priced ? n(o.unit_price) : "To be quoted", 430, y, { align: "right" }); pdf.text(priced || o.total ? n(o.subtotal || o.total) : "-", R - 10, y, { align: "right" });
-  const detail = plain([o.size, o.material].filter(Boolean).join(" - ")); if (detail) { pdf.setFontSize(9); pdf.setTextColor(100, 112, 143); pdf.text(detail, L + 10, y + 14); }
-  y += 30; pdf.setDrawColor(210, 219, 238); pdf.line(L, y, R, y); y += 22;
-  const sum = (a: string, v: string, bold = false) => { pdf.setFont("helvetica", bold ? "bold" : "normal"); pdf.setFontSize(bold ? 13 : 11); pdf.setTextColor(11, 29, 69); pdf.text(a, 330, y); pdf.text(v, R - 10, y, { align: "right" }); y += 20; };
-  if (Number(o.design_fee)) sum("Design", n(o.design_fee));
-  sum("Order total", `${cur} ${n(o.total)}`, true); sum("Paid", n(o.amount_paid)); sum("Balance", n(Math.max(0, Number(o.total) - Number(o.amount_paid))));
-  if (o.notes) { y += 10; pdf.setFontSize(9); pdf.setTextColor(100, 112, 143); pdf.text("Notes", L, y); pdf.setTextColor(11, 29, 69); pdf.setFontSize(10); pdf.text(pdf.splitTextToSize(plain(o.notes), R - L).slice(0, 8), L, y + 14); }
-  pdf.setFontSize(9); pdf.setTextColor(100, 112, 143); pdf.text("0714 596 596   |   sales@vbrand.co.ke   |   Nairobi, Kenya", 297, 810, { align: "center" });
   return pdf;
 }
-export async function printOrder(o: Order, products: Product[] | null, cur: string) {
-  const pdf = await orderSheet(o, products, cur);
+const foot = (pdf: Pdf) => { const n = pdf.getNumberOfPages(); for (let i = 1; i <= n; i++) { pdf.setPage(i); pdf.setFont("helvetica", "normal"); pdf.setFontSize(9); pdf.setTextColor(100, 112, 143); pdf.text("0714 596 596   |   sales@vbrand.co.ke   |   Nairobi, Kenya", 297, 810, { align: "center" }); if (n > 1) pdf.text(`${i} / ${n}`, 555, 810, { align: "right" }); } return pdf; };
+
+export type SheetKind = "order" | "quotation" | "invoice" | "delivery";
+/** The page a customer gets: a quotation, an invoice, or the order sheet for the factory. */
+export async function orderSheet(o: Order, products: Product[] | null, cur: string, kind: SheetKind = "order", carrier = "") {
+  const dn = kind === "delivery";
+  const pdf = await letterhead(dn ? "delivery note" : kind, kind === "order" ? o.order_no : dn ? dnNo(o) : kind === "invoice" ? invNo(o) : qtNo(o));
+  const L = 40, R = 555;
+  let y = 132;
+  const row = (a: string, b: string, x: number, yy: number) => { pdf.setFont("helvetica", "normal"); pdf.setFontSize(9); pdf.setTextColor(100, 112, 143); pdf.text(a, x, yy); pdf.setTextColor(11, 29, 69); pdf.setFontSize(11); pdf.setFont("helvetica", "bold"); pdf.text(pdf.splitTextToSize(plain(b) || "-", 240)[0], x, yy + 14); };
+  row("Customer", o.business_name || o.customer_name || "", L, y); row(kind === "quotation" ? "Quotation date" : "Order date", shortDate(o.created_at), 320, y); y += 38;
+  row("Contact", [o.business_name ? o.customer_name : "", o.customer_phone].filter(Boolean).join(" - "), L, y);
+  row(kind === "quotation" ? "Valid until" : kind === "invoice" ? "Due date" : dn ? "Delivery date" : "Est. delivery", kind === "quotation" ? (o.valid_until ? shortDate(dayOf(o.valid_until)) : "") : shortDate(dn && o.delivery_date ? dayOf(o.delivery_date) : dueOf(o, products).date), 320, y); y += 38;
+  row("Email", o.customer_email || "", L, y);
+  if (kind === "order") row("Status", STATUS_LABEL[o.status], 320, y); else if (kind === "invoice" || dn) row("Order", o.order_no, 320, y); y += 38;
+  row(o.delivery_method === "pickup" ? "Delivery" : "Deliver to", o.delivery_method === "pickup" ? "Customer picks up" : o.delivery_location || "", L, y); if (dn) row("Driver / vehicle", carrier, 320, y); y += 44;
+  const head = () => { pdf.setFillColor(1, 32, 86); pdf.rect(L, y, R - L, 24, "F"); pdf.setTextColor(255); pdf.setFontSize(10); pdf.setFont("helvetica", "bold"); pdf.text("Product", L + 10, y + 16); if (dn) { pdf.text("Quantity", R - 10, y + 16, { align: "right" }); y += 44; return; } pdf.text("Qty", 340, y + 16, { align: "right" }); pdf.text("Unit price", 430, y + 16, { align: "right" }); pdf.text(`Total (${cur})`, R - 10, y + 16, { align: "right" }); y += 44; };
+  head();
+  for (const it of itemsOf(o)) {
+    if (y > 700) { pdf.addPage(); y = 50; head(); }
+    const name: string[] = pdf.splitTextToSize(plain(it.name), 230).slice(0, 2), detail = plain([it.size, it.material].filter(Boolean).join(" - "));
+    pdf.setTextColor(11, 29, 69); pdf.setFontSize(11); pdf.setFont("helvetica", "bold"); pdf.text(name, L + 10, y); pdf.setFont("helvetica", "normal");
+    if (dn) pdf.text(`${Number(it.quantity).toLocaleString("en-KE")} pcs`, R - 10, y, { align: "right" });
+    else { pdf.text(Number(it.quantity).toLocaleString("en-KE"), 340, y, { align: "right" }); pdf.text(Number(it.unit_price) ? cash(it.unit_price) : "To be quoted", 430, y, { align: "right" }); pdf.text(Number(it.total) ? cash(it.total) : "-", R - 10, y, { align: "right" }); }
+    y += name.length * 13; if (detail) { pdf.setFontSize(9); pdf.setTextColor(100, 112, 143); pdf.text(pdf.splitTextToSize(detail, 230)[0], L + 10, y); y += 13; }
+    pdf.setDrawColor(210, 219, 238); pdf.line(L, y, R, y); y += 20;
+  }
+  if (y > 660) { pdf.addPage(); y = 60; }
+  if (dn) {
+    y = Math.max(y + 20, 560); pdf.setTextColor(11, 29, 69); pdf.setFontSize(11);
+    for (const [a, x] of [["Delivered by", L], ["Received by", 320]] as [string, number][]) { pdf.setFont("helvetica", "bold"); pdf.text(a, x, y); pdf.setFont("helvetica", "normal"); ["Name", "Signature", "Date"].forEach((t, i) => { const yy = y + 34 + i * 34; pdf.text(t, x, yy); pdf.setDrawColor(120, 135, 170); pdf.line(x + 60, yy + 2, x + 220, yy + 2); }); }
+    return foot(pdf);
+  }
+  const sum = (a: string, v: string, bold = false) => { pdf.setFont("helvetica", bold ? "bold" : "normal"); pdf.setFontSize(bold ? 13 : 11); pdf.setTextColor(11, 29, 69); pdf.text(a, 330, y); pdf.text(v, R - 10, y, { align: "right" }); y += 20; };
+  const vat = Number(o.vat || 0);
+  if (vat || Number(o.design_fee)) sum("Subtotal", cash(Number(o.total) - vat - Number(o.design_fee || 0)));
+  if (Number(o.design_fee)) sum("Design", cash(o.design_fee));
+  if (vat) sum(`VAT (${VAT_RATE}%)`, cash(vat));
+  sum("Total", `${cur} ${cash(o.total)}`, true);
+  if (kind !== "quotation") { sum("Paid", cash(o.amount_paid)); sum("Balance", cash(owing(o))); }
+  if (o.notes) { y += 10; pdf.setFontSize(9); pdf.setTextColor(100, 112, 143); pdf.setFont("helvetica", "normal"); pdf.text("Notes", L, y); pdf.setTextColor(11, 29, 69); pdf.setFontSize(10); pdf.text(pdf.splitTextToSize(plain(o.notes), R - L).slice(0, 8), L, y + 14); }
+  return foot(pdf);
+}
+
+/** Statements and reports: a titled table. Number columns line up on the right. */
+export async function tableSheet(title: string, ref: string, lines: string[], head: string[], rows: (string | number)[][], totals: [string, number][], cur: string) {
+  const pdf = await letterhead(title, ref);
+  let y = 124; pdf.setFontSize(11);
+  lines.filter(Boolean).forEach((l, i) => { pdf.setFont("helvetica", i ? "normal" : "bold"); pdf.text(plain(l), 40, y); y += 15; });
+  y += 8;
+  const w = 515 / head.length, isNum = (i: number) => rows.some((r) => typeof r[i] === "number"), x = (i: number) => (isNum(i) ? 40 + w * (i + 1) - 6 : 46 + w * i);
+  const top = () => { pdf.setFillColor(1, 32, 86); pdf.rect(40, y, 515, 22, "F"); pdf.setTextColor(255); pdf.setFont("helvetica", "bold"); pdf.setFontSize(9); head.forEach((h, i) => pdf.text(plain(h), x(i), y + 14, { align: isNum(i) ? "right" : "left" })); y += 36; pdf.setTextColor(11, 29, 69); pdf.setFont("helvetica", "normal"); };
+  top();
+  for (const r of rows) {
+    if (y > 770) { pdf.addPage(); y = 40; top(); }
+    pdf.setFontSize(9.5); r.forEach((c, i) => pdf.text(typeof c === "number" ? cash(c) : (pdf.splitTextToSize(plain(c), w - 10)[0] || ""), x(i), y, { align: isNum(i) ? "right" : "left" }));
+    pdf.setDrawColor(225, 231, 244); pdf.line(40, y + 6, 555, y + 6); y += 19;
+  }
+  if (!rows.length) { pdf.setFontSize(10); pdf.text("Nothing in this period.", 46, y); y += 20; }
+  if (y > 720) { pdf.addPage(); y = 50; }
+  y += 10; for (const [a, v] of totals) { pdf.setFont("helvetica", "bold"); pdf.setFontSize(11.5); pdf.text(plain(a), 330, y); pdf.text(`${cur} ${cash(v)}`, 549, y, { align: "right" }); y += 19; }
+  return foot(pdf);
+}
+/** A spreadsheet file. Text that looks like a formula is kept as text. */
+export function saveCSV(name: string, rows: (string | number | null | undefined)[][]) {
+  const esc = (v: unknown) => { let c = v == null ? "" : String(v); if (typeof v !== "number" && /^[=@\t\r+-]/.test(c)) c = `'${c}`; return /[",\n\r]/.test(c) ? `"${c.replace(/"/g, '""')}"` : c; };
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["\ufeff" + rows.map((r) => r.map(esc).join(",")).join("\r\n")], { type: "text/csv" })); a.download = `${name}-${isoDay(new Date())}.csv`; a.click();
+}
+export async function printOrder(o: Order, products: Product[] | null, cur: string, kind: SheetKind = "order", carrier = "") {
+  const pdf = await orderSheet(o, products, cur, kind, carrier);
   const url = URL.createObjectURL(pdf.output("blob"));
   const f = document.createElement("iframe");
   f.style.cssText = "position:fixed;right:0;bottom:0;width:1px;height:1px;border:0;opacity:0";

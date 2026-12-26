@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { Box, ChevronLeft, ChevronRight, Search, type LucideIcon } from "lucide-react";
+import { Box, Ellipsis, ChevronLeft, ChevronRight, Search, type LucideIcon } from "lucide-react";
 import type { Order } from "@/lib/types";
 
 /* The admin look from the client's design (26 Dec 2026): title row, icon cards, navy table. */
@@ -11,14 +11,14 @@ export const TH = "px-2.5 py-2.5 text-left text-[14px] font-semibold leading-tig
 export const TD = "border-t border-line px-2.5 py-2 align-middle";
 
 /** Page title and buttons, shown in the top row beside the bell and account. */
-export function PageHead({ icon: I, title, sub, search, boxed, round, children }: { icon: LucideIcon; title: string; sub?: ReactNode; search?: ReactNode; boxed?: boolean; round?: boolean; children?: ReactNode }) {
+export function PageHead({ icon: I, title, sub, search, boxed, gold, round, children }: { icon: LucideIcon; title: string; sub?: ReactNode; search?: ReactNode; boxed?: boolean; /** Gold icon on the navy square. */ gold?: boolean; round?: boolean; children?: ReactNode }) {
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   useEffect(() => setSlot(document.getElementById("admin-head")), []);
   if (!slot) return null;
   return createPortal(
     <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-3 xl:flex-nowrap lg:[&_.btn]:min-h-[38px] lg:[&_.btn]:px-3.5 lg:[&_.btn]:text-[14.5px]">
       <div className="flex min-w-0 items-center gap-3">
-        {boxed || round ? <span className={`grid h-11 w-11 shrink-0 place-items-center bg-[#012056] text-white lg:h-[52px] lg:w-[52px] ${round ? "rounded-full" : "rounded-xl"}`}><I className={round ? "h-8 w-8" : "h-7 w-7 lg:h-8 lg:w-8"} strokeWidth={2} /></span> : <I className="h-10 w-10 shrink-0 text-[#012056] lg:h-12 lg:w-12" strokeWidth={2.2} />}
+        {boxed || round ? <span className={`grid h-11 w-11 shrink-0 place-items-center bg-[#012056] ${gold ? "text-[#ffae1a]" : "text-white"} lg:h-[52px] lg:w-[52px] ${round ? "rounded-full" : "rounded-xl"}`}><I className={round ? "h-8 w-8" : "h-7 w-7 lg:h-8 lg:w-8"} strokeWidth={2} /></span> : <I className="h-10 w-10 shrink-0 text-[#012056] lg:h-12 lg:w-12" strokeWidth={2.2} />}
         <div className="min-w-0"><h1 className="text-[24px] font-bold leading-tight text-[#012056] lg:text-[30px] lg:leading-[1.05]">{title}</h1>{sub && <p className="text-[14px] leading-snug text-ink-2">{sub}</p>}</div>
       </div>
       {search && <div className="w-full lg:max-w-[400px] xl:flex-1">{search}</div>}
@@ -26,14 +26,14 @@ export function PageHead({ icon: I, title, sub, search, boxed, round, children }
     </div>, slot);
 }
 
-export type Stat = { icon: LucideIcon; label: string; value: string; sub?: string; href?: string; alert?: boolean; color?: string; trend?: number | null; onClick?: () => void };
+export type Stat = { icon: LucideIcon; label: string; value: string; sub?: string; href?: string; alert?: boolean; color?: string; subColor?: string; trend?: number | null; onClick?: () => void };
 /** The row of icon cards under the title. */
 export function Stats({ items, flip }: { items: Stat[]; /** Number above the label. */ flip?: boolean }) {
   const cls = "group flex items-center gap-3 rounded-lg bg-white px-3 py-2.5 ring-1 ring-line shadow-[0_8px_24px_-18px_rgba(1,32,86,.45)] max-md:last:odd:col-span-2";
   return (
     <div className={`grid grid-cols-2 gap-2.5 md:grid-cols-3 ${items.length > 5 ? "xl:grid-cols-6" : items.length > 4 ? "xl:grid-cols-5" : "xl:grid-cols-4"}`}>
       {items.map((s) => {
-        const body = <><s.icon className={`h-10 w-10 shrink-0 transition group-hover:scale-110 ${s.color || (s.alert ? "text-[#d9730a]" : "text-[#1560e0]")}`} strokeWidth={2} />{flip ? <span className="min-w-0 flex-1 leading-tight"><span className="flex items-start justify-between gap-1"><b className="whitespace-nowrap text-[22px] leading-none text-[#0b1d45] tabular lg:text-[24px] 2xl:text-[29px]">{s.value}</b>{s.trend != null && s.trend !== 0 && <b className={`whitespace-nowrap text-[13px] ${s.trend > 0 ? "text-[#15892b]" : "text-[#e4451c]"}`} title="Last 30 days against the 30 before">{s.trend > 0 ? "↑+" : "↓"}{s.trend}%</b>}</span><span className="mt-1 block text-[14px] font-medium text-[#0b1d45] 2xl:text-[16.5px]">{s.label}</span>{s.sub && <span className="block text-[13.5px] text-[#0b1d45] 2xl:text-[15.5px]">{s.sub}</span>}</span> : <span className="min-w-0"><span className="block text-[14px] font-semibold leading-tight text-ink-2 xl:whitespace-nowrap">{s.label}</span><span className="block text-[20px] font-bold leading-tight text-[#0b1d45] tabular [overflow-wrap:anywhere] lg:text-[24px]">{s.value}</span>{s.sub && <span className="block text-[12px] leading-tight text-ink-3">{s.sub}</span>}</span>}</>;
+        const body = <><s.icon className={`h-10 w-10 ${s.value.length > 8 ? "max-sm:!h-7 max-sm:!w-7" : ""} shrink-0 transition group-hover:scale-110 ${s.color || (s.alert ? "text-[#d9730a]" : "text-[#1560e0]")}`} strokeWidth={2} />{flip ? <span className="min-w-0 flex-1 leading-tight"><span className="flex items-start justify-between gap-1"><b className={`whitespace-nowrap leading-none text-[#0b1d45] tabular lg:text-[24px] 2xl:text-[29px] ${s.value.length > 8 ? "text-[22px] max-sm:text-[16.5px]" : "text-[22px]"}`}>{s.value}</b>{s.trend != null && s.trend !== 0 && <b className={`whitespace-nowrap text-[13px] ${s.trend > 0 ? "text-[#15892b]" : "text-[#e4451c]"}`} title="Last 30 days against the 30 before">{s.trend > 0 ? "↑+" : "↓"}{s.trend}%</b>}</span><span className="mt-1 block text-[14px] font-medium text-[#0b1d45] 2xl:text-[16.5px]">{s.label}</span>{s.sub && <span className={`block text-[13.5px] 2xl:text-[15.5px] ${s.subColor ? `font-semibold ${s.subColor}` : "text-[#0b1d45]"}`}>{s.sub}</span>}</span> : <span className="min-w-0"><span className="block text-[14px] font-semibold leading-tight text-ink-2 xl:whitespace-nowrap">{s.label}</span><span className="block text-[20px] font-bold leading-tight text-[#0b1d45] tabular [overflow-wrap:anywhere] lg:text-[24px]">{s.value}</span>{s.sub && <span className="block text-[12px] leading-tight text-ink-3">{s.sub}</span>}</span>}</>;
         return s.href ? <Link key={s.label} href={s.href} className={`${cls} transition hover:-translate-y-0.5 hover:ring-[#1d4fc4]`}>{body}</Link> : <div key={s.label} className={cls}>{body}</div>;
       })}
     </div>
@@ -55,7 +55,7 @@ export function NavyTable({ head, children, empty, loading, flat, min = 760 }: {
   );
 }
 
-export const Thumb = ({ src }: { src?: string | null }) => <span className="grid h-11 w-12 shrink-0 place-items-center overflow-hidden rounded-lg bg-mist text-ink-3">{src ? <img src={src} alt="" loading="lazy" className="h-full w-full object-cover" /> : <Box className="h-5 w-5" />}</span>;
+export const Thumb = ({ src }: { src?: string | null }) => <span className="thumb grid h-11 w-12 shrink-0 place-items-center overflow-hidden rounded-lg bg-mist text-ink-3">{src ? <img src={src} alt="" loading="lazy" className="h-full w-full object-cover" /> : <Box className="h-5 w-5" />}</span>;
 
 const ACT = { blue: "text-[#1d4fc4]", bad: "text-bad", ok: "text-ok" };
 export const Act = ({ icon: I, label, onClick, tone = "blue", href }: { icon: LucideIcon; label: string; onClick?: () => void; tone?: keyof typeof ACT; href?: string }) => {
@@ -64,7 +64,7 @@ export const Act = ({ icon: I, label, onClick, tone = "blue", href }: { icon: Lu
 };
 
 /** The client's white and gold logo, drawn for the navy menu. */
-export const AdminLogo = () => <img src="/media/admin/logo-white.webp" alt="VBrand Packaging — Packaging that makes lasting impressions" width={560} height={185} className="block h-auto w-full max-w-[190px]" />;
+export const AdminLogo = () => <img src="/media/admin/logo-gold.webp" alt="VBrand Packaging — Packaging that makes lasting impressions" width={560} height={185} className="block h-auto w-full max-w-[190px]" />;
 
 /** A print request still waiting for VBrand to set its price. */
 export const toPrice = (o: Order) => o.kind === "print" && !Number(o.unit_price) && !["cancelled", "delivered", "completed"].includes(o.status);
@@ -95,4 +95,30 @@ export function Pager({ page, pages, onPage, text }: { page: number; pages: numb
 /** A tab with an orange line under the open one. */
 export const Tab = ({ on, icon: I, children, onClick, tone }: { on: boolean; icon: LucideIcon; children: ReactNode; onClick: () => void; tone?: string }) => (
   <button role="tab" aria-selected={on} onClick={onClick} className={`flex shrink-0 items-center gap-2 whitespace-nowrap border-b-4 px-3 py-2.5 text-[14.5px] transition 2xl:px-4 2xl:text-[16px] ${on ? "border-[#ff8a00] font-bold" : "border-transparent font-medium hover:border-[#c3cfe8]"}`}><I className={`h-5 w-5 ${tone || "text-[#012056]"}`} />{children}</button>
+);
+
+export type MenuItem = { icon: LucideIcon; label: string; onClick?: () => void; href?: string; bad?: boolean };
+/** The "···" button on a table row. The list floats above the table, so it is never cut off. */
+export function More({ label, items }: { label: string; items: (MenuItem | false | null | undefined | "")[] }) {
+  const [at, setAt] = useState<{ x: number; y: number; up: boolean } | null>(null);
+  const list = items.filter(Boolean) as MenuItem[];
+  useEffect(() => {
+    if (!at) return;
+    const off = () => setAt(null), key = (e: KeyboardEvent) => e.key === "Escape" && off();
+    window.addEventListener("scroll", off, true); window.addEventListener("resize", off); document.addEventListener("keydown", key);
+    return () => { window.removeEventListener("scroll", off, true); window.removeEventListener("resize", off); document.removeEventListener("keydown", key); };
+  }, [at]);
+  if (!list.length) return null;
+  const row = "flex w-full items-center gap-2.5 px-4 py-2.5 text-left text-[14.5px] font-medium hover:bg-mist";
+  return (
+    <>
+      <button title={label} aria-label={label} aria-haspopup="menu" aria-expanded={!!at} onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(), up = r.bottom + list.length * 42 + 16 > window.innerHeight; setAt(at ? null : { x: Math.max(8, window.innerWidth - r.right), y: up ? window.innerHeight - r.top + 6 : r.bottom + 6, up }); }} className="grid h-9 w-9 shrink-0 place-items-center rounded-md bg-white text-[#012056] ring-1 ring-line transition hover:bg-mist xl:h-[30px] xl:w-[30px]"><Ellipsis className="h-4 w-4" /></button>
+      {at && createPortal(<div className="fixed inset-0 z-[70]" onClick={() => setAt(null)}><div role="menu" className="absolute min-w-[210px] overflow-hidden rounded-xl bg-white py-1 shadow-[0_18px_40px_-12px_rgba(1,32,86,.55)] ring-1 ring-line" style={{ right: at.x, [at.up ? "bottom" : "top"]: at.y }}>
+        {list.map((m) => m.href ? <a key={m.label} role="menuitem" href={m.href} target={m.href.startsWith("http") ? "_blank" : undefined} rel="noreferrer" onClick={m.onClick} className={row}><m.icon className="h-4 w-4" />{m.label}</a> : <button key={m.label} role="menuitem" onClick={m.onClick} className={`${row} ${m.bad ? "text-bad" : ""}`}><m.icon className="h-4 w-4" />{m.label}</button>)}
+      </div></div>, document.querySelector(".admin-narrow") || document.body)}
+    </>
+  );
+}
+export const Panel = ({ icon: I, title, right, children, className = "" }: { icon: LucideIcon; title: string; right?: ReactNode; children: ReactNode; className?: string }) => (
+  <section className={`min-w-0 rounded-xl bg-white p-3 ring-1 ring-line shadow-[0_8px_24px_-18px_rgba(1,32,86,.45)] ${className}`}><div className="flex items-center justify-between gap-2"><h2 className="flex items-center gap-2 whitespace-nowrap text-[16px] font-bold 2xl:text-[19px]"><I className="h-6 w-6 shrink-0 text-[#012056]" />{title}</h2>{right}</div>{children}</section>
 );

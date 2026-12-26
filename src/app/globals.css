@@ -283,5 +283,14 @@ html { scroll-behavior: smooth; }
 /* His pages are drawn 1600 wide. On a laptop they are scaled to keep the same layout. */
 @media (min-width: 1280px) and (max-width: 1535px) {
   .fit-z { zoom: .9; }
+}
+@media (min-width: 1280px) and (max-width: 1340px) { .fit-z { zoom: .82; } }
+@media (min-width: 1280px) {
   .fit-t th, .fit-t td { padding-left: 7px; padding-right: 7px; }
+  .slim table { font-size: 13.5px; }
+  .slim th { font-size: 13px; }
+  .slim th, .slim td { padding-left: 6px; padding-right: 6px; }
+  .slim td button[aria-label], .slim td a[aria-label] { width: 25px; height: 28px; box-shadow: none; color: #0b1d45; background: none; }
+  .slim td button[aria-label]:hover, .slim td a[aria-label]:hover { background: #dbe5fb; }
+  .slim .thumb { width: 36px; height: 34px; }
 }

@@ -104,6 +104,8 @@ export type OrderStatus =
   | "converting" | "packing" | "ready" | "dispatched" | "delivered" | "completed" | "cancelled";
 export type PaymentStatus = "unpaid" | "pending" | "partial" | "paid" | "failed" | "not_required";
 
+export type OrderItem = { product_id: string | null; name: string; size: string | null; material: string | null; quantity: number; unit_price: number; total: number };
+
 export type Order = {
   id: string;
   order_no: string;
@@ -140,6 +142,17 @@ export type Order = {
   print_file_url: string | null;
   due_date?: string | null;
   client_id?: string | null;
+  items?: OrderItem[] | null;
+  vat?: number;
+  quote_status?: "draft" | "sent" | "accepted" | "declined" | "converted" | null;
+  quote_sent_at?: string | null;
+  valid_until?: string | null;
+  factory?: string | null;
+  machine?: string | null;
+  start_date?: string | null;
+  delivery_date?: string | null;
+  driver_id?: string | null;
+  vehicle_id?: string | null;
   created_at: string;
   updated_at: string;
 };

@@ -7,7 +7,7 @@ import { useApp } from "@/lib/store";
 import { money, num } from "@/lib/format";
 import { CONTACT } from "@/lib/landing";
 
-const METHOD: Record<string, string> = { mpesa_stk: "M-Pesa", mpesa_c2b: "M-Pesa Paybill", manual: "M-Pesa" };
+const METHOD: Record<string, string> = { mpesa_stk: "M-Pesa", mpesa_c2b: "M-Pesa Paybill", manual: "M-Pesa", mpesa_manual: "M-Pesa", cash: "Cash", bank: "Bank", cheque: "Cheque" };
 
 export default function InvoicePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
@@ -32,8 +32,10 @@ export default function InvoicePage({ params }: { params: Promise<{ id: string }
 
   const o = inv.vb_orders || {};
   const balance = Math.max(0, Number(o.total) - Number(o.amount_paid));
-  const rows = [[o.product_name || "Packaging", [o.size, o.material].filter(Boolean).join(" · "), o.quantity ? num(o.quantity) : "1", money(o.unit_price || o.total, cur), money(o.subtotal || o.total, cur)]];
+  const rows: string[][] = o.items?.length ? o.items.map((i: any) => [i.name, [i.size, i.material].filter(Boolean).join(" · "), num(i.quantity), money(i.unit_price, cur), money(i.total, cur)]) : [[o.product_name || "Packaging", [o.size, o.material].filter(Boolean).join(" · "), o.quantity ? num(o.quantity) : "1", money(o.unit_price || o.total, cur), money(o.subtotal || o.total, cur)]];
   if (Number(o.design_fee) > 0) rows.push(["Design service", "", "1", money(o.design_fee, cur), money(o.design_fee, cur)]);
+
+  if (Number(o.vat) > 0) rows.push(["VAT (16%)", "", "", "", money(o.vat, cur)]);
 
   return (
     <div className="min-h-dvh bg-[#f3f6fe] px-3 py-6 print:bg-white print:p-0">

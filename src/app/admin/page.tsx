@@ -7,7 +7,7 @@ import { supabase } from "@/lib/supabase";
 import { useAdmin } from "@/lib/adminStore";
 import { useApp } from "@/lib/store";
 import { num } from "@/lib/format";
-import { daysLeft, dueOf, dueText, isOpen, POINTS, progressOf, STAGE, stageOf } from "@/lib/ops";
+import { isOrder, isQuote, quoteState, daysLeft, dueOf, dueText, isOpen, POINTS, progressOf, STAGE, stageOf } from "@/lib/ops";
 import { loadClients, type Client } from "@/lib/clients";
 import type { SecureSettings } from "@/lib/types";
 import { Act, NavyTable, PageHead, Stats, TD, Thumb, TopSearch, toPrice } from "@/components/admin/ui";
@@ -63,7 +63,7 @@ export default function Dashboard() {
   }, []);
 
   const d = useMemo(() => {
-    const all = (orders || []).filter((o) => o.status !== "cancelled"), now = new Date();
+    const all = (orders || []).filter((o) => o.status !== "cancelled" && isOrder(o)), now = new Date();
     const months = Array.from({ length: span }, (_, i) => { const s = new Date(now.getFullYear(), now.getMonth() - (span - 1 - i), 1), e = new Date(s.getFullYear(), s.getMonth() + 1, 1); return { label: s.toLocaleDateString("en-GB", { month: "short" }), n: all.filter((o) => { const t = new Date(o.created_at); return t >= s && t < e; }).length }; });
     const parts = DONUT.map((x) => ({ ...x, n: all.filter((o) => stageOf(o) === x.k).length })).filter((x) => x.n || ["production", "packaging", "ready", "done"].includes(x.k));
     const total = parts.reduce((a, x) => a + x.n, 0);
@@ -92,7 +92,7 @@ export default function Dashboard() {
   const soon = live.filter((o) => { const n = daysLeft(dueOf(o, products).date); return n >= 0 && n <= 3; }).length, late = live.filter((o) => daysLeft(dueOf(o, products).date) < 0).length;
   const low = [...stock.filter((s) => Number(s.reorder_at) > 0 && Number(s.quantity) <= Number(s.reorder_at)).map((s) => s.name), ...(products || []).filter((p) => { const i = info[p.id]; return i?.stock != null && i.low_at != null && Number(i.stock) <= Number(i.low_at); }).map((p) => p.name)];
   const s = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-  const quotes = (orders || []).filter(toPrice).length, waiting = live.filter((o) => Number(o.total) > 0 && !Number(o.amount_paid) && o.status === "received").length, verify = (orders || []).filter((o) => o.payment_status === "pending" && o.payment_method === "mpesa_manual").length, art = live.filter((o) => o.status === "artwork_review").length;
+  const quotes = (orders || []).filter(toPrice).length, waiting = (orders || []).filter((o) => isQuote(o) && ["sent", "pending"].includes(quoteState(o))).length, verify = (orders || []).filter((o) => o.payment_status === "pending" && o.payment_method === "mpesa_manual").length, art = live.filter((o) => o.status === "artwork_review").length;
   const setup = secure ? [!settings.mpesa_shortcode && "M-Pesa details", !(secure.resend_api_key || (secure as any).smtp_pass) && "Email sending", !settings.google_review_url && "Google review link"].filter(Boolean) as string[] : [];
   const alerts = [
     late && { i: Flame, c: "bg-[#e4283c]", t: `${s(late, "Order")} overdue`, h: "/admin/orders" }, soon && { i: Flame, c: "bg-[#f0432c]", t: `${s(soon, "Order")} due in 0–3 days`, h: "/admin/orders" },
@@ -143,7 +143,7 @@ export default function Dashboard() {
           <section className={PANEL}><H icon={Bolt}>Quick Actions</H><div className="mt-2.5 grid grid-cols-2 gap-2">
             <Link href="/admin/customers?add" className={`${quick} bg-gradient-to-b from-[#ffdc2e] to-[#ffc400] ring-[#f0b400]`}><People className="h-7 w-7" />+ New Customer</Link>
             <Link href="/admin/orders?new=order" className={`${quick} bg-white ring-[#c3d3f3]`}><Cart className="h-7 w-7" />New Order</Link>
-            <Link href="/admin/orders?new=quote" className={`${quick} bg-white ring-[#c3d3f3]`}><Doc className="h-7 w-7" />New Quotation</Link>
+            <Link href="/admin/quotations?new" className={`${quick} bg-white ring-[#c3d3f3]`}><Doc className="h-7 w-7" />New Quotation</Link>
             <Link href="/admin/products?add" className={`${quick} bg-white ring-[#c3d3f3]`}><Box className="h-7 w-7" />Add Product</Link>
           </div></section>
           <section className={PANEL}><H icon={Plant}>Production Overview</H><ul className="mt-2.5 space-y-2.5">{d.points.map((p, i) => <li key={p.l} className="grid grid-cols-[22px_1fr_36px] items-end gap-2 text-[13.5px]" title={`${p.n} order${p.n === 1 ? "" : "s"} here now`}>{(() => { const I = POINT_ICON[p.l.split(" – ")[1]] || Plant; return <I className="mb-0.5 h-[22px] w-[22px]" style={{ color: PTC[i] }} />; })()}<span><span className="font-medium">{p.l}</span><span className="mt-1 block h-2.5 overflow-hidden rounded-full bg-[#dfe6f4]"><span className="block h-full rounded-full" style={{ width: `${p.p}%`, background: PTC[i] }} /></span></span><span className="text-right font-medium tabular">{p.p}%</span></li>)}</ul></section>

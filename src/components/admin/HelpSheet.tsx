@@ -4,10 +4,11 @@ import { Sheet } from "@/components/ui";
 
 const GUIDE = [
   ["Add a customer", "Customers → Add Customer. A whole list can come in with Import.", "/admin/customers"],
-  ["Send a price", "Quotations → type the price for one, then Save. The customer sees it in their account.", "/admin/quotations"],
+  ["Send a price", "Quotations → the pencil sets the price. Send puts it on WhatsApp or email.", "/admin/quotations"],
   ["Create an order", "Orders → New Order, for someone who called or walked in.", "/admin/orders"],
-  ["Move production along", "Manufacturing → the blue arrow moves an order to its next step and emails the customer.", "/admin/board"],
-  ["Record a payment", "Orders → the pencil on that order → Record payment.", "/admin/orders"],
+  ["Move production along", "Manufacturing → Production Orders. The blue arrow moves an order to its next step and emails the customer.", "/admin/board"],
+  ["Record a payment", "Accounting → Record Payment. The invoice balance updates on its own.", "/admin/accounting"],
+  ["Add an expense", "Accounting → Add Expense.", "/admin/accounting"],
   ["Change stock", "Products → the pencil sets finished stock. Inventory holds film, ink and other materials.", "/admin/inventory"],
   ["Add a staff login", "Settings → Team & logins.", "/admin/settings?tab=team"],
 ];

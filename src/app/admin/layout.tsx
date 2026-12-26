@@ -16,7 +16,7 @@ import { Logo, Spinner } from "@/components/ui";
 import { PressLoader } from "@/components/Splash";
 import { Fira_Sans_Condensed } from "next/font/google";
 import HelpSheet from "@/components/admin/HelpSheet";
-import { Bars, Cart, Coins, Doc, Gear, Home, Lorry, People, Person, Plant, Stock } from "@/components/admin/icons";
+import { Bars, Cart, Coins, Purse, Doc, Gear, Home, Lorry, People, Person, Plant, Stock } from "@/components/admin/icons";
 import { AdminLogo, toPrice } from "@/components/admin/ui";
 import { PasswordInput, passwordProblem, type AdminMe } from "@/components/admin/auth";
 
@@ -28,12 +28,13 @@ const NAV: { href: string; label: string; icon: LucideIcon }[] = [
   { href: "/admin/customers", label: "Customers", icon: People },
   { href: "/admin/products", label: "Products", icon: Box },
   { href: "/admin/orders", label: "Orders", icon: Cart },
+  { href: "/admin/accounting", label: "Accounting", icon: Coins },
   { href: "/admin/quotations", label: "Quotations", icon: Doc },
   { href: "/admin/board", label: "Manufacturing", icon: Plant },
   { href: "/admin/deliveries", label: "Deliveries", icon: Lorry },
   { href: "/admin/inventory", label: "Inventory", icon: Stock },
   { href: "/admin/business", label: "Reports", icon: Bars },
-  { href: "/admin/finance", label: "Finance", icon: Coins },
+  { href: "/admin/finance", label: "Finance", icon: Purse },
   { href: "/admin/settings", label: "Settings", icon: Gear },
 ];
 const MORE: typeof NAV = [

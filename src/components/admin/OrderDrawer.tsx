@@ -8,6 +8,7 @@ import { notify, supabase } from "@/lib/supabase";
 import { useAdmin } from "@/lib/adminStore";
 import { useApp } from "@/lib/store";
 import { dateTime, flowFor, KIND_LABEL, money, num, PAYMENT_LABEL, payTone, STATUS_LABEL, statusTone, waLink } from "@/lib/format";
+import { itemsOf, VAT_RATE } from "@/lib/ops";
 import { balanceDue } from "@/lib/useOrder";
 import { downloadPDF, downloadPNG } from "@/lib/download";
 import { Badge, Field, Sheet, Spinner } from "../ui";
@@ -73,21 +74,22 @@ export default function OrderDrawer({ orderId, onClose }: { orderId: string | nu
     const amt = Number(pay.amount);
     if (!(amt > 0)) return toast.error("Enter the amount received");
     setBusy("pay");
-    const paid = Number(o!.amount_paid) + amt;
-    const full = paid >= Number(o!.total) - 0.5;
-    const p: Partial<Order> = { amount_paid: paid, payment_status: full ? "paid" : "partial", mpesa_receipt: pay.receipt.trim().toUpperCase() || o!.mpesa_receipt, payment_method: confirmManual ? "mpesa_manual" : o!.payment_method || "recorded" };
-    if (o!.kind === "download" && full) p.status = "completed";
-    if (o!.kind === "print" && o!.status === "received") p.status = "artwork_review";
-    const r = await patch(p, "Payment recorded");
-    if (r) notify("payment_received", { order_id: o!.id });
+    const { data, error } = await supabase.rpc("vb_record_payment", { p_order: o!.id, p_amount: amt, p_method: confirmManual || pay.receipt.trim() ? "mpesa_manual" : "cash", p_receipt: pay.receipt.trim() || null });
+    if (error) { setBusy(null); return toast.error(error.message); }
+    upsert((Array.isArray(data) ? data[0] : data) as Order);
+    toast.success("Payment recorded"); setPay({ amount: "", receipt: "" });
+    notify("payment_received", { order_id: o!.id });
     setBusy(null);
   }
 
   async function savePrice() {
     const total = Number(price.total), due = Number(price.due);
     if (!(total >= 0) || !(due >= 0) || due > total) return toast.error("Check the amounts: due now can't exceed the total");
+    const lines = itemsOf(o!), net = Number(o!.vat) ? total / (1 + VAT_RATE / 100) : total, goods = Math.round((net - Number(o!.design_fee || 0)) * 100) / 100, was = lines.reduce((a, i) => a + Number(i.total), 0);
+    if (o!.items && lines.length > 1 && !was) return toast.error("This one has several products. Price each from Quotations.");
+    const items = o!.items?.map((i) => { const t = lines.length === 1 ? goods : Math.round(((Number(i.total) * goods) / was) * 100) / 100; return { ...i, total: t, unit_price: Math.round((t / i.quantity) * 1e4) / 1e4 }; });
     setBusy("price");
-    await patch({ total, amount_due_now: due, ...(o!.kind === "print" && !Number(o!.unit_price) && o!.quantity > 0 ? { subtotal: total - Number(o!.design_fee || 0), unit_price: Math.round(((total - Number(o!.design_fee || 0)) / o!.quantity) * 100) / 100 } : {}), payment_status: o!.payment_status === "not_required" && due > 0 ? "unpaid" : o!.payment_status }, "Price updated");
+    await patch({ total, amount_due_now: due, ...(items ? { items, subtotal: goods, unit_price: Math.round((goods / Math.max(1, o!.quantity)) * 1e4) / 1e4 } : {}), ...(Number(o!.vat) ? { vat: Math.round((total - net) * 100) / 100 } : {}), ...(!items && o!.kind === "print" && !Number(o!.unit_price) && o!.quantity > 0 ? { subtotal: total - Number(o!.design_fee || 0), unit_price: Math.round(((total - Number(o!.design_fee || 0)) / o!.quantity) * 100) / 100 } : {}), payment_status: o!.payment_status === "not_required" && due > 0 ? "unpaid" : o!.payment_status }, "Price updated");
     setBusy(null);
   }
 
@@ -142,12 +144,14 @@ export default function OrderDrawer({ orderId, onClose }: { orderId: string | nu
           <dl className="grid grid-cols-2 gap-x-6 gap-y-2.5 text-sm">
             <div><dt className="text-ink-3">Type</dt><dd className="font-semibold">{KIND_LABEL[o.kind]}</dd></div>
             <div><dt className="text-ink-3">Placed</dt><dd className="font-semibold">{dateTime(o.created_at)}</dd></div>
-            {o.product_name && <div><dt className="text-ink-3">Product</dt><dd className="font-semibold">{o.product_name}</dd></div>}
+            {itemsOf(o).length > 1 && <div className="col-span-2"><dt className="text-ink-3">Products</dt><dd className="mt-1 divide-y divide-line rounded-xl ring-1 ring-line">{itemsOf(o).map((i, k) => <div key={k} className="flex justify-between gap-3 px-3 py-2"><span><b>{i.name}</b>{(i.size || i.material) && <span className="block text-xs text-ink-3">{[i.size, i.material].filter(Boolean).join(" · ")}</span>}</span><span className="whitespace-nowrap text-right tabular">{num(i.quantity)} × {Number(i.unit_price) || "to price"}</span></div>)}</dd></div>}
+            {itemsOf(o).length === 1 && o.product_name && <div><dt className="text-ink-3">Product</dt><dd className="font-semibold">{o.product_name}</dd></div>}
             {o.size && <div><dt className="text-ink-3">Size</dt><dd className="font-semibold">{o.size}</dd></div>}
             {o.material && <div><dt className="text-ink-3">Material</dt><dd className="font-semibold">{o.material}</dd></div>}
-            {o.quantity > 0 && <div><dt className="text-ink-3">Quantity</dt><dd className="font-semibold tabular">{num(o.quantity)} × {money(o.unit_price, settings.currency)}</dd></div>}
+            {itemsOf(o).length === 1 && o.quantity > 0 && <div><dt className="text-ink-3">Quantity</dt><dd className="font-semibold tabular">{num(o.quantity)} × {money(o.unit_price, settings.currency)}</dd></div>}
             {o.delivery_method && <div><dt className="text-ink-3">Delivery</dt><dd className="font-semibold">{o.delivery_method === "pickup" ? "Pick up" : o.delivery_location || "Delivery"}</dd></div>}
             {o.design_fee > 0 && <div><dt className="text-ink-3">Design fee</dt><dd className="font-semibold tabular">{money(o.design_fee, settings.currency)}</dd></div>}
+            {Number(o.vat) > 0 && <div><dt className="text-ink-3">VAT ({VAT_RATE}%)</dt><dd className="font-semibold tabular">{money(o.vat, settings.currency)}</dd></div>}
             <div><dt className="text-ink-3">Total</dt><dd className="text-base font-extrabold tabular">{money(o.total, settings.currency)}</dd></div>
             <div><dt className="text-ink-3">Paid</dt><dd className="text-base font-extrabold tabular text-ok">{money(o.amount_paid, settings.currency)}</dd></div>
           </dl>
