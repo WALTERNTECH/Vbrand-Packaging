@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import toast from "react-hot-toast";
 import { motion } from "framer-motion";
 import {
@@ -41,6 +41,13 @@ const MORE: typeof NAV = [
   { href: "/admin/reviews", label: "Reviews", icon: Star },
   { href: "/admin/emails", label: "Email log", icon: Mail },
 ];
+
+const BOOKS = [["", "Overview"], ["inv", "Invoices"], ["pay", "Payments"], ["exp", "Expenses"], ["ar", "Receivables"], ["ap", "Payables"], ["coa", "Chart of Accounts"], ["rep", "Reports"]];
+/** The list that opens under Accounting. */
+function BooksMenu({ onGo }: { onGo: () => void }) {
+  const tab = useSearchParams().get("tab") || "";
+  return <ul aria-label="Accounting" className="mb-1 mt-0.5 border-b border-white/25 pb-1.5 2xl:mt-1">{BOOKS.map(([k, l]) => <li key={l}><Link href={k ? `/admin/accounting?tab=${k}` : "/admin/accounting"} onClick={onGo} aria-current={tab === k ? "true" : undefined} className={`mx-1.5 flex items-center gap-3 whitespace-nowrap rounded-md py-[3px] pl-6 text-[14.5px] font-medium text-white transition max-lg:py-2 2xl:pl-7 2xl:text-[15.5px] ${tab === k ? "bg-[#2b56a8]" : "hover:bg-white/10"}`}><span aria-hidden className="h-[5px] w-[5px] shrink-0 rounded-full bg-white" />{l}</Link></li>)}</ul>;
+}
 
 /** Split screen used by the sign-in and first-password screens. */
 function AuthFrame({ children }: { children: ReactNode }) {
@@ -242,12 +249,13 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
   const waiting = alerts.reduce((a, x) => a + x.n, 0);
   const name = me.full_name || profile?.full_name || session.user.email || "Staff";
   const nav = (
-    <nav aria-label="Admin" className="relative z-10"><ul className="space-y-[3px] 2xl:space-y-1.5">{NAV.map((n) => (
+    <nav aria-label="Admin" className="relative z-10"><ul className={path?.startsWith("/admin/accounting") ? "space-y-px [&>li>a]:!py-[5px] max-lg:[&>li>a]:!py-2.5 2xl:[&>li>a]:!py-[7px]" : "space-y-[3px] 2xl:space-y-1.5"}>{NAV.map((n) => (
       <li key={n.href}>
         <Link href={n.href} aria-current={active(n.href) ? "page" : undefined} className={`flex items-center gap-4 rounded-xl px-3.5 py-2 text-[15.5px] font-semibold transition max-lg:py-2.5 2xl:gap-5 2xl:py-2.5 2xl:text-[17px] ${active(n.href) ? "bg-gradient-to-r from-[#ff9500] to-[#feb000] text-[#0b1d45]" : "text-white hover:bg-white/10"}`}>
           <n.icon className="h-6 w-6 shrink-0" /> {n.label}
           {!!badge[n.href] && <span className="ml-auto rounded-full bg-[#e4283c] px-2 py-0.5 text-[12px] font-bold leading-none text-white tabular">{badge[n.href]}</span>}
         </Link>
+        {n.href === "/admin/accounting" && active(n.href) && <Suspense fallback={null}><BooksMenu onGo={() => setMenu(false)} /></Suspense>}
       </li>
     ))}</ul></nav>
   );

@@ -60,6 +60,9 @@ export type Settings = {
   logo_url?: string | null;
   vat_rate?: number;
   tot_rate?: number;
+  /** Printed on invoices when filled in. */
+  kra_pin?: string | null; vat_number?: string | null;
+  bank_name?: string | null; bank_account_name?: string | null; bank_account_no?: string | null; bank_branch?: string | null; bank_swift?: string | null;
   /** Month the financial year starts, 1 to 12. */
   fy_start?: number;
   default_location?: string | null;
@@ -123,7 +126,7 @@ export type OrderStatus =
   | "converting" | "packing" | "ready" | "dispatched" | "delivered" | "completed" | "cancelled";
 export type PaymentStatus = "unpaid" | "pending" | "partial" | "paid" | "failed" | "not_required";
 
-export type OrderItem = { product_id: string | null; name: string; size: string | null; material: string | null; quantity: number; unit_price: number; total: number };
+export type OrderItem = { product_id: string | null; name: string; size: string | null; material: string | null; quantity: number; unit_price: number; total: number; /** VAT percent on this line. Older orders have one rate for the whole order. */ vat?: number };
 
 export type Order = {
   id: string;
@@ -174,6 +177,12 @@ export type Order = {
   delivery_date?: string | null;
   driver_id?: string | null;
   vehicle_id?: string | null;
+  /** The invoice for this order, once staff have worked on it. Null: made on its own when the order was agreed. */
+  inv_state?: "draft" | "proforma" | "issued" | null;
+  inv_date?: string | null; inv_due?: string | null; inv_ref?: string | null; inv_terms?: string | null; inv_notes?: string | null;
+  /** own: started as an invoice, not from an order. bank: print bank details. share: the customer link works. */
+  inv_opts?: { own?: boolean; bank?: boolean; share?: boolean } | null;
+  share_token?: string | null;
   created_at: string;
   updated_at: string;
 };

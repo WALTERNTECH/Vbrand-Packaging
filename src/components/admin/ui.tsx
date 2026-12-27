@@ -67,7 +67,7 @@ export const Act = ({ icon: I, label, onClick, tone = "blue", href }: { icon: Lu
 export const AdminLogo = () => <img src="/media/admin/logo-gold.webp" alt="VBrand Packaging — Packaging that makes lasting impressions" width={560} height={185} className="block h-auto w-full max-w-[190px]" />;
 
 /** A print request still waiting for VBrand to set its price. */
-export const toPrice = (o: Order) => o.kind === "print" && !Number(o.unit_price) && !["cancelled", "delivered", "completed"].includes(o.status);
+export const toPrice = (o: Order) => o.kind === "print" && !o.inv_state && !Number(o.unit_price) && !["cancelled", "delivered", "completed"].includes(o.status);
 
 /** Approved and somewhere on the factory floor, not yet ready. */
 export const inFactory = (o: Order) => ["approved", "plate_making", "printing", "converting", "packing"].includes(o.status);
@@ -99,7 +99,7 @@ export const Tab = ({ on, icon: I, children, onClick, tone }: { on: boolean; ico
 
 export type MenuItem = { icon: LucideIcon; label: string; onClick?: () => void; href?: string; bad?: boolean };
 /** The "···" button on a table row. The list floats above the table, so it is never cut off. */
-export function More({ label, items }: { label: string; items: (MenuItem | false | null | undefined | "")[] }) {
+export function More({ label, items, icon: I = Ellipsis }: { label: string; icon?: LucideIcon; items: (MenuItem | false | null | undefined | "")[] }) {
   const [at, setAt] = useState<{ x: number; y: number; up: boolean } | null>(null);
   const list = items.filter(Boolean) as MenuItem[];
   useEffect(() => {
@@ -112,7 +112,7 @@ export function More({ label, items }: { label: string; items: (MenuItem | false
   const row = "flex w-full items-center gap-2.5 px-4 py-2.5 text-left text-[14.5px] font-medium hover:bg-mist";
   return (
     <>
-      <button title={label} aria-label={label} aria-haspopup="menu" aria-expanded={!!at} onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(), up = r.bottom + list.length * 42 + 16 > window.innerHeight; setAt(at ? null : { x: Math.max(8, window.innerWidth - r.right), y: up ? window.innerHeight - r.top + 6 : r.bottom + 6, up }); }} className="grid h-9 w-9 shrink-0 place-items-center rounded-md bg-white text-[#012056] ring-1 ring-line transition hover:bg-mist xl:h-[30px] xl:w-[30px]"><Ellipsis className="h-4 w-4" /></button>
+      <button title={label} aria-label={label} aria-haspopup="menu" aria-expanded={!!at} onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(), up = r.bottom + list.length * 42 + 16 > window.innerHeight; setAt(at ? null : { x: Math.max(8, window.innerWidth - r.right), y: up ? window.innerHeight - r.top + 6 : r.bottom + 6, up }); }} className="grid h-9 w-9 shrink-0 place-items-center rounded-md bg-white text-[#012056] ring-1 ring-line transition hover:bg-mist xl:h-[30px] xl:w-[30px]"><I className="h-4 w-4" /></button>
       {at && createPortal(<div className="fixed inset-0 z-[70]" onClick={() => setAt(null)}><div role="menu" className="absolute min-w-[210px] overflow-hidden rounded-xl bg-white py-1 shadow-[0_18px_40px_-12px_rgba(1,32,86,.55)] ring-1 ring-line" style={{ right: at.x, [at.up ? "bottom" : "top"]: at.y }}>
         {list.map((m) => m.href ? <a key={m.label} role="menuitem" href={m.href} target={m.href.startsWith("http") ? "_blank" : undefined} rel="noreferrer" onClick={m.onClick} className={row}><m.icon className="h-4 w-4" />{m.label}</a> : <button key={m.label} role="menuitem" onClick={m.onClick} className={`${row} ${m.bad ? "text-bad" : ""}`}><m.icon className="h-4 w-4" />{m.label}</button>)}
       </div></div>, document.querySelector(".admin-narrow") || document.body)}

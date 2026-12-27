@@ -308,3 +308,14 @@ html.vb-dark body { background: #f3f6fd; }
 }
 .vb-dark img[alt="Company logo"] { border-radius: 8px; background: #fff; padding: 6px; }
 @media print { html.vb-dark { filter: none; } }
+
+/* The printed invoice uses its own copy of the font, the same file the PDF holds. */
+@font-face { font-family: "VB Doc"; font-weight: 400; src: url("/fonts/vb-doc-400.ttf") format("truetype"); font-display: block; }
+@font-face { font-family: "VB Doc"; font-weight: 600; src: url("/fonts/vb-doc-600.ttf") format("truetype"); font-display: block; }
+@font-face { font-family: "VB Doc"; font-weight: 700; src: url("/fonts/vb-doc-700.ttf") format("truetype"); font-display: block; }
+@media print {
+  @page invoice { margin: 0; }
+  .inv-print { page: invoice; }
+  .inv-print .inv-page { width: 100vw; height: auto; break-inside: avoid; break-after: page; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .inv-print .inv-page:last-child { break-after: auto; }
+}

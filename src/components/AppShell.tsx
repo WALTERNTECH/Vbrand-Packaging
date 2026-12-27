@@ -11,7 +11,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
   const retired = path.startsWith("/studio");
   useEffect(() => { if (retired) router.replace("/shop"); }, [retired, router]);
 
-  if (path.startsWith("/admin") || path.startsWith("/canva/") || path.startsWith("/invoice/")) return <>{children}</>;
+  if (path.startsWith("/admin") || path.startsWith("/canva/") || path.startsWith("/invoice/") || path.startsWith("/i/")) return <>{children}</>;
   if (retired) return null;
   if (path === "/") return <>{children}<WhatsAppFab /></>;
   return (

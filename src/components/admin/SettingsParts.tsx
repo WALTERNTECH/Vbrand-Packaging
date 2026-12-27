@@ -10,6 +10,7 @@ import { orderSheet, PLANTS, type SheetKind } from "@/lib/ops";
 import { REGIONS } from "@/lib/routes";
 import type { Order } from "@/lib/types";
 import { Field } from "@/components/ui";
+import InvoiceSetup from "@/components/admin/InvoiceSetup";
 import { Numbering, SCARD, Toggle, type Part } from "@/components/admin/SettingsHome";
 
 /* The smaller Settings pages. Lists that already have a home elsewhere are shown here with a link to it. */
@@ -33,7 +34,7 @@ export function Templates({ s, put }: Part) {
         <button className="btn btn-primary mt-3" onClick={() => put({ doc_notes: n }, "Saved")}>Save</button>
         <div className="mt-4 border-t border-line pt-3"><b className="text-[15px]">See a sample</b><p className="text-[14px] text-ink-3">Uses what you last saved.</p><div className="mt-2 flex flex-wrap gap-2">{(["quotation", "invoice", "delivery"] as const).map((k) => <button key={k} className="btn btn-out btn-sm" onClick={() => sample(k)}><FileText className="h-4 w-4" /> {{ quotation: "Quotation", invoice: "Invoice", delivery: "Delivery note" }[k]}</button>)}</div></div>
       </section>
-      <Numbering />
+      <div className="space-y-2.5"><section className={SCARD}><T>Tax and bank details on invoices</T><div className="mt-3"><InvoiceSetup /></div></section><Numbering /></div>
     </div>
   );
 }

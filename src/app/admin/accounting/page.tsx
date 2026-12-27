@@ -1,48 +1,49 @@
 "use client";
-import { useEffect, useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
+import { Suspense, useEffect, useMemo, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import toast from "react-hot-toast";
-import { ArrowRight, Check, Download, Eye, FileText, HandCoins, Layers, MessageCircle, Pencil, Plus, Printer, Receipt, ShoppingCart, Trash2, Truck, Users, Wallet, type LucideIcon } from "lucide-react";
+import { ArrowRight, Check, Download, CalendarDays, CircleCheckBig, ClipboardCheck, Clock, Eye, FileText, Layers, ListTree, MessageCircle, Pencil, Plus, Printer, Receipt, ShoppingCart, Trash2, Truck, Users, Wallet, HandCoins, type LucideIcon } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { useAdmin } from "@/lib/adminStore";
 import { useApp } from "@/lib/store";
 import { money, num, waLink } from "@/lib/format";
-import { dayOf, daysLeft, dueOf, invNo, invoiceState, isInvoiced, isoDay, itemsOf, orderSheet, owing, printOrder, saveCSV, shortDate, tableSheet, type InvKey } from "@/lib/ops";
+import { dayOf, daysLeft, invNo, invoiceState, isInvoiced, isoDay, itemsOf, orderSheet, owing, payBy, printOrder, saveCSV, shortDate, tableSheet, type InvKey } from "@/lib/ops";
 import { fyMonth, fyOf } from "@/lib/reports";
 import type { Order } from "@/lib/types";
 import { Field, Sheet, Spinner } from "@/components/ui";
-import { Act, More, NavyTable, PageHead, Pager, Panel, Stats, Tab, TD, TopSearch } from "@/components/admin/ui";
+import { Act, More, NavyTable, PageHead, Pager, Panel, Stats, TD, TopSearch } from "@/components/admin/ui";
 import { AreaLine, Donut, PairBars, short } from "@/components/admin/charts";
-import NewOrder from "@/components/admin/NewOrder";
+import InvoiceMaker from "@/components/admin/InvoiceMaker";
 import RecordPayment from "@/components/admin/RecordPayment";
 import OrderDrawer from "@/components/admin/OrderDrawer";
 import { Unmatched } from "@/components/admin/Money";
-import { Bars, Coins, Doc, Pie, Purse } from "@/components/admin/icons";
+import { Bars, Coins, Doc, People, Pie, Purse } from "@/components/admin/icons";
 
 type Exp = { id: string; spent_on: string; category: string; supplier: string | null; description: string | null; amount: number; paid: number; due_date: string | null; reference: string | null };
 type Pay = { id: string; order_id: string | null; method: string; amount: number; status: string; receipt: string | null; payer_name: string | null; phone: string | null; created_at: string };
 const CATS = [["Raw Materials", "#1370f5"], ["Production", "#ff8a1a"], ["Labour", "#159a2c"], ["Logistics", "#7a35e8"], ["Rent & Utilities", "#ff1f8f"], ["Others", "#a3a9b8"]] as const;
 const INV: Record<InvKey, { label: string; chip: string }> = { paid: { label: "Paid", chip: "bg-[#c0f0c4] text-[#0b3d17]" }, part: { label: "Partially Paid", chip: "bg-[#ffc935] text-[#3d2a00]" }, overdue: { label: "Overdue", chip: "bg-[#ffd2d4] text-[#c30d18]" }, open: { label: "Not Paid", chip: "bg-[#d9e5ff] text-[#0b1d45]" } };
 const METHOD: Record<string, string> = { mpesa_stk: "M-Pesa", mpesa_c2b: "M-Pesa Paybill", mpesa_manual: "M-Pesa", manual: "M-Pesa", cash: "Cash", bank: "Bank", cheque: "Cheque" };
-type TabKey = "over" | "inv" | "pay" | "exp" | "ar" | "ap" | "rep";
-const TABS: [TabKey, string, LucideIcon][] = [["over", "Overview", Bars], ["inv", "Invoices", Doc], ["pay", "Payments", Wallet], ["exp", "Expenses", Receipt], ["ar", "Accounts Receivable", HandCoins], ["ap", "Accounts Payable", Coins], ["rep", "Reports", FileText]];
+type TabKey = "over" | "inv" | "pay" | "exp" | "ar" | "ap" | "coa" | "rep";
+const TABS: [TabKey, string, LucideIcon][] = [["over", "Overview", Bars], ["inv", "Invoices", Doc], ["pay", "Payments", Wallet], ["exp", "Expenses", Receipt], ["ar", "Accounts Receivable", ClipboardCheck], ["ap", "Accounts Payable", People], ["coa", "Chart of Accounts", ListTree], ["rep", "Reports", FileText]];
 const PER = 10, newExp = () => ({ spent_on: isoDay(new Date()), category: "Raw Materials", supplier: "", description: "", amount: "", paid: "", due_date: "", reference: "", settled: true });
 const sum = <T,>(l: T[], f: (x: T) => number) => l.reduce((a, x) => a + f(x), 0);
 const who = (o: Order) => o.business_name || o.customer_name || "Customer";
 
-export default function Accounting() {
-  const router = useRouter();
+export default function Accounting() { return <Suspense fallback={null}><Books /></Suspense>; }
+function Books() {
+  const router = useRouter(), asked = useSearchParams().get("tab"), tab = (TABS.find((t) => t[0] === asked)?.[0] || "over") as TabKey;
+  const setTab = (k: TabKey) => router.replace(k === "over" ? "/admin/accounting" : `/admin/accounting?tab=${k}`, { scroll: false });
   const orders = useAdmin((s) => s.orders), products = useAdmin((s) => s.products), cur = useApp((s) => s.settings.currency);
   const [exps, setExps] = useState<Exp[] | null>(null);
   const [pays, setPays] = useState<Pay[] | null>(null);
   const [failed, setFailed] = useState(false);
-  const [tab, setTab] = useState<TabKey>("over");
   const [q, setQ] = useState("");
   const [page, setPage] = useState(1);
   const [span, setSpan] = useState(6);
   const [quarter, setQuarter] = useState(0);
   const [open, setOpen] = useState<string | null>(null);
-  const [invoice, setInvoice] = useState(false);
+  const [paidAt, setPaidAt] = useState(0);
   const [pay, setPay] = useState<{ id?: string } | null>(null);
   const [exp, setExp] = useState<(ReturnType<typeof newExp> & { id?: string }) | null>(null);
   const [state, setState] = useState<{ kind: "customer" | "supplier"; name: string } | null>(null);
@@ -78,7 +79,8 @@ export default function Accounting() {
     ar: Object.values(invs.filter((o) => owing(o) > 0).reduce<Record<string, { name: string; n: number; total: number; paid: number; late: number; phone: string | null }>>((a, o) => { const k = who(o), x = (a[k] ||= { name: k, n: 0, total: 0, paid: 0, late: 0, phone: o.customer_phone }); x.n++; x.total += Number(o.total); x.paid += Number(o.amount_paid); if (invoiceState(o, products) === "overdue") x.late += owing(o); return a; }, {})).filter((x) => hit(x.name)).sort((a, b) => b.total - b.paid - (a.total - a.paid)),
     ap: (exps || []).filter((e) => e.amount - e.paid > 0 && hit(e.supplier, e.description, e.category)).sort((a, b) => (a.due_date || "9").localeCompare(b.due_date || "9")),
   };
-  const searching = !!t && tab === "over", view: TabKey = searching ? "inv" : tab;
+  // typing on Overview jumps to the list it searches
+  const view: TabKey = tab, find = (v: string) => { setQ(v); if (v.trim() && tab === "over") setTab("inv"); };
   const cut = <T,>(l: T[]) => l.slice((Math.min(page, Math.max(1, Math.ceil(l.length / PER))) - 1) * PER).slice(0, PER);
   const pager = (len: number, word: string) => { const pages = Math.max(1, Math.ceil(len / PER)), p = Math.min(page, pages); return len > 0 && <Pager page={p} pages={pages} onPage={setPage} text={`Showing ${(p - 1) * PER + 1} – ${Math.min(p * PER, len)} of ${num(len)} ${word}`} />; };
   const pdf = async (f: () => Promise<{ save: (n: string) => unknown }>, name: string) => { try { (await f()).save(name); } catch { toast.error("The PDF couldn't be made. Try again."); } };
@@ -110,25 +112,41 @@ export default function Accounting() {
   const report = () => pdf(() => tableSheet("Financial report", `${fyMonth() ? `${fy}/${String(fy + 1).slice(2)}` : fy} to date`, ["Sales, VAT, expenses and profit by month"], ["Month", "Sales", "VAT", "Expenses", "Net profit", "Received"], yearRows.map((m) => [m.label, m.a, m.vat, m.b, m.net, m.in]), [["Total sales", S], ["Total expenses", E], ["Net profit", profit]], cur), `VBrand financial report ${year}.pdf`);
 
   const invTable = (rows: Order[], a0 = 0) => (
-    <NavyTable flat min={860} loading={!orders} head={["#", "Invoice No.", "Customer", "Order Ref.", `Amount (${cur})`, `Paid (${cur})`, `Balance (${cur})`, "Status", "Due Date", "Actions"]} empty={orders && !rows.length ? (t ? "Nothing found." : <><p className="text-[16px] font-semibold text-ink">No invoices yet</p><p>Accepted quotations and new orders become invoices here.</p><button className="btn btn-primary mt-4" onClick={() => setInvoice(true)}>New Invoice</button></>) : undefined}>
+    <NavyTable flat min={860} loading={!orders} head={["#", "Invoice No.", "Customer", "Order Ref.", `Amount (${cur})`, `Paid (${cur})`, `Balance (${cur})`, "Status", "Due Date", "Actions"]} empty={orders && !rows.length ? (t ? "Nothing found." : <><p className="text-[16px] font-semibold text-ink">No invoices yet</p><p>Accepted quotations and new orders become invoices here.</p><button className="btn btn-primary mt-4" onClick={() => setTab("inv")}>New Invoice</button></>) : undefined}>
       {rows.map((o, i) => { const st = INV[invoiceState(o, products)], wa = owing(o) > 0 ? waLink(o.customer_phone, `Hello ${o.customer_name?.split(" ")[0] || ""}, a reminder that invoice ${invNo(o)} from VBrand has a balance of ${money(owing(o), cur)}. Thank you.`) : null; return (
         <tr key={o.id} className="hover:bg-mist/50"><td className={`${TD} text-center`}>{a0 + i + 1}</td><td className={`${TD} whitespace-nowrap border-l font-bold`}>{invNo(o)}</td><td className={`${TD} border-l font-semibold`}>{who(o)}</td><td className={`${TD} whitespace-nowrap border-l`}>{o.order_no}</td>
           <td className={`${TD} border-l text-right tabular`}>{num(o.total)}</td><td className={`${TD} border-l text-right tabular`}>{num(o.amount_paid)}</td><td className={`${TD} border-l text-right tabular`}>{num(owing(o))}</td>
           <td className={`${TD} border-l text-center`}><span className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1 text-[13.5px] font-semibold ${st.chip}`}>{st.label === "Paid" && <span className="grid h-4 w-4 place-items-center rounded-full bg-[#15892b] text-white"><Check className="h-3 w-3" strokeWidth={3} /></span>}{st.label}</span></td>
-          <td className={`${TD} whitespace-nowrap border-l text-center`}>{shortDate(dueOf(o, products).date)}</td>
-          <td className={`${TD} border-l`}><span className="flex justify-center gap-1"><Act icon={Eye} label={`See ${invNo(o)}`} onClick={() => setOpen(o.id)} /><Act icon={Download} label={`Download ${invNo(o)}`} onClick={() => pdf(() => orderSheet(o, products, cur, "invoice"), `${invNo(o)}.pdf`)} /><More label={`More for ${invNo(o)}`} items={[owing(o) > 0 && { icon: Wallet, label: "Record payment", onClick: () => setPay({ id: o.id }) }, { icon: Printer, label: "Print invoice", onClick: () => { printOrder(o, products, cur, "invoice"); } }, wa && { icon: MessageCircle, label: "Remind on WhatsApp", href: wa }, { icon: Users, label: "Customer statement", onClick: () => statement("customer", who(o)) }]} /></span></td></tr>); })}
+          <td className={`${TD} whitespace-nowrap border-l text-center`}>{shortDate(payBy(o, products))}</td>
+          <td className={`${TD} border-l`}><span className="flex justify-center gap-1"><Act icon={Eye} label={`See ${invNo(o)}`} onClick={() => setOpen(o.id)} /><Act icon={Download} label={`Download ${invNo(o)}`} onClick={() => pdf(() => orderSheet(o, products, cur, "invoice"), `${invNo(o).replace(/\//g, "-")}.pdf`)} /><More label={`More for ${invNo(o)}`} items={[owing(o) > 0 && { icon: Wallet, label: "Record payment", onClick: () => setPay({ id: o.id }) }, { icon: Printer, label: "Print invoice", onClick: () => { printOrder(o, products, cur, "invoice"); } }, wa && { icon: MessageCircle, label: "Remind on WhatsApp", href: wa }, { icon: Users, label: "Customer statement", onClick: () => statement("customer", who(o)) }]} /></span></td></tr>); })}
     </NavyTable>);
   const expTable = (rows: Exp[], word: string) => (
     <><NavyTable flat min={860} loading={!exps && !failed} head={["#", "Date", "Supplier", "Details", "Category", `Amount (${cur})`, `Paid (${cur})`, `Balance (${cur})`, "Due Date", "Actions"]} empty={exps && !rows.length ? (t ? "Nothing found." : word) : failed && !exps ? <button className="font-semibold text-[#1d4fc4]" onClick={load}>Couldn&apos;t load this. Try again</button> : undefined}>
       {cut(rows).map((e, i) => { const bal = e.amount - e.paid, over = bal > 0 && e.due_date && daysLeft(dayOf(e.due_date)) < 0; return <tr key={e.id} className="hover:bg-mist/50"><td className={`${TD} text-center`}>{(Math.min(page, Math.max(1, Math.ceil(rows.length / PER))) - 1) * PER + i + 1}</td><td className={`${TD} whitespace-nowrap border-l`}>{shortDate(dayOf(e.spent_on))}</td><td className={`${TD} border-l font-semibold`}>{e.supplier || "—"}</td><td className={`${TD} border-l`}>{e.description || "—"}</td><td className={`${TD} whitespace-nowrap border-l`}><span className="flex items-center gap-2"><span className="h-3 w-3 rounded-[3px]" style={{ background: CATS.find((c) => c[0] === e.category)?.[1] || "#a3a9b8" }} />{e.category}</span></td><td className={`${TD} border-l text-right font-semibold tabular`}>{num(e.amount)}</td><td className={`${TD} border-l text-right tabular`}>{num(e.paid)}</td><td className={`${TD} border-l text-right tabular`}>{num(bal)}</td><td className={`${TD} whitespace-nowrap border-l text-center ${over ? "font-semibold text-[#c30d18]" : ""}`}>{bal > 0 && e.due_date ? shortDate(dayOf(e.due_date)) : bal > 0 ? "—" : "Paid"}</td>
         <td className={`${TD} border-l`}><span className="flex justify-center gap-1">{bal > 0 && <Act icon={Check} tone="ok" label="Mark as paid" onClick={() => settle(e)} />}<Act icon={Pencil} label="Edit expense" onClick={() => editExp(e)} /><Act icon={Trash2} tone="bad" label="Delete expense" onClick={() => dropExp(e)} /></span></td></tr>; })}
     </NavyTable>{pager(rows.length, "expenses")}</>);
+  const late = invs.filter((o) => invoiceState(o, products) === "overdue").length;
+  const cards = <div className="grid grid-cols-2 gap-2.5 md:grid-cols-6 xl:grid-cols-[1.12fr_1.08fr_1.08fr_.96fr_.82fr]">{([
+    [Doc, "text-[#1370f5]", orders ? money(S, cur) : "…", "Total Invoiced (YTD)", tr(up(S, sales(fy - 1)))], [CircleCheckBig, "", orders ? money(got, cur) : "…", "Paid Invoices", `(${share(got)}%)`], [Clock, "text-[#ff7a00]", orders ? money(due, cur) : "…", "Outstanding", `(${share(due)}%)`], [CalendarDays, "text-[#ff1420]", orders ? num(late) : "…", "Overdue Invoices"], [Doc, "text-[#1370f5]", orders ? num(mine.length) : "…", "Total Invoices"],
+  ] as [LucideIcon, string, string, string, string?][]).map(([I, c, v, l, s], i) => <div key={l} className={`flex min-h-[72px] items-center gap-2.5 rounded-lg bg-white px-2.5 py-1.5 ring-1 ring-line shadow-[0_8px_24px_-18px_rgba(1,32,86,.45)] xl:col-span-1 ${i < 3 ? "md:col-span-2" : "md:col-span-3"} ${i === 0 ? "max-md:col-span-2" : ""}`}>{i === 1 ? <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#12952b] text-white max-sm:h-8 max-sm:w-8"><Check className="h-6 w-6" strokeWidth={3.5} /></span> : <I className={`h-10 w-10 shrink-0 max-sm:h-8 max-sm:w-8 ${c}`} strokeWidth={2.4} />}<span className="min-w-0 leading-tight"><b className="block whitespace-nowrap text-[17px] tabular 2xl:text-[20px]">{v}</b><span className="block whitespace-nowrap text-[13px] 2xl:text-[14px]">{l}</span>{s && <span className={`block text-[14px] font-semibold ${i === 2 ? "text-[#e8650a]" : "text-[#12852a]"}`}>{s}</span>}</span></div>)}</div>;
+  // Every account comes from the sales, payments and expenses already recorded, so both sides always agree.
+  const A = (() => {
+    const ex = exps || [], has = new Set(invs.map((o) => o.id)), settled = sum(invs, (o) => Math.min(Number(o.total), Number(o.amount_paid))), held = sum((pays || []).filter((p) => p.status === "unmatched" || (p.status === "success" && !has.has(p.order_id || ""))), (p) => Number(p.amount)) + sum(invs, (o) => Math.max(0, Number(o.amount_paid) - Number(o.total))), paidOut = sum(ex, (e) => e.paid), billed = sum(invs, (o) => Number(o.total)), vat = sum(invs, (o) => Number(o.vat || 0)), cost = sum(ex, (e) => e.amount);
+    const rows: [string, string, string, number][] = [["1000", "Cash, Bank & M-Pesa", "Assets", settled + held - paidOut], ["1100", "Accounts Receivable", "Assets", billed - settled], ["2000", "Accounts Payable", "Liabilities", cost - paidOut], ["2100", "VAT Collected", "Liabilities", vat], ["2200", "Customer Deposits", "Liabilities", held], ["4000", "Sales", "Income", billed - vat], ...CATS.map(([c], i): [string, string, string, number] => [String(5000 + i * 100), c, "Expenses", sum(ex.filter((e) => e.category === c), (e) => e.amount)]), ["3000", "Retained Profit", "Equity", billed - vat - cost]];
+    return rows.sort((a, b) => a[0].localeCompare(b[0]));
+  })(), side = (...k: string[]) => sum(A.filter((r) => k.includes(r[2])), (r) => r[3]);
+  const coa = <><div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5"><h2 className="text-[17px] font-bold">Chart of Accounts</h2><button className="btn btn-out btn-sm" onClick={() => saveCSV("vbrand-accounts", [["Code", "Account", "Type", `Balance (${cur})`], ...A])}><Download className="h-4 w-4" /> Export</button></div>
+    <NavyTable flat min={520} loading={!orders || ((!exps || !pays) && !failed)} head={["Code", "Account", "Type", `Balance (${cur})`]} empty={failed && (!exps || !pays) ? <button className="font-semibold text-[#1d4fc4]" onClick={load}>Couldn&apos;t load this. Try again</button> : undefined}>{A.filter((r) => hit(r[0], r[1], r[2])).map((r) => <tr key={r[0]} className="hover:bg-mist/50"><td className={`${TD} text-center font-semibold`}>{r[0]}</td><td className={`${TD} border-l font-semibold`}>{r[1]}</td><td className={`${TD} border-l`}>{r[2]}</td><td className={`${TD} border-l text-right tabular ${r[3] < 0 ? "text-[#c30d18]" : ""}`}>{num(Math.round(r[3]))}</td></tr>)}</NavyTable>
+    <p className="border-t border-line px-3 py-3 text-[14.5px]">Assets <b className="tabular">{money(side("Assets"), cur)}</b> = Liabilities <b className="tabular">{money(side("Liabilities"), cur)}</b> + Equity <b className="tabular">{money(side("Equity"), cur)}</b></p></>;
   const pick = "rounded-lg bg-white px-1.5 py-1 text-[12.5px] font-semibold ring-1 ring-[#a9bce6]", big = "btn btn-out !min-h-[46px] !text-[14.5px] 2xl:!text-[16px]";
   const legend = (l: { label: string; color: string; note: string }[], cls = "") => <ul className={`min-w-0 flex-1 space-y-2.5 text-[13.5px] 2xl:text-[14.5px] ${cls}`}>{l.map((x) => <li key={x.label} className="flex items-center gap-2"><span className="h-3.5 w-3.5 shrink-0 rounded-[3px]" style={{ background: x.color }} /><span className="flex-1">{x.label}</span><span className="tabular">{x.note}</span></li>)}</ul>;
 
   return (
     <div className="fit-z space-y-2.5">
-      <PageHead icon={Coins} boxed gold title="Accounting" sub="Manage invoices, payments, expenses and financial reports." search={<TopSearch value={q} onChange={setQ} placeholder="Search invoice, transaction or customer…" />} />
+      <PageHead icon={Coins} boxed gold title="Accounting" sub="Manage sales, invoices, payments, expenses and financial reports." search={<TopSearch value={q} onChange={find} placeholder="Search customers, invoices, payments..." />} />
+      <div role="tablist" aria-label="Accounting" className="no-scrollbar -mx-1 flex gap-1 overflow-x-auto border-b border-line px-1 pb-2 xl:justify-between">{TABS.map(([k, l, I], i) => <span key={k} className="flex shrink-0 items-center gap-1">{i > 0 && <span aria-hidden className="h-6 w-px bg-[#d4ddf0]" />}<button role="tab" aria-selected={view === k} onClick={() => { setTab(k); if (k === "over") setQ(""); }} className={`flex min-h-[40px] items-center gap-2 whitespace-nowrap rounded-lg px-3 text-[14.5px] font-semibold text-[#0b1d45] transition 2xl:text-[16px] ${view === k ? "vb-keep bg-[#fec300] 2xl:px-6" : "hover:bg-white"}`}><I className="h-[22px] w-[22px] text-[#012056]" />{l}</button></span>)}</div>
+      {view === "inv" && <InvoiceMaker stats={cards} q={q} setQ={setQ} paidAt={paidAt} onSee={setOpen} onPay={(id) => setPay({ id })} onStatement={(o) => statement("customer", who(o))} />}
+      {view !== "inv" && <>
       <Stats flip items={[
         { icon: Bars, label: "Total Sales (YTD)", value: orders ? money(S, cur) : "…", sub: tr(up(S, sales(fy - 1))), subColor: "text-[#159a2c]" },
         { icon: Purse, color: "text-[#159a2c]", label: "Payments Received", value: orders ? money(got, cur) : "…", sub: `(${share(got)}%)`, subColor: "text-[#159a2c]" },
@@ -138,8 +156,6 @@ export default function Accounting() {
       ]} />
       {verify.length > 0 && <div className="rounded-xl bg-[#fff8e3] p-3 ring-1 ring-[#f5cf7d]"><h2 className="text-[16px] font-bold">{num(verify.length)} M-Pesa payment{verify.length === 1 ? "" : "s"} to verify</h2><ul className="mt-2 flex flex-wrap gap-2">{verify.slice(0, 12).map((o) => <li key={o.id}><button className="btn btn-out btn-sm" onClick={() => setOpen(o.id)}><Eye className="h-4 w-4" /> {o.order_no} · {who(o)}</button></li>)}</ul></div>}
       <Unmatched onDone={load} />
-      <div role="tablist" className="no-scrollbar flex overflow-x-auto border-b border-line lg:justify-between">{TABS.map(([k, l, I]) => <Tab key={k} on={view === k} icon={I} onClick={() => { setTab(k); if (k === "over") setQ(""); }}>{l}</Tab>)}</div>
-
       {view === "over" && <div className="grid gap-2.5 md:grid-cols-2 lg:grid-cols-3">
         <Panel icon={Bars} title="Revenue vs Expenses" right={<select aria-label="Months shown" className={pick} value={span} onChange={(e) => setSpan(Number(e.target.value))}><option value={6}>Last 6 Months</option><option value={12}>Last 12 Months</option></select>}>
           <div className="mt-1.5 flex justify-end gap-4 text-[13px]"><span className="flex items-center gap-1.5"><span className="h-3.5 w-3.5 rounded-[3px] bg-[#1370f5]" />Revenue</span><span className="flex items-center gap-1.5"><span className="h-3.5 w-3.5 rounded-[3px] bg-[#ff8a1a]" />Expenses</span></div><PairBars data={months} a="Revenue" b="Expenses" /></Panel>
@@ -148,7 +164,7 @@ export default function Accounting() {
       </div>}
 
       <div className="grid grid-cols-2 gap-2 md:grid-cols-3 lg:grid-cols-6">
-        <button className="btn btn-primary !min-h-[46px] !text-[14.5px] 2xl:!text-[16px]" onClick={() => setInvoice(true)}><FileText className="h-5 w-5" /> New Invoice</button>
+        <button className="btn btn-primary !min-h-[46px] !text-[14.5px] 2xl:!text-[16px]" onClick={() => setTab("inv")}><FileText className="h-5 w-5" /> New Invoice</button>
         <button className={big} onClick={() => setPay({})}><Wallet className="h-5 w-5" /> Record Payment</button>
         <button className={big} onClick={() => setExp(newExp())}><Receipt className="h-5 w-5" /> Add Expense</button>
         <button className={big} onClick={() => setState({ kind: "customer", name: "" })}><Users className="h-5 w-5" /> Customer Statement</button>
@@ -164,16 +180,16 @@ export default function Accounting() {
           <NavyTable flat min={680} head={["Month", `Sales (${cur})`, `VAT (${cur})`, `Expenses (${cur})`, `Net Profit (${cur})`, `Received (${cur})`]}>{yearRows.map((m) => <tr key={m.label}><td className={`${TD} font-bold`}>{m.label}</td>{[m.a, m.vat, m.b, m.net, m.in].map((x, i) => <td key={i} className={`${TD} border-l text-right tabular ${i === 3 ? `font-bold ${x < 0 ? "text-[#c30d18]" : ""}` : ""}`}>{num(Math.round(x))}</td>)}</tr>)}</NavyTable></section>
         <div className="space-y-2.5"><Panel icon={Pie} title="Expense Summary"><div className="mt-3">{legend(cats.map((c) => ({ ...c, note: money(c.value, cur) })))}</div></Panel><button className={`${big} w-full`} onClick={() => router.push("/admin/business")}><Bars className="h-5 w-5" /> All reports</button></div>
       </div> : <section className="fit-t overflow-hidden rounded-xl bg-white ring-1 ring-line">
-        {view === "inv" && <>{invTable(cut(L.inv), (Math.min(page, Math.max(1, Math.ceil(L.inv.length / PER))) - 1) * PER)}{pager(L.inv.length, "invoices")}</>}
+        {view === "coa" && coa}
         {view === "exp" && expTable(L.exp, "No expenses yet. Add the first one with Add Expense.")}
         {view === "ap" && expTable(L.ap, "Nothing is owed to suppliers.")}
         {view === "pay" && <><NavyTable flat min={760} loading={!pays && !failed} head={["#", "Date", "Customer", "Order Ref.", `Amount (${cur})`, "Paid By", "Reference", "Status"]} empty={pays && !L.pay.length ? (t ? "Nothing found." : "No payments yet. M-Pesa payments appear here on their own.") : failed && !pays ? <button className="font-semibold text-[#1d4fc4]" onClick={load}>Couldn&apos;t load this. Try again</button> : undefined}>{cut(L.pay).map((p, i) => { const o = by(p.order_id); return <tr key={p.id} className="hover:bg-mist/50"><td className={`${TD} text-center`}>{i + 1}</td><td className={`${TD} border-l`}>{shortDate(p.created_at)}</td><td className={`${TD} border-l font-semibold`}>{o ? who(o) : p.payer_name || p.phone || "—"}</td><td className={`${TD} border-l`}>{o ? <button className="font-semibold text-[#1238c4] hover:underline" onClick={() => setOpen(o.id)}>{o.order_no}</button> : "Not matched"}</td><td className={`${TD} border-l text-right font-bold tabular`}>{num(p.amount)}</td><td className={`${TD} border-l`}>{METHOD[p.method] || p.method}</td><td className={`${TD} border-l`}>{p.receipt || "—"}</td><td className={`${TD} border-l text-center`}>{{ success: "Received", pending: "Waiting", unmatched: "Not matched", cancelled: "Cancelled" }[p.status] || "Failed"}</td></tr>; })}</NavyTable>{pager(L.pay.length, "payments")}</>}
         {view === "ar" && <><NavyTable flat min={760} loading={!orders} head={["#", "Customer", "Invoices", `Invoiced (${cur})`, `Paid (${cur})`, `Balance (${cur})`, `Overdue (${cur})`, "Actions"]} empty={orders && !L.ar.length ? (t ? "Nothing found." : "No customer owes anything.") : undefined}>{cut(L.ar).map((x, i) => <tr key={x.name} className="hover:bg-mist/50"><td className={`${TD} text-center`}>{i + 1}</td><td className={`${TD} border-l font-semibold`}>{x.name}</td><td className={`${TD} border-l text-center tabular`}>{x.n}</td><td className={`${TD} border-l text-right tabular`}>{num(x.total)}</td><td className={`${TD} border-l text-right tabular`}>{num(x.paid)}</td><td className={`${TD} border-l text-right font-bold tabular`}>{num(x.total - x.paid)}</td><td className={`${TD} border-l text-right tabular ${x.late ? "font-semibold text-[#c30d18]" : ""}`}>{num(x.late)}</td><td className={`${TD} border-l`}><span className="flex justify-center gap-1"><Act icon={FileText} label={`Statement for ${x.name}`} onClick={() => statement("customer", x.name)} />{waLink(x.phone) && <Act icon={MessageCircle} tone="ok" label={`Remind ${x.name} on WhatsApp`} href={waLink(x.phone, `Hello, a reminder that your balance with VBrand is ${money(x.total - x.paid, cur)}. Thank you.`)!} />}</span></td></tr>)}</NavyTable>{pager(L.ar.length, "customers")}</>}
       </section>}
+      </>}
 
-      <NewOrder open={invoice} mode="invoice" onClose={() => setInvoice(false)} onDone={() => { setInvoice(false); setTab("inv"); }} />
-      <RecordPayment open={!!pay} order={pay?.id} onClose={() => setPay(null)} onDone={() => { setPay(null); load(); }} />
-      <OrderDrawer orderId={open} onClose={() => { setOpen(null); load(); }} />
+      <RecordPayment open={!!pay} order={pay?.id} onClose={() => setPay(null)} onDone={() => { setPay(null); load(); setPaidAt(Date.now()); }} />
+      <OrderDrawer orderId={open} onClose={() => { setOpen(null); load(); setPaidAt(Date.now()); }} />
       <Sheet open={!!state} onClose={() => setState(null)} title={state?.kind === "supplier" ? "Supplier statement" : "Customer statement"}>
         {state && <form className="grid gap-4 p-5" onSubmit={(e) => { e.preventDefault(); statement(state.kind, state.name); }}><Field label={state.kind === "supplier" ? "Supplier" : "Customer"}><select className="input" value={state.name} onChange={(e) => setState({ ...state, name: e.target.value })}><option value="">{(state.kind === "supplier" ? suppliers : customers).length ? "Choose" : state.kind === "supplier" ? "No suppliers yet" : "No invoices yet"}</option>{(state.kind === "supplier" ? suppliers : customers).map((x) => <option key={x}>{x}</option>)}</select></Field><button className="btn btn-primary btn-lg"><Download className="h-5 w-5" /> Download PDF</button></form>}
       </Sheet>

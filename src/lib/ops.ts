@@ -97,7 +97,9 @@ const tail = (o: Order) => o.order_no.replace(/^\D+/, "");
 export const qtNo = (o: Order) => o.qt_no || `QT-${tail(o)}`;
 export const poNo = (o: Order) => o.po_no || `PO-${tail(o)}`;
 export const dnNo = (o: Order) => o.dn_no || `DN-${tail(o)}`;
-export const invNo = (o: Order) => o.inv_no || `INV-${tail(o)}`;
+/** A price sent for approval before the real invoice. It is not a sale yet, so it has its own number. */
+export const isProforma = (o: Order) => o.inv_state === "proforma";
+export const invNo = (o: Order) => (isProforma(o) ? `PI-${tail(o)}` : o.inv_no || `INV-${tail(o)}`);
 export const dayOf = (s: string) => { const [y, m, d] = s.slice(0, 10).split("-").map(Number); return new Date(y, m - 1, d); };
 export const isoDay = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
@@ -113,14 +115,16 @@ export function quoteState(o: Order): QuoteKey {
   return Date.now() - new Date(o.quote_sent_at || o.created_at).getTime() > 2 * DAY ? "pending" : "sent";
 }
 /** Print requests that went through a price, not the orders staff entered directly. */
-export const isQuote = (o: Order) => o.kind === "print" && !(o.quote_status === "converted" && !o.valid_until && !o.quote_sent_at && !o.user_id);
+export const isQuote = (o: Order) => o.kind === "print" && !o.inv_opts?.own && !(o.quote_status === "converted" && !o.valid_until && !o.quote_sent_at && !o.user_id);
 /** A quotation staff are still working on is not an order yet. */
 export const isOrder = (o: Order) => !["draft", "sent", "declined"].includes(o.quote_status || "") || Number(o.amount_paid) > 0 || o.status !== "received";
-/** Money the customer has agreed to pay. */
-export const isInvoiced = (o: Order) => o.status !== "cancelled" && Number(o.total) > 0 && (o.kind !== "print" || ["accepted", "converted"].includes(quoteState(o)));
+/** Money the customer has agreed to pay. Drafts and proformas are not counted until they are issued or paid. */
+export const isInvoiced = (o: Order) => o.status !== "cancelled" && (!o.inv_state || o.inv_state === "issued") && Number(o.total) > 0 && (o.kind !== "print" || ["accepted", "converted"].includes(quoteState(o)));
 export const owing = (o: Order) => Math.max(0, Math.round((Number(o.total) - Number(o.amount_paid)) * 100) / 100);
+/** When an invoice has to be paid. */
+export const payBy = (o: Order, products?: Product[] | null) => (o.inv_due ? dayOf(o.inv_due) : dueOf(o, products).date);
 export type InvKey = "paid" | "part" | "overdue" | "open";
-export const invoiceState = (o: Order, products?: Product[] | null): InvKey => (owing(o) <= 0.5 ? "paid" : daysLeft(dueOf(o, products).date) < 0 ? "overdue" : Number(o.amount_paid) > 0 ? "part" : "open");
+export const invoiceState = (o: Order, products?: Product[] | null): InvKey => (owing(o) <= 0.5 ? "paid" : daysLeft(payBy(o, products)) < 0 ? "overdue" : Number(o.amount_paid) > 0 ? "part" : "open");
 
 /* ---------- PDF pages ---------- */
 const plain = (s?: string | null) => (s || "").replace(/[–—]/g, "-").replace(/×/g, "x").replace(/[^\x20-\xff]/g, "");
@@ -139,18 +143,19 @@ async function letterhead(title: string, ref: string): Promise<Pdf> {
 const foot = (pdf: Pdf) => { const n = pdf.getNumberOfPages(); for (let i = 1; i <= n; i++) { pdf.setPage(i); pdf.setFont("helvetica", "normal"); pdf.setFontSize(9); pdf.setTextColor(100, 112, 143); pdf.text(plain([conf().phone || "0714 596 596", conf().public_email, conf().address, conf().website].filter(Boolean).join("   |   ")), 297, 810, { align: "center" }); if (n > 1) pdf.text(`${i} / ${n}`, 555, 810, { align: "right" }); } return pdf; };
 
 export type SheetKind = "order" | "quotation" | "invoice" | "delivery";
-/** The page a customer gets: a quotation, an invoice, or the order sheet for the factory. */
+/** The page a customer gets: a quotation, an invoice (drawn in invoiceDoc), or the order sheet for the factory. */
 export async function orderSheet(o: Order, products: Product[] | null, cur: string, kind: SheetKind = "order", carrier = "") {
+  if (kind === "invoice") return (await import("./invoiceDoc")).invoicePdf(o);
   const dn = kind === "delivery";
-  const pdf = await letterhead(dn ? "delivery note" : kind, kind === "order" ? o.order_no : dn ? dnNo(o) : kind === "invoice" ? invNo(o) : qtNo(o));
+  const pdf = await letterhead(dn ? "delivery note" : kind, kind === "order" ? o.order_no : dn ? dnNo(o) : qtNo(o));
   const L = 40, R = 555;
   let y = 132;
   const row = (a: string, b: string, x: number, yy: number) => { pdf.setFont("helvetica", "normal"); pdf.setFontSize(9); pdf.setTextColor(100, 112, 143); pdf.text(a, x, yy); pdf.setTextColor(11, 29, 69); pdf.setFontSize(11); pdf.setFont("helvetica", "bold"); pdf.text(pdf.splitTextToSize(plain(b) || "-", 240)[0], x, yy + 14); };
   row("Customer", o.business_name || o.customer_name || "", L, y); row(kind === "quotation" ? "Quotation date" : "Order date", shortDate(o.created_at), 320, y); y += 38;
   row("Contact", [o.business_name ? o.customer_name : "", o.customer_phone].filter(Boolean).join(" - "), L, y);
-  row(kind === "quotation" ? "Valid until" : kind === "invoice" ? "Due date" : dn ? "Delivery date" : "Est. delivery", kind === "quotation" ? (o.valid_until ? shortDate(dayOf(o.valid_until)) : "") : shortDate(dn && o.delivery_date ? dayOf(o.delivery_date) : dueOf(o, products).date), 320, y); y += 38;
+  row(kind === "quotation" ? "Valid until" : dn ? "Delivery date" : "Est. delivery", kind === "quotation" ? (o.valid_until ? shortDate(dayOf(o.valid_until)) : "") : shortDate(dn && o.delivery_date ? dayOf(o.delivery_date) : dueOf(o, products).date), 320, y); y += 38;
   row("Email", o.customer_email || "", L, y);
-  if (kind === "order") row("Status", STATUS_LABEL[o.status], 320, y); else if (kind === "invoice" || dn) row("Order", o.order_no, 320, y); y += 38;
+  if (kind === "order") row("Status", STATUS_LABEL[o.status], 320, y); else if (dn) row("Order", o.order_no, 320, y); y += 38;
   row(o.delivery_method === "pickup" ? "Delivery" : "Deliver to", o.delivery_method === "pickup" ? "Customer picks up" : o.delivery_location || "", L, y); if (dn) row("Driver / vehicle", carrier, 320, y); y += 44;
   const head = () => { pdf.setFillColor(1, 32, 86); pdf.rect(L, y, R - L, 24, "F"); pdf.setTextColor(255); pdf.setFontSize(10); pdf.setFont("helvetica", "bold"); pdf.text("Product", L + 10, y + 16); if (dn) { pdf.text("Quantity", R - 10, y + 16, { align: "right" }); y += 44; return; } pdf.text("Qty", 340, y + 16, { align: "right" }); pdf.text("Unit price", 430, y + 16, { align: "right" }); pdf.text(`Total (${cur})`, R - 10, y + 16, { align: "right" }); y += 44; };
   head();
@@ -180,7 +185,7 @@ export async function orderSheet(o: Order, products: Product[] | null, cur: stri
   sum("Total", `${cur} ${cash(o.total)}`, true);
   if (kind !== "quotation") { sum("Paid", cash(o.amount_paid)); sum("Balance", cash(owing(o))); }
   if (o.notes) say("Notes", o.notes, 8);
-  if (extra) say(kind === "invoice" ? "How to pay" : "Terms", extra, 10);
+  if (extra) say("Terms", extra, 10);
   return foot(pdf);
 }
 
@@ -216,6 +221,8 @@ export function saveCSV(name: string, rows: (string | number | null | undefined)
 }
 export async function printOrder(o: Order, products: Product[] | null, cur: string, kind: SheetKind = "order", carrier = "") {
   const pdf = await orderSheet(o, products, cur, kind, carrier);
+  // Phones cannot print from inside the page, so they get the file to open and print.
+  if (/Android|iPhone|iPad/i.test(navigator.userAgent)) { pdf.save(`${kind === "invoice" ? invNo(o) : o.order_no}.pdf`); return; }
   const url = URL.createObjectURL(pdf.output("blob"));
   const f = document.createElement("iframe");
   f.style.cssText = "position:fixed;right:0;bottom:0;width:1px;height:1px;border:0;opacity:0";
