@@ -10,9 +10,9 @@ export const blankClient = (x: Partial<Client> = {}): Client => ({ name: "", pho
 export async function loadClients(): Promise<Client[]> {
   const out: Client[] = [];
   for (let from = 0; ; from += 1000) {
-    const { data, error } = await supabase.from("vb_clients").select("*, products:vb_client_products(*)").order("created_at", { ascending: false }).order("id").range(from, from + 999);
+    const { data, error } = await supabase.from("vb_clients").select("*, products:vb_client_products(*, spot:vb_points(point))").order("created_at", { ascending: false }).order("id").range(from, from + 999);
     if (error) throw error;
-    out.push(...(data as Client[]));
+    out.push(...(data as (Omit<Client, "products"> & { products: (ClientProduct & { spot?: { point: string } | null })[] })[]).map((c) => ({ ...c, products: c.products.map(({ spot, ...p }) => ({ ...p, manufacturing_point: spot?.point ?? p.manufacturing_point })) })));
     if (!data || data.length < 1000) break;
   }
   out.forEach((c) => c.products.sort((a, b) => (a.sort || 0) - (b.sort || 0)));
@@ -25,13 +25,14 @@ export const days = (p: ClientProduct) => {
   return a != null && b != null && a !== b ? `${a} – ${b} Days` : `${a ?? b} Days`;
 };
 
-const COLS = ["Name", "Phone", "Email", "Company", "Category", "Location", "Company Phone", "Company Email", "Product", "Price", "Unit", "Manufacturing Point", "Min Days", "Max Days"];
+const POINT_COL = "Manufacturing Point", COLS = ["Name", "Phone", "Email", "Company", "Category", "Location", "Company Phone", "Company Email", "Product", "Price", "Unit", POINT_COL, "Min Days", "Max Days"];
 
 /** One line per product. Text that a spreadsheet would run as a formula is made plain. */
-export function clientsCSV(list: Client[], costs: Record<string, number> | null) {
+export function clientsCSV(list: Client[], costs: Record<string, number> | null, points: boolean) {
   const esc = (v: unknown) => { let s = v == null ? "" : String(v); if (/^[=@\t\r+-]/.test(s) && !/^[+-][\d\s().-]+$/.test(s)) s = `'${s}`; return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
   const rows = list.flatMap((c) => (c.products.length ? c.products : [null]).map((p) => [c.name, c.phone, c.email, c.company, c.category, c.location, c.company_phone, c.company_email, p?.name, p?.price, p?.unit, p?.manufacturing_point, p?.days_min, p?.days_max, ...(costs ? [p?.id ? costs[p.id] : ""] : [])]));
-  return "\ufeff" + [[...COLS, ...(costs ? ["Production Cost"] : [])], ...rows].map((r) => r.map(esc).join(",")).join("\r\n");
+  const at = COLS.indexOf(POINT_COL);
+  return "\ufeff" + [[...COLS, ...(costs ? ["Production Cost"] : [])], ...rows].map((r) => (points ? r : r.filter((_, i) => i !== at))).map((r) => r.map(esc).join(",")).join("\r\n");
 }
 
 export function parseCSV(text: string) {

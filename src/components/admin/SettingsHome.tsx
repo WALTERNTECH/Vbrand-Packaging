@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import toast from "react-hot-toast";
 import { Camera, ChevronRight, Globe, Hash, Info as InfoIcon, Link2, Mail, Monitor, Pencil, Phone, SlidersHorizontal, type LucideIcon } from "lucide-react";
 import { supabase } from "@/lib/supabase";
+import { useSeesPoints } from "@/lib/adminStore";
 import { PLANTS } from "@/lib/ops";
 import type { Settings } from "@/lib/types";
 import { clearCache, countBackup, exportList, EXPORTS, makeBackup, readBackup, restoreBackup, type Backup } from "@/lib/backup";
@@ -67,6 +68,7 @@ function Company({ s, put, go }: Part & { go: (t: string) => void }) {
 
 const CURRENCIES = [["KES", "KES – Kenyan Shilling (KSh)"], ["UGX", "UGX – Ugandan Shilling"], ["TZS", "TZS – Tanzanian Shilling"], ["RWF", "RWF – Rwandan Franc"], ["USD", "USD – US Dollar"]];
 export function Config({ s, put }: Part) {
+  const sees = useSeesPoints();
   const row = (label: ReactNode, name: string, value: string, opts: string[][], save: (v: string) => void) => (
     <div className="grid items-center gap-x-3 gap-y-1 min-[430px]:grid-cols-[minmax(124px,.62fr)_1fr]"><span className="text-[15px] font-semibold 2xl:text-[16.5px]">{label}</span>
       <select aria-label={name} className="input !min-h-[36px] !rounded-lg !py-1 !text-[15px] font-medium" value={value} onChange={(e) => save(e.target.value)}>{(opts.some(([v]) => v === value) ? opts : [[value, value], ...opts]).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></div>);
@@ -79,7 +81,7 @@ export function Config({ s, put }: Part) {
         {row(<>Tax (VAT)<Info>Used on new quotations and invoices. Older ones keep the rate they were made with.</Info></>, "Tax (VAT)", String(vat), [["16", "16% (Kenya VAT)"], ["8", "8%"], ["0", "No VAT"]], (v) => put({ vat_rate: Number(v) }))}
         {row("Turnover Tax (TOT)", "Turnover Tax (TOT)", String(tot), [["0", "Disabled"], ["3", "3% (Kenya TOT)"]], (v) => put({ tot_rate: Number(v) }, Number(v) ? "Turnover tax now shows in the Financial Report" : undefined))}
         {row(<>Financial Year<Info>Used for the year-to-date totals in Accounting and for This Year in Reports.</Info></>, "Financial Year", String(s.fy_start || 1), [["1", "Jan 1 – Dec 31"], ["4", "Apr 1 – Mar 31"], ["7", "Jul 1 – Jun 30"], ["10", "Oct 1 – Sep 30"]], (v) => put({ fy_start: Number(v) }))}
-        {row("Default Location", "Default Location", s.default_location || "Nairobi – Main Factory", ["Nairobi – Main Factory", ...PLANTS].map((p) => [p, p]), (v) => put({ default_location: v }))}
+        {sees && row("Default Location", "Default Location", s.default_location || "Nairobi – Main Factory", ["Nairobi – Main Factory", ...PLANTS].map((p) => [p, p]), (v) => put({ default_location: v }))}
       </div>
       {vat > 0 && tot > 0 && <p className="mt-2.5 rounded-lg bg-[#fff6dc] px-3 py-2 text-[13.5px]">VAT and turnover tax are both on. Check with your accountant, since a business normally pays one of them.</p>}
     </section>

@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { AlertTriangle, ArrowRight, Box, Check, Eye, Flame, Info, Layers, LayoutGrid, List, Package, Pencil, Settings, ShoppingBag, Sticker, Tag, Cylinder } from "lucide-react";
 import { supabase } from "@/lib/supabase";
-import { useAdmin } from "@/lib/adminStore";
+import { useAdmin, useCanProducts, useSeesPoints } from "@/lib/adminStore";
 import { useApp } from "@/lib/store";
 import { num } from "@/lib/format";
 import { isOrder, isQuote, quoteState, daysLeft, dueOf, dueText, isOpen, POINTS, progressOf, STAGE, stageOf } from "@/lib/ops";
@@ -52,6 +52,7 @@ export default function Dashboard() {
   const settings = useApp((s) => s.settings), profile = useApp((s) => s.profile);
   const [clients, setClients] = useState<Client[] | null>(null);
   const [stock, setStock] = useState<{ name: string; quantity: number; reorder_at: number }[]>([]);
+  const sees = useSeesPoints(), can = useCanProducts();
   const [secure, setSecure] = useState<SecureSettings | null>(null);
   const [open, setOpen] = useState<string | null>(null);
   const [span, setSpan] = useState(6);
@@ -71,10 +72,11 @@ export default function Dashboard() {
     const cats = CATS.map(([k, l, icon]) => ({ l, icon, n: withShelf.filter((o) => info[o.product_id!]!.shelf === k).length })), main = cats.slice(0, 4), other = cats.slice(4).reduce((a, c) => a + c.n, 0);
     const pct = (n: number) => (withShelf.length ? Math.round((n / withShelf.length) * 100) : 0);
     const top = [...main.map((c) => ({ ...c, p: pct(c.n) })), { l: "Others", icon: LayoutGrid, n: other, p: pct(other) }];
-    const used = [...new Set([...POINTS.slice(0, 4), ...Object.values(info).map((i) => i.production_point).filter(Boolean) as string[]])];
-    const points = used.map((l) => { const mine = all.filter((o) => ["production", "packaging", "ready"].includes(stageOf(o)) && o.product_id && info[o.product_id]?.production_point === l); return { l, n: mine.length, p: mine.length ? Math.round(mine.reduce((a, o) => a + progressOf(o), 0) / mine.length) : 0 }; }).slice(0, 5);
+    // people who may not see where things are made get the same bars by product group
+    const at = (id: string) => (sees ? info[id]?.production_point : info[id]?.shelf), used = sees ? [...new Set([...POINTS.slice(0, 4), ...Object.values(info).map((i) => i.production_point).filter(Boolean) as string[]])] : CATS.map(([k]) => k as string);
+    const points = used.map((l) => { const mine = all.filter((o) => ["production", "packaging", "ready"].includes(stageOf(o)) && o.product_id && at(o.product_id) === l); return { l, n: mine.length, p: mine.length ? Math.round(mine.reduce((a, o) => a + progressOf(o), 0) / mine.length) : 0 }; }).slice(0, 5);
     return { all, months, parts, total, top, points };
-  }, [orders, info, span]);
+  }, [orders, info, span, sees]);
 
   /** Last 30 days against the 30 before. Nothing is shown until there is something to compare with. */
   const trend = (dates: (string | undefined)[]) => { const t = Date.now(), c = (a: number, b: number) => dates.filter((x) => { const g = x ? (t - new Date(x).getTime()) / DAY : -1; return g >= a && g < b; }).length; const was = c(30, 60); return was ? Math.round(((c(0, 30) - was) / was) * 100) : null; };
@@ -121,7 +123,7 @@ export default function Dashboard() {
         { icon: People, label: "Total Customers", value: v(clients, clients?.length || 0), trend: trend((clients || []).map((c) => c.created_at)), href: "/admin/customers" },
         { icon: Box, label: "Total Products", value: v(products, products?.length || 0), trend: trend((products || []).map((p) => p.created_at)), href: "/admin/products" },
         { icon: Cart, label: "Active Orders", value: v(orders, live.length), trend: trend(d.all.map((o) => o.created_at)), href: "/admin/orders" },
-        { icon: Plant, label: "Manufacturing Points", value: v(products, new Set(Object.values(info).map((i) => i.production_point).filter(Boolean)).size), href: "/admin/board" },
+        sees ? { icon: Plant, label: "Manufacturing Points", value: v(products, new Set(Object.values(info).map((i) => i.production_point).filter(Boolean)).size), href: "/admin/board" } : { icon: Plant, label: "In Production", value: v(orders, d.all.filter((o) => ["production", "packaging"].includes(stageOf(o))).length), href: "/admin/board" },
         { icon: Lorry, label: "Avg. Delivery Time", value: products && clients ? delivery : "…", href: "/admin/deliveries" },
       ]} />
 
@@ -144,7 +146,7 @@ export default function Dashboard() {
             <Link href="/admin/customers?add" className={`${quick} bg-gradient-to-b from-[#ffdc2e] to-[#ffc400] ring-[#f0b400]`}><People className="h-7 w-7" />+ New Customer</Link>
             <Link href="/admin/orders?new=order" className={`${quick} bg-white ring-[#c3d3f3]`}><Cart className="h-7 w-7" />New Order</Link>
             <Link href="/admin/quotations?new" className={`${quick} bg-white ring-[#c3d3f3]`}><Doc className="h-7 w-7" />New Quotation</Link>
-            <Link href="/admin/products?add" className={`${quick} bg-white ring-[#c3d3f3]`}><Box className="h-7 w-7" />Add Product</Link>
+            <Link href={can ? "/admin/products?add" : "/admin/products"} className={`${quick} bg-white ring-[#c3d3f3]`}><Box className="h-7 w-7" />{can ? "Add Product" : "Products"}</Link>
           </div></section>
           <section className={PANEL}><H icon={Plant}>Production Overview</H><ul className="mt-2.5 space-y-2.5">{d.points.map((p, i) => <li key={p.l} className="grid grid-cols-[22px_1fr_36px] items-end gap-2 text-[13.5px]" title={`${p.n} order${p.n === 1 ? "" : "s"} here now`}>{(() => { const I = POINT_ICON[p.l.split(" – ")[1]] || Plant; return <I className="mb-0.5 h-[22px] w-[22px]" style={{ color: PTC[i] }} />; })()}<span><span className="font-medium">{p.l}</span><span className="mt-1 block h-2.5 overflow-hidden rounded-full bg-[#dfe6f4]"><span className="block h-full rounded-full" style={{ width: `${p.p}%`, background: PTC[i] }} /></span></span><span className="text-right font-medium tabular">{p.p}%</span></li>)}</ul></section>
         </div>

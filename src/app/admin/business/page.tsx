@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import toast from "react-hot-toast";
 import { ArrowRight, ArrowUp, ArrowDown, Box, CircleCheck, CircleX, Clock3, Download, Eye, FileSpreadsheet, FileText, Filter, Trash2, type LucideIcon } from "lucide-react";
 import { supabase } from "@/lib/supabase";
-import { useAdmin } from "@/lib/adminStore";
+import { useAdmin, useSeesPoints } from "@/lib/adminStore";
 import { useApp } from "@/lib/store";
 import { money, num } from "@/lib/format";
 import { dayOf, saveCSV, tableSheet } from "@/lib/ops";
@@ -34,8 +34,9 @@ const Paper = () => (
   </svg>);
 
 export default function Reports() {
-  const orders = useAdmin((s) => s.orders), products = useAdmin((s) => s.products), info = useAdmin((s) => s.info), cur = useApp((s) => s.settings.currency), me = useApp((s) => s.profile);
-  const [more, setMore] = useState<Omit<Books, "orders" | "products" | "info"> | null>(null);
+  const orders = useAdmin((s) => s.orders), products = useAdmin((s) => s.products), info = useAdmin((s) => s.info), factories = useAdmin((s) => s.factories), sees = useSeesPoints(), cur = useApp((s) => s.settings.currency), me = useApp((s) => s.profile);
+  const groupsOf = (t: RType) => REPORT[t].groups.filter((g) => sees || g !== "Factory");
+  const [more, setMore] = useState<Omit<Books, "orders" | "products" | "info" | "factories"> | null>(null);
   const [saved, setSaved] = useState<Saved[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [tab, setTab] = useState<TabKey>("over");
@@ -70,7 +71,7 @@ export default function Reports() {
   };
   useEffect(load, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const books = useMemo<Books | null>(() => (orders && more ? { ...more, orders, products, info } : null), [orders, more, products, info]);
+  const books = useMemo<Books | null>(() => (orders && more ? { ...more, orders, products, info, factories } : null), [orders, more, products, info, factories]);
   const f = useMemo(() => books && figures(books, span), [books, span]), was = useMemo(() => books && figures(books, before(span)), [books, span]);
   const months = useMemo(() => { if (!books) return null; const jobs = jobsOf(books); return monthsTo(span.to).map((m) => ({ label: m.label, value: sold(books, m).reduce((a, o) => a + Number(o.total), 0), a: jobs.filter((j) => inSpan(j.due, m)).reduce((a, j) => a + j.qty, 0), b: jobs.filter((j) => j.end && inSpan(j.end, m)).reduce((a, j) => a + j.qty, 0) })); }, [books, span]);
   const blank = monthsTo(span.to).map((m) => ({ label: m.label, value: 0, a: 0, b: 0 })), total = (f?.cats || []).reduce((a, c) => a + c.value, 0);
@@ -115,7 +116,7 @@ export default function Reports() {
         <div className="grid min-w-0 flex-1 gap-3 sm:grid-cols-2">
           <Field label="Report Type"><select className={pick} value={form.type} onChange={(e) => { const type = e.target.value as RType; setForm({ ...form, type, group: REPORT[type].groups[0], only: "" }); }}>{TYPES.map((t) => <option key={t} value={t}>{REPORT[t].label}</option>)}</select></Field>
           <div><span className="field-label">Date Range</span><DateRange small value={form.span} onChange={(s) => setForm({ ...form, span: s })} /></div>
-          <Field label="Group By"><select className={pick} value={form.group} onChange={(e) => setForm({ ...form, group: e.target.value })}>{REPORT[form.type].groups.map((g) => <option key={g}>{g}</option>)}</select></Field>
+          <Field label="Group By"><select className={pick} value={form.group} onChange={(e) => setForm({ ...form, group: e.target.value })}>{groupsOf(form.type).map((g) => <option key={g}>{g}</option>)}</select></Field>
           <Field label="Filters"><select className={pick} value={form.only} onChange={(e) => setForm({ ...form, only: e.target.value })}><option value="">{onlyFor(form.type)[0]}</option>{onlyFor(form.type)[1].map((x) => <option key={x}>{x}</option>)}</select></Field>
           <button className="btn btn-primary mx-auto !min-h-[46px] w-full max-w-[250px] !text-[16px] sm:col-span-2"><Bars className="h-5 w-5" /> Generate Report</button>
         </div>
@@ -153,7 +154,7 @@ export default function Reports() {
       {tab === "custom" && <div className="grid items-start gap-2.5">{custom}<section className="fit-t overflow-hidden rounded-xl bg-white ring-1 ring-line"><h2 className="px-3 py-2.5 text-[17px] font-bold">All reports</h2>{savedTable((saved || []).slice((now - 1) * PER, now * PER), (now - 1) * PER)}{!!saved?.length && <Pager page={now} pages={pages} onPage={setPage} text={`Showing ${(now - 1) * PER + 1} – ${Math.min(now * PER, saved.length)} of ${num(saved.length)} reports`} />}</section></div>}
 
       {tab !== "over" && tab !== "custom" && <section className="fit-t overflow-hidden rounded-xl bg-white ring-1 ring-line">
-        <div className="flex flex-wrap items-center gap-2 px-3 py-2.5"><h2 className="mr-auto text-[17px] font-bold 2xl:text-[19px]">{REPORT[tab].name}, {periodText(span)}</h2><select aria-label="Group by" className="input !min-h-[40px] !w-auto !py-0 !text-[14.5px] max-sm:!w-full" value={groups[tab] || REPORT[tab].groups[0]} onChange={(e) => setGroups({ ...groups, [tab]: e.target.value })}>{REPORT[tab].groups.map((g) => <option key={g} value={g}>By {g.toLowerCase()}</option>)}</select>
+        <div className="flex flex-wrap items-center gap-2 px-3 py-2.5"><h2 className="mr-auto text-[17px] font-bold 2xl:text-[19px]">{REPORT[tab].name}, {periodText(span)}</h2><select aria-label="Group by" className="input !min-h-[40px] !w-auto !py-0 !text-[14.5px] max-sm:!w-full" value={groups[tab] || REPORT[tab].groups[0]} onChange={(e) => setGroups({ ...groups, [tab]: e.target.value })}>{groupsOf(tab).map((g) => <option key={g} value={g}>By {g.toLowerCase()}</option>)}</select>
           <button className="btn btn-out btn-sm" disabled={!view || busy} onClick={() => view && keep(view, "excel")}><Download className="h-4 w-4" /> Excel</button><button className="btn btn-primary btn-sm" disabled={!view || busy} onClick={() => view && keep(view, "pdf")}><FileText className="h-4 w-4" /> PDF</button></div>
         {view ? table(view.data) : <div className="p-3"><div className="skel h-40 rounded-lg" /></div>}
       </section>}

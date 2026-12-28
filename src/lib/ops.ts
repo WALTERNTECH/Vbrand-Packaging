@@ -103,6 +103,7 @@ export const invNo = (o: Order) => (isProforma(o) ? `PI-${tail(o)}` : o.inv_no |
 export const dayOf = (s: string) => { const [y, m, d] = s.slice(0, 10).split("-").map(Number); return new Date(y, m - 1, d); };
 export const isoDay = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
+export const qtDate = (o: Order) => (o.qt_opts?.date ? dayOf(o.qt_opts.date) : new Date(o.created_at));
 export type QuoteKey = "draft" | "sent" | "pending" | "accepted" | "converted" | "declined" | "expired";
 /** Where a quotation stands. Paying for it, or work starting on it, counts as accepting it. */
 export function quoteState(o: Order): QuoteKey {
@@ -115,7 +116,7 @@ export function quoteState(o: Order): QuoteKey {
   return Date.now() - new Date(o.quote_sent_at || o.created_at).getTime() > 2 * DAY ? "pending" : "sent";
 }
 /** Print requests that went through a price, not the orders staff entered directly. */
-export const isQuote = (o: Order) => o.kind === "print" && !o.inv_opts?.own && !(o.quote_status === "converted" && !o.valid_until && !o.quote_sent_at && !o.user_id);
+export const isQuote = (o: Order) => o.kind === "print" && !o.inv_opts?.own && (!!o.qt_opts || !(o.quote_status === "converted" && !o.valid_until && !o.quote_sent_at && !o.user_id));
 /** A quotation staff are still working on is not an order yet. */
 export const isOrder = (o: Order) => !["draft", "sent", "declined"].includes(o.quote_status || "") || Number(o.amount_paid) > 0 || o.status !== "received";
 /** Money the customer has agreed to pay. Drafts and proformas are not counted until they are issued or paid. */
@@ -143,17 +144,17 @@ async function letterhead(title: string, ref: string): Promise<Pdf> {
 const foot = (pdf: Pdf) => { const n = pdf.getNumberOfPages(); for (let i = 1; i <= n; i++) { pdf.setPage(i); pdf.setFont("helvetica", "normal"); pdf.setFontSize(9); pdf.setTextColor(100, 112, 143); pdf.text(plain([conf().phone || "0714 596 596", conf().public_email, conf().address, conf().website].filter(Boolean).join("   |   ")), 297, 810, { align: "center" }); if (n > 1) pdf.text(`${i} / ${n}`, 555, 810, { align: "right" }); } return pdf; };
 
 export type SheetKind = "order" | "quotation" | "invoice" | "delivery";
-/** The page a customer gets: a quotation, an invoice (drawn in invoiceDoc), or the order sheet for the factory. */
+/** The page a customer gets: a quotation or an invoice (drawn in invoiceDoc), or the order sheet for the factory. */
 export async function orderSheet(o: Order, products: Product[] | null, cur: string, kind: SheetKind = "order", carrier = "") {
-  if (kind === "invoice") return (await import("./invoiceDoc")).invoicePdf(o);
+  if (kind === "invoice" || kind === "quotation") { const d = await import("./invoiceDoc"); return d.invoicePdf(kind === "quotation" ? d.asQuote(o) : o); }
   const dn = kind === "delivery";
-  const pdf = await letterhead(dn ? "delivery note" : kind, kind === "order" ? o.order_no : dn ? dnNo(o) : qtNo(o));
+  const pdf = await letterhead(dn ? "delivery note" : kind, dn ? dnNo(o) : o.order_no);
   const L = 40, R = 555;
   let y = 132;
   const row = (a: string, b: string, x: number, yy: number) => { pdf.setFont("helvetica", "normal"); pdf.setFontSize(9); pdf.setTextColor(100, 112, 143); pdf.text(a, x, yy); pdf.setTextColor(11, 29, 69); pdf.setFontSize(11); pdf.setFont("helvetica", "bold"); pdf.text(pdf.splitTextToSize(plain(b) || "-", 240)[0], x, yy + 14); };
-  row("Customer", o.business_name || o.customer_name || "", L, y); row(kind === "quotation" ? "Quotation date" : "Order date", shortDate(o.created_at), 320, y); y += 38;
+  row("Customer", o.business_name || o.customer_name || "", L, y); row("Order date", shortDate(o.created_at), 320, y); y += 38;
   row("Contact", [o.business_name ? o.customer_name : "", o.customer_phone].filter(Boolean).join(" - "), L, y);
-  row(kind === "quotation" ? "Valid until" : dn ? "Delivery date" : "Est. delivery", kind === "quotation" ? (o.valid_until ? shortDate(dayOf(o.valid_until)) : "") : shortDate(dn && o.delivery_date ? dayOf(o.delivery_date) : dueOf(o, products).date), 320, y); y += 38;
+  row(dn ? "Delivery date" : "Est. delivery", shortDate(dn && o.delivery_date ? dayOf(o.delivery_date) : dueOf(o, products).date), 320, y); y += 38;
   row("Email", o.customer_email || "", L, y);
   if (kind === "order") row("Status", STATUS_LABEL[o.status], 320, y); else if (dn) row("Order", o.order_no, 320, y); y += 38;
   row(o.delivery_method === "pickup" ? "Delivery" : "Deliver to", o.delivery_method === "pickup" ? "Customer picks up" : o.delivery_location || "", L, y); if (dn) row("Driver / vehicle", carrier, 320, y); y += 44;
@@ -183,7 +184,7 @@ export async function orderSheet(o: Order, products: Product[] | null, cur: stri
   if (Number(o.design_fee)) sum("Design", cash(o.design_fee));
   if (vat) sum(`VAT (${vatOf(o)}%)`, cash(vat));
   sum("Total", `${cur} ${cash(o.total)}`, true);
-  if (kind !== "quotation") { sum("Paid", cash(o.amount_paid)); sum("Balance", cash(owing(o))); }
+  sum("Paid", cash(o.amount_paid)); sum("Balance", cash(owing(o)));
   if (o.notes) say("Notes", o.notes, 8);
   if (extra) say("Terms", extra, 10);
   return foot(pdf);
@@ -222,7 +223,7 @@ export function saveCSV(name: string, rows: (string | number | null | undefined)
 export async function printOrder(o: Order, products: Product[] | null, cur: string, kind: SheetKind = "order", carrier = "") {
   const pdf = await orderSheet(o, products, cur, kind, carrier);
   // Phones cannot print from inside the page, so they get the file to open and print.
-  if (/Android|iPhone|iPad/i.test(navigator.userAgent)) { pdf.save(`${kind === "invoice" ? invNo(o) : o.order_no}.pdf`); return; }
+  if (/Android|iPhone|iPad/i.test(navigator.userAgent)) { pdf.save(`${(kind === "invoice" ? invNo(o) : kind === "quotation" ? qtNo(o) : o.order_no).replace(/[\\/]+/g, "-")}.pdf`); return; }
   const url = URL.createObjectURL(pdf.output("blob"));
   const f = document.createElement("iframe");
   f.style.cssText = "position:fixed;right:0;bottom:0;width:1px;height:1px;border:0;opacity:0";

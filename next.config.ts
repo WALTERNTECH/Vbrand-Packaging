@@ -3,6 +3,7 @@ import type { NextConfig } from "next";
 // The customer app and admin are client-rendered app shells backed by Supabase,
 // so Cache Components / Partial Prefetching (static prerender of dynamic routes) are left off.
 const nextConfig: NextConfig = {
+  env: { NEXT_PUBLIC_BUILD: process.env.VERCEL_GIT_COMMIT_SHA || "" },
   turbopack: {
     rules: {
       "*.css": {

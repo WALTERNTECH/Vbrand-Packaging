@@ -4,7 +4,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import toast from "react-hot-toast";
 import { FileText, Plus, Trash2 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
-import { useAdmin } from "@/lib/adminStore";
+import { useAdmin, useSeesPoints } from "@/lib/adminStore";
 import { num } from "@/lib/format";
 import { orderSheet, PLANTS, type SheetKind } from "@/lib/ops";
 import { REGIONS } from "@/lib/routes";
@@ -41,6 +41,7 @@ export function Templates({ s, put }: Part) {
 
 const STATE: Record<string, string> = { running: "Running", idle: "Idle", maintenance: "Maintenance", off: "Off" };
 export function Production({ s, put }: Part) {
+  const sees = useSeesPoints();
   const [m, setM] = useState<{ id: string; name: string; state: string; utilization: number }[] | null>(null);
   useEffect(() => { supabase.from("vb_machines").select("id, name, state, utilization").order("sort").order("name").then(({ data }) => setM(data || [])); }, []);
   return (
@@ -48,8 +49,8 @@ export function Production({ s, put }: Part) {
       <section className={SCARD}><div className="flex items-center justify-between gap-3"><T>Machines and lines</T><Go href="/admin/board">Change in Manufacturing</Go></div>
         <ul className={LIST}>{m?.map((x) => <li key={x.id}><span className="font-medium">{x.name}</span><span className="text-ink-2">{STATE[x.state] || x.state} · {x.utilization}%</span></li>)}{m && !m.length && <li>No machines yet</li>}{!m && <li>Loading…</li>}</ul></section>
       <section className={SCARD}><T>Where jobs run</T>
-        <Field label="Factory for new jobs" className="mt-3"><select className="input" value={s.default_location || ""} onChange={(e) => put({ default_location: e.target.value })}>{[...new Set(["Nairobi – Main Factory", ...PLANTS, ...(s.default_location ? [s.default_location] : [])])].map((p) => <option key={p}>{p}</option>)}</select></Field>
-        <p className="mt-2 text-[14px] text-ink-3">A product with its own production point still goes there.</p>
+        {sees && <><Field label="Factory for new jobs" className="mt-3"><select className="input" value={s.default_location || ""} onChange={(e) => put({ default_location: e.target.value })}>{[...new Set(["Nairobi – Main Factory", ...PLANTS, ...(s.default_location ? [s.default_location] : [])])].map((p) => <option key={p}>{p}</option>)}</select></Field>
+        <p className="mt-2 text-[14px] text-ink-3">A product with its own production point still goes there.</p></>}
         <div className="mt-4 flex items-center justify-between gap-3 border-t border-line pt-3 text-[15px] font-medium">Take materials out of stock when production starts<Toggle on={s.auto_deduct !== false} label="Take materials out of stock when production starts" onChange={(v) => put({ auto_deduct: v })} /></div></section>
     </div>
   );

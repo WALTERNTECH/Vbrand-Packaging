@@ -3,10 +3,11 @@ import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import toast from "react-hot-toast";
 import Link from "next/link";
-import { CheckCircle2, Circle, Copy, Eye, EyeOff, Link2, RefreshCw, SlidersHorizontal, Trash2, UserPlus } from "lucide-react";
+import { CheckCircle2, Circle, Copy, Eye, EyeOff, Link2, RefreshCw, SlidersHorizontal, UserPlus } from "lucide-react";
 import { callFn, notify, supabase } from "@/lib/supabase";
 import { loadCatalog, useApp } from "@/lib/store";
 import type { SecureSettings, Settings } from "@/lib/types";
+import Team from "@/components/admin/Team";
 import { Field, Spinner } from "@/components/ui";
 import { PageHead, TopSearch } from "@/components/admin/ui";
 import { BellSolid, Coins, Crate, Doc, Gear, Lorry, Office, People, Plant, Shield } from "@/components/admin/icons";
@@ -23,7 +24,7 @@ const OLD: Record<string, string> = { business: "company", email: "notifications
 /** What the search box looks through. */
 const FIND: [string, string, string][] = [
   ["Company name, phone, email and address", "company", "business profile tagline contact website"], ["Logo", "company", "picture brand"], ["WhatsApp number", "company", "phone chat"], ["Google review link", "company", "rating"], ["TikTok", "company", "social"],
-  ["Add a staff login", "users", "user role permission access team password"], ["Remove a staff login", "users", "user team"], ["Admin setup code", "users", "access"],
+  ["Add a staff login", "users", "user role permission access team password"], ["Remove a staff login", "users", "user team"], ["Staff setup code", "users", "access"],
   ["VAT", "taxes", "tax rate 16%"], ["Turnover Tax (TOT)", "taxes", "tax"], ["Currency", "taxes", "kes shilling money"], ["Financial year", "taxes", "year accounting"], ["Default location", "taxes", "factory"], ["Deposit and payment rules", "taxes", "checkout upfront percent"], ["Show prices on the site", "taxes", "price quote"],
   ["Invoice, quotation and delivery note words", "templates", "template terms notes dn"], ["KRA PIN, VAT number and bank details", "templates", "invoice bank account tax swift branch pin"], ["Document numbering", "templates", "prefix order number qt ord po dn inv"],
   ["Machines and lines", "production", "capacity manufacturing"], ["Factory for new jobs", "production", "plant"], ["What each product uses", "inventory", "materials stock deduct"], ["Low stock alerts", "inventory", "reorder level units"],
@@ -51,7 +52,7 @@ function SettingsPage() {
   const [q, setQ] = useState("");
   const [s, setS] = useState<Settings | null>(null);
   const [sec, setSec] = useState<SecureSettings | null>(null);
-  const [admins, setAdmins] = useState<{ user_id: string; email: string; role: string; full_name?: string | null; must_change_password?: boolean }[]>([]);
+  const [admins, setAdmins] = useState<{ user_id: string; email: string; role: string; full_name: string | null; must_change_password: boolean; see_points?: boolean }[]>([]);
   const [newAdmin, setNewAdmin] = useState("");
   const [staff, setStaff] = useState({ name: "", email: "", password: "", role: "staff" });
   const [created, setCreated] = useState<{ email: string; password: string } | null>(null);
@@ -62,7 +63,7 @@ function SettingsPage() {
     const [{ data: a }, { data: b }, { data: c }] = await Promise.all([
       supabase.from("vb_settings").select("*").eq("id", 1).single(),
       supabase.from("vb_secure_settings").select("*").eq("id", 1).single(),
-      supabase.from("vb_admins").select("user_id,email,role,full_name,must_change_password").order("created_at"),
+      supabase.from("vb_admins").select("user_id,email,role,full_name,must_change_password,see_points").order("created_at"),
     ]);
     setS(a as Settings); setSec(b as SecureSettings); setAdmins((c as any) || []);
     setEmails(((a as Settings)?.notify_emails || []).join(", "));
@@ -363,17 +364,7 @@ function SettingsPage() {
 
         {tab === "users" && (
           <div className="space-y-6">
-            <ul className="divide-y divide-line rounded-2xl border border-ink">
-              {admins.map((a) => (
-                <li key={a.user_id} className="flex items-center justify-between gap-3 px-4 py-3 text-sm">
-                  <span className="flex min-w-0 items-center gap-3">
-                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-lilac text-xs font-semibold uppercase">{(a.full_name || a.email || "Staff").slice(0, 2)}</span>
-                    <span className="min-w-0"><b className="block truncate font-medium">{a.full_name || a.email}</b><span className="block truncate text-xs text-ink-3">{a.email} · {a.role}{a.must_change_password ? " · hasn't signed in yet" : ""}</span></span>
-                  </span>
-                  {a.user_id !== session?.user.id && a.role !== "owner" && <button className="grid h-9 w-9 place-items-center rounded-lg text-ink-3 hover:bg-bad/10 hover:text-bad" onClick={() => removeAdmin(a.user_id)} aria-label={`Remove ${a.email}`}><Trash2 className="h-4 w-4" /></button>}
-                </li>
-              ))}
-            </ul>
+            <Team list={admins} mine={session?.user.id} onRemove={removeAdmin} onDone={load} />
 
             <section className="rounded-2xl border border-line p-4">
               <div className="flex items-center gap-2 font-medium"><UserPlus className="h-4 w-4 text-blue" /> Create a staff login</div>
@@ -382,7 +373,7 @@ function SettingsPage() {
                 <Field label="Name"><input className="input" value={staff.name} onChange={(e) => setStaff({ ...staff, name: e.target.value })} /></Field>
                 <Field label="Email"><input className="input" type="email" value={staff.email} onChange={(e) => setStaff({ ...staff, email: e.target.value })} /></Field>
                 <Field label="Temporary password" hint="Leave empty to generate one"><input className="input font-mono" value={staff.password} onChange={(e) => setStaff({ ...staff, password: e.target.value })} autoComplete="new-password" /></Field>
-                <Field label="Access"><select className="input" value={staff.role} onChange={(e) => setStaff({ ...staff, role: e.target.value })}><option value="staff">Staff: orders and production</option><option value="admin">Admin: everything, incl. team</option></select></Field>
+                <Field label="Access"><select className="input" value={staff.role} onChange={(e) => setStaff({ ...staff, role: e.target.value })}><option value="staff">Staff: orders and production</option><option value="admin">Manager: also products and team</option></select></Field>
               </div>
               <button className="btn btn-primary mt-4" onClick={createStaff} disabled={!!busy || !staff.email}>{busy === "staff" && <Spinner />} Create login</button>
               {created && (
@@ -397,11 +388,11 @@ function SettingsPage() {
             <details className="rounded-2xl bg-mist p-4">
               <summary className="cursor-pointer text-sm font-medium">Other ways to add people</summary>
               <div className="mt-3">
-                <div className="field-label">Give an existing customer account admin access</div>
+                <div className="field-label">Add someone who already has a customer account</div>
                 <div className="flex gap-2"><input className="input" type="email" value={newAdmin} onChange={(e) => setNewAdmin(e.target.value)} placeholder="Their account email" /><button className="btn btn-ink" onClick={addAdmin}>Add</button></div>
               </div>
-              <div className="mt-4 text-sm font-medium">Admin setup code</div>
-              <p className="mt-1 text-sm text-ink-3">Anyone signed in with this code can activate admin access at /admin. Change it after sharing.</p>
+              <div className="mt-4 text-sm font-medium">Staff setup code</div>
+              <p className="mt-1 text-sm text-ink-3">Anyone signed in with this code joins the team as Staff at /admin. Change it after sharing.</p>
               <div className="mt-3 flex items-center gap-3"><code className="rounded-lg bg-white px-3 py-2 text-lg font-bold tracking-widest">{sec.admin_setup_code}</code><button className="btn btn-out btn-sm" onClick={newCode}><RefreshCw className="h-4 w-4" /> New code</button></div>
             </details>
           </div>

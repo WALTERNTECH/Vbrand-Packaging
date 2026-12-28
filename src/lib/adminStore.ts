@@ -3,6 +3,7 @@ import { create } from "zustand";
 import { supabase } from "./supabase";
 import type { Order, Product, Profile } from "./types";
 import type { ProductInfo } from "./ops";
+import type { AdminMe } from "@/components/admin/auth";
 
 type AdminState = {
   orders: Order[] | null;
@@ -10,6 +11,9 @@ type AdminState = {
   products: Product[] | null;
   /** Staff-only product details, by product id. */
   info: Record<string, ProductInfo>;
+  /** The factory chosen for an order. Kept apart, because only some of the team may see it. */
+  factories: Record<string, string>;
+  me: AdminMe | null;
   live: boolean;
   loadOrders: () => Promise<void>;
   loadCustomers: () => Promise<void>;
@@ -19,14 +23,25 @@ type AdminState = {
   setLive: (v: boolean) => void;
 };
 
+/** Asks once more when the first try fails, for example just after the connection comes back. */
+async function twice<T extends { error: unknown }>(ask: () => PromiseLike<T>): Promise<T> {
+  const r = await ask();
+  if (!r.error) return r;
+  await new Promise((d) => setTimeout(d, 1200));
+  return ask();
+}
+
 export const useAdmin = create<AdminState>((set, get) => ({
   orders: null,
   customers: null,
   products: null,
   info: {},
+  factories: {},
+  me: null,
   live: false,
   loadOrders: async () => {
-    const { data, error } = await supabase.from("vb_orders").select("*").order("created_at", { ascending: false }).limit(2000);
+    const [{ data, error }, { data: f }] = await Promise.all([twice(() => supabase.from("vb_orders").select("*").order("created_at", { ascending: false }).limit(2000)), supabase.from("vb_points").select("order_id, point").not("order_id", "is", null).order("updated_at", { ascending: false }).limit(2000)]);
+    if (f) set({ factories: Object.fromEntries(f.map((x) => [x.order_id, x.point])) });
     if (!error) set({ orders: (data as Order[]) || [] });
   },
   loadCustomers: async () => {
@@ -34,8 +49,11 @@ export const useAdmin = create<AdminState>((set, get) => ({
     set({ customers: (data as Profile[]) || [] });
   },
   loadProducts: async () => {
-    const [{ data }, { data: more }] = await Promise.all([supabase.from("vb_products").select("*").order("sort_order").order("name"), supabase.from("vb_product_admin").select("*")]);
-    set({ products: (data as Product[]) || [], info: Object.fromEntries(((more as ProductInfo[]) || []).map((i) => [i.product_id, i])) });
+    const [{ data }, { data: more }, { data: at }] = await Promise.all([twice(() => supabase.from("vb_products").select("*").order("sort_order").order("name")), twice(() => supabase.from("vb_product_admin").select("*")), supabase.from("vb_points").select("product_id, point").not("product_id", "is", null)]);
+    const points = Object.fromEntries((at || []).map((x) => [x.product_id, x.point as string]));
+    // a dropped connection keeps the list that is already there, instead of showing an empty one
+    if (data) set({ products: data as Product[] });
+    if (more) set({ info: Object.fromEntries((more as ProductInfo[]).map((i) => [i.product_id, { ...i, production_point: points[i.product_id] ?? i.production_point }])) });
   },
   upsertOrder: (o) => {
     const list = get().orders;
@@ -47,6 +65,18 @@ export const useAdmin = create<AdminState>((set, get) => ({
   removeOrder: (id) => set({ orders: get().orders?.filter((x) => x.id !== id) || null }),
   setLive: (live) => set({ live }),
 }));
+
+/** The manufacturing company is private: the CEO sees it, and the people ticked in Users & Roles. */
+export const useSeesPoints = () => useAdmin((s) => !!s.me?.see_points);
+export const useCanProducts = () => useAdmin((s) => !!s.me?.can_products);
+/** Saves or clears where a product or an order is made. Returns a message when it could not. */
+export async function savePoint(col: "product_id" | "order_id", id: string, point?: string | null) {
+  if (!useAdmin.getState().me?.see_points) return null;
+  const v = (point || "").trim().slice(0, 160);
+  const { error } = v ? await supabase.from("vb_points").upsert({ [col]: id, point: v, updated_at: new Date().toISOString() }, { onConflict: col }) : await supabase.from("vb_points").delete().eq(col, id);
+  if (!error && col === "order_id") useAdmin.setState((s) => { const f = { ...s.factories }; if (v) f[id] = v; else delete f[id]; return { factories: f }; });
+  return error ? error.message : null;
+}
 
 /** Two-tone chime for new orders (silently skipped if the browser blocks audio). */
 export function chime() {

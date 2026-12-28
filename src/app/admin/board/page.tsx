@@ -4,7 +4,8 @@ import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
 import { Archive, ArrowRight, CalendarDays, ClipboardList, CircleCheck, CircleX, Clock3, Download, Eye, Layers, ListFilter, Package, Plus, Printer, Scissors, ShieldCheck, ShoppingBag, SquarePen, Tag, Trash2, TriangleAlert, type LucideIcon } from "lucide-react";
 import { notify, supabase } from "@/lib/supabase";
-import { useAdmin } from "@/lib/adminStore";
+import { savePoint, useAdmin, useSeesPoints } from "@/lib/adminStore";
+import PointPick from "@/components/admin/PointPick";
 import { useApp } from "@/lib/store";
 import { num, PRINT_FLOW, STATUS_LABEL } from "@/lib/format";
 import { loadClients, type Client } from "@/lib/clients";
@@ -44,7 +45,7 @@ type Job = { id: string; factory: string; machine: string; start_date: string; d
 const Bar = ({ v, color, h = "h-2.5" }: { v: number; color: string; h?: string }) => <span className={`block min-w-[34px] flex-1 overflow-hidden rounded-[4px] bg-[#d6dfef] ${h}`}><span className="block h-full rounded-[4px]" style={{ width: `${Math.min(100, Math.max(0, v))}%`, background: color }} /></span>;
 
 export default function Manufacturing() {
-  const router = useRouter();
+  const router = useRouter(), sees = useSeesPoints(), factoryOf = useAdmin((s) => s.factories);
   const orders = useAdmin((s) => s.orders), products = useAdmin((s) => s.products), info = useAdmin((s) => s.info), upsert = useAdmin((s) => s.upsertOrder), cur = useApp((s) => s.settings.currency), place = useApp((s) => s.settings.default_location) || "";
   const [clients, setClients] = useState<Client[]>([]);
   const [machines, setMachines] = useState<Machine[] | null>(null);
@@ -92,8 +93,8 @@ export default function Manufacturing() {
     const done = FINISHED.includes(o.status), due = dueOf(o, products), end = ended[o.id] || o.updated_at || o.created_at, start = o.start_date ? dayOf(o.start_date) : began[o.id] ? new Date(began[o.id]) : null;
     const key: Key = done ? "done" : daysLeft(due.date) < 0 ? "late" : WAITING.includes(o.status) ? "queue" : "run";
     const point = o.product_id ? info[o.product_id]?.production_point : null;
-    return { o, key, due, start, end: done ? new Date(end) : null, factory: o.factory || (point ? POINT[point] || point : place) };
-  }), [orders, products, info, began, ended, place]);
+    return { o, key, due, start, end: done ? new Date(end) : null, factory: sees ? factoryOf[o.id] || (point ? POINT[point] || point : place) : "" };
+  }), [orders, products, info, began, ended, place, sees, factoryOf]);
   const live = jobs.filter((j) => j.key !== "done"), fresh = jobs.filter((j) => j.key === "done" && j.end! >= month), shown = [...live, ...fresh];
   const n = (k: Key) => (k === "done" ? fresh.length : live.filter((j) => j.key === k).length), v = (x: number) => (orders ? num(x) : "…"), pct = (x: number) => (shown.length ? Math.round((x / shown.length) * 100) : 0);
   const on = (machines || []).filter((m) => m.state !== "off"), load0 = on.length ? Math.round(on.reduce((a, m) => a + m.utilization, 0) / on.length) : 0;
@@ -126,7 +127,9 @@ export default function Manufacturing() {
     if (!job || !o) return toast.error("Choose an order");
     if (job.start_date && job.due_date && job.due_date < job.start_date) return toast.error("Completion can't be before the start date");
     setBusy(true);
-    const ok = await change(o, { factory: job.factory.trim() || null, machine: job.machine.trim() || null, start_date: job.start_date || null, due_date: job.due_date || null, ...(job.status && job.status !== o.status ? { status: job.status } : {}) }, `${poNo(o)} saved`);
+    const bad = await savePoint("order_id", o.id, job.factory);
+    if (bad) { setBusy(false); return toast.error(bad); }
+    const ok = await change(o, { machine: job.machine.trim() || null, start_date: job.start_date || null, due_date: job.due_date || null, ...(job.status && job.status !== o.status ? { status: job.status } : {}) }, `${poNo(o)} saved`);
     setBusy(false); if (ok) setJob(null);
   }
   async function write(table: string, row: Record<string, unknown>, id: string | undefined, msg: string, close: () => void) {
@@ -145,7 +148,7 @@ export default function Manufacturing() {
     write("vb_quality", { order_id: check.order_id, result: check.result, checked: a, rejected: b, notes: check.notes.trim() || null }, undefined, "Quality check saved", () => setCheck(null));
   }
   const newCheck = (id = "") => setCheck({ order_id: id, result: "pass", checked: "", rejected: "", notes: "" });
-  const doExport = () => saveCSV("vbrand-production", [["PO", "Order", "Customer", "Products", "Quantity", "Progress %", "Start Date", "Est. Completion", "Factory", "Machine / Line", "Status"], ...found.map((j) => [poNo(j.o), j.o.order_no, j.o.business_name || j.o.customer_name, itemsOf(j.o).map((i) => i.name).join("; "), j.o.quantity, progressOf(j.o), j.start ? isoDay(j.start) : "", isoDay(j.end || j.due.date), j.factory, j.o.machine, LOOK[j.key].label])]);
+  const doExport = () => saveCSV("vbrand-production", [["PO", "Order", "Customer", "Products", "Quantity", "Progress %", "Start Date", "Est. Completion", ...(sees ? ["Factory"] : []), "Machine / Line", "Status"], ...found.map((j) => [poNo(j.o), j.o.order_no, j.o.business_name || j.o.customer_name, itemsOf(j.o).map((i) => i.name).join("; "), j.o.quantity, progressOf(j.o), j.start ? isoDay(j.start) : "", isoDay(j.end || j.due.date), ...(sees ? [j.factory] : []), j.o.machine, LOOK[j.key].label])]);
 
   const Chip = ({ k }: { k: Key }) => { const x = LOOK[k]; return <span className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2 py-1 text-[13.5px] font-semibold ${x.chip}`}><x.icon className={`h-5 w-5 ${x.ic}`} />{x.label}</span>; };
   const retry = <button className="font-semibold text-[#1d4fc4]" onClick={load}>Couldn&apos;t load this. Try again</button>;
@@ -157,7 +160,7 @@ export default function Manufacturing() {
         <button className="btn btn-out max-sm:flex-1" disabled={!found.length} onClick={doExport}><Download className="h-4 w-4" /> Export</button>
         <button className="btn btn-out max-sm:flex-1" aria-expanded={filter} onClick={() => setFilter(!filter)}><ListFilter className="h-4 w-4" /> Filter{(f.factory || f.machine || f.state) && <span className="h-2 w-2 rounded-full bg-[#ff8a00]" />}</button>
         {filter && <div className="absolute right-0 top-full z-30 mt-1.5 grid w-[270px] gap-3 rounded-xl bg-white p-4 shadow-xl ring-1 ring-line">
-          <Field label="Production factory"><select className="input" value={f.factory} onChange={(e) => setF({ ...f, factory: e.target.value })}><option value="">All</option>{factories.map((x) => <option key={x}>{x}</option>)}</select></Field>
+          {sees && <Field label="Production factory"><select className="input" value={f.factory} onChange={(e) => setF({ ...f, factory: e.target.value })}><option value="">All</option>{factories.map((x) => <option key={x}>{x}</option>)}</select></Field>}
           <Field label="Machine / line"><select className="input" value={f.machine} onChange={(e) => setF({ ...f, machine: e.target.value })}><option value="">All</option>{lineNames.map((x) => <option key={x}>{x}</option>)}</select></Field>
           <Field label="Status"><select className="input" value={f.state} onChange={(e) => setF({ ...f, state: e.target.value })}><option value="">All</option>{(Object.keys(LOOK) as Key[]).map((k) => <option key={k} value={k}>{LOOK[k].label}</option>)}</select></Field>
           <div className="grid grid-cols-2 gap-2"><button className="btn btn-out" onClick={() => setF(none)}>Clear</button><button className="btn btn-primary" onClick={() => setFilter(false)}>Done</button></div></div>}
@@ -165,7 +168,7 @@ export default function Manufacturing() {
     </div>);
   const table = (
     <section className="slim overflow-hidden rounded-xl bg-white ring-1 ring-line">
-      <NavyTable flat min={1120} loading={!orders} head={["#", "Production Order (PO)", "Customer / Order Ref.", "Product", "Qty to Produce", "Progress", "Start Date", "Est. Completion", "Production Factory", "Machine / Line", "Status", "Actions"]}
+      <NavyTable flat min={1120} loading={!orders} head={["#", "Production Order (PO)", "Customer / Order Ref.", "Product", "Qty to Produce", "Progress", "Start Date", "Est. Completion", ...(sees ? ["Production Factory"] : []), "Machine / Line", "Status", "Actions"]}
         empty={orders && !rows.length ? (jobs.length && (t || f.factory || f.machine || f.state) ? "No production orders match." : <><p className="text-[16px] font-semibold text-ink">{{ run: "Nothing in production right now", queue: "Nothing is waiting", done: "Nothing completed this month yet" }[list]}</p><button className="btn btn-primary mt-4" onClick={() => edit()}><Plus className="h-4 w-4" /> New Production Order</button></>) : undefined}>
         {rows.map(({ o, key, due, start, end, factory }, i) => { const p = progressOf(o), [bg, fg] = tint(factory), [plant, line] = factory.split(/\s*(?=\()/); const its = itemsOf(o); return (
           <tr key={o.id} className="hover:bg-mist/50">
@@ -177,7 +180,7 @@ export default function Manufacturing() {
             <td className={`${TD} border-l`}><span className="flex items-center gap-2"><Bar v={p} color={p >= 70 ? "#159a2c" : p >= 35 ? "#1370f5" : "#ff8a1a"} /><b className="w-10 text-right tabular">{p}%</b></span></td>
             <td className={`${TD} whitespace-nowrap border-l text-center text-[13.5px]`}>{start ? shortDate(start) : <button className="font-semibold text-[#1238c4] hover:underline" onClick={() => edit(o)}>Set date</button>}</td>
             <td className={`${TD} whitespace-nowrap border-l text-center text-[13.5px] ${key === "late" ? "font-semibold text-[#c30d18]" : ""}`}>{shortDate(end || due.date)}</td>
-            <td className={`${TD} border-l`}>{factory ? <span className={`inline-flex items-center gap-2 rounded-md px-1.5 py-1 text-[13px] leading-tight ${bg}`}><Plant className={`h-6 w-6 shrink-0 ${fg}`} /><span className="whitespace-nowrap">{plant}<span className="block">{line}</span></span></span> : <button className="whitespace-nowrap text-[13.5px] font-semibold text-[#1238c4] hover:underline" onClick={() => edit(o)}>Choose factory</button>}</td>
+            {sees && <td className={`${TD} border-l`}>{factory ? <span className={`inline-flex items-center gap-2 rounded-md px-1.5 py-1 text-[13px] leading-tight ${bg}`}><Plant className={`h-6 w-6 shrink-0 ${fg}`} /><span className="whitespace-nowrap">{plant}<span className="block">{line}</span></span></span> : <button className="whitespace-nowrap text-[13.5px] font-semibold text-[#1238c4] hover:underline" onClick={() => edit(o)}>Choose factory</button>}</td>}
             <td className={`${TD} border-l text-[13.5px]`}>{o.machine || <button className="whitespace-nowrap font-semibold text-[#1238c4] hover:underline" onClick={() => edit(o)}>Choose line</button>}</td>
             <td className={`${TD} border-l text-center`}><Chip k={key} /></td>
             <td className={`${TD} border-l`}><span className="flex justify-center gap-1"><Act icon={Eye} label={`See ${poNo(o)}`} onClick={() => setOpen(o.id)} /><Act icon={SquarePen} label={`Edit ${poNo(o)}`} onClick={() => edit(o)} /><More label={`More for ${poNo(o)}`} items={[!FINISHED.includes(o.status) && { icon: ArrowRight, label: `Move to ${STATUS_LABEL[PRINT_FLOW[PRINT_FLOW.indexOf(o.status) + 1]] || "next step"}`, onClick: () => { move(o, 1); } }, { icon: ShieldCheck, label: "Quality check", onClick: () => newCheck(o.id) }, { icon: Printer, label: "Print order sheet", onClick: () => { printOrder(o, products, cur).catch(() => toast.error("Couldn't print. Try again.")); } }]} /></span></td>
@@ -229,7 +232,7 @@ export default function Manufacturing() {
         <div className="overflow-x-auto"><div className="min-w-[940px]">
           <div className="grid grid-cols-[230px_repeat(14,minmax(0,1fr))] bg-[#012056] text-center text-[13px] text-white"><span className="px-3 py-2 text-left font-semibold">Production Order</span>{days.map((d, i) => <span key={i} className={`border-l border-white/15 py-1 leading-tight ${i === today ? "bg-[#ffb300] font-bold text-[#0b1d45]" : ""}`}>{d.toLocaleDateString("en-GB", { weekday: "short" })}<span className="block font-semibold">{d.getDate()}</span></span>)}</div>
           {plan.map((j) => { const a = j.start ? off(j.start) : null, b = off(j.due.date), from = Math.max(0, a ?? Math.min(b, 13)), to = Math.min(13, Math.max(b, from)); return <div key={j.o.id} className="grid grid-cols-[230px_repeat(14,minmax(0,1fr))] items-center border-t border-line">
-            <button className="col-start-1 row-start-1 px-3 py-2 text-left leading-tight hover:text-[#1238c4]" onClick={() => edit(j.o)}><b className="block text-[14.5px]">{poNo(j.o)} · {j.o.business_name || j.o.customer_name}</b><span className="text-[13px] text-ink-3">{j.o.machine || j.factory || "No factory chosen"}</span></button>
+            <button className="col-start-1 row-start-1 px-3 py-2 text-left leading-tight hover:text-[#1238c4]" onClick={() => edit(j.o)}><b className="block text-[14.5px]">{poNo(j.o)} · {j.o.business_name || j.o.customer_name}</b><span className="text-[13px] text-ink-3">{j.o.machine || j.factory || (sees ? "No factory chosen" : "No line chosen")}</span></button>
             {b < 0 || from > 13 ? <span className={`col-span-14 col-start-2 row-start-1 px-2 text-[13.5px] ${b < 0 ? "font-semibold text-[#c30d18]" : "text-ink-3"}`}>{b < 0 ? `Was due ${shortDate(j.due.date)}` : `Starts ${shortDate(j.start!)}`}</span> : <button onClick={() => edit(j.o)} title={`Due ${shortDate(j.due.date)}`} className="row-start-1 mx-0.5 truncate rounded-md px-2 py-1.5 text-left text-[12.5px] font-semibold text-white" style={{ gridColumn: `${from + 2} / ${to + 3}`, background: { run: "#1370f5", queue: "#b45f00", late: "#d3121d", done: "#15892b" }[j.key] }}>{a == null ? "Due" : `${progressOf(j.o)}%`}</button>}
           </div>; })}
           {!plan.length && <p className="px-6 py-12 text-center text-ink-3">{orders ? "Nothing to schedule." : "Loading…"}</p>}
@@ -254,7 +257,7 @@ export default function Manufacturing() {
         {job && <form onSubmit={saveJob} className="grid gap-4 p-5 sm:grid-cols-2">
           <Field label="Order" className="sm:col-span-2"><select className="input" value={job.id} onChange={(e) => { const o = orders?.find((x) => x.id === e.target.value); if (o) edit(o); else setJob({ ...job, id: "" }); }}><option value="">{live.length ? "Choose an order" : "No orders are waiting"}</option>{[...live, ...jobs.filter((j) => j.key === "done" && j.o.id === job.id)].map(({ o }) => <option key={o.id} value={o.id}>{poNo(o)} · {o.business_name || o.customer_name} · {o.product_name}</option>)}</select></Field>
           {!job.id && <button type="button" className="btn btn-out sm:col-span-2" onClick={() => { setJob(null); setAdding(true); }}><Plus className="h-4 w-4" /> Create a new order</button>}
-          <Field label="Production factory" className="sm:col-span-2"><input className="input" list="mf-f" value={job.factory} onChange={(e) => setJob({ ...job, factory: e.target.value })} /><datalist id="mf-f">{factories.map((x) => <option key={x} value={x} />)}</datalist></Field>
+          {sees && <Field label="Production factory" className="sm:col-span-2"><PointPick label="Production factory" base={factories} value={job.factory} onChange={(v) => setJob({ ...job, factory: v })} /></Field>}
           <Field label="Machine / line" className="sm:col-span-2"><input className="input" list="mf-m" value={job.machine} onChange={(e) => setJob({ ...job, machine: e.target.value })} /><datalist id="mf-m">{lineNames.map((x) => <option key={x} value={x} />)}</datalist></Field>
           <Field label="Start date"><input className="input" type="date" value={job.start_date} onChange={(e) => setJob({ ...job, start_date: e.target.value })} /></Field>
           <Field label="Est. completion"><input className="input" type="date" value={job.due_date} onChange={(e) => setJob({ ...job, due_date: e.target.value })} /></Field>

@@ -27,7 +27,7 @@ export const SALES_CATS = [
 
 export type Spent = { spent_on: string; category: string; amount: number; paid: number };
 export type Books = {
-  orders: Order[]; products: Product[] | null; info: Record<string, ProductInfo>;
+  orders: Order[]; products: Product[] | null; info: Record<string, ProductInfo>; /** Where each order is made. Empty for people who may not see it. */ factories: Record<string, string>;
   exps: Spent[]; pays: { amount: number; created_at: string }[]; stock: StockItem[]; log: StockLog[]; drivers: Record<string, string>;
   /** When each order was ready, sent and delivered, from its own history. */
   ready: Record<string, string>; sent: Record<string, string>; came: Record<string, string>;
@@ -126,7 +126,7 @@ export function buildReport(b: Books, type: RType, s: Span, group: string, only:
     const l = jobsOf(b).filter((j) => mine(j.o) && (inSpan(j.due, s) || (j.end && inSpan(j.end, s)))), head = [group, "Orders", "Planned pcs", "Made pcs", "Delayed"], late = (j: (typeof l)[number]) => (j.end ? day(j.end) > day(j.due) : daysLeft(j.due) < 0), made = (x: typeof l) => sum(x.filter((j) => j.end && inSpan(j.end, s)), (j) => j.qty), plan = (x: typeof l) => sum(x.filter((j) => inSpan(j.due, s)), (j) => j.qty);
     if (group === "Production Order") return { lines: top, head: ["Production order", "Customer", "Due", "Finished", "Pieces", "Status"], rows: l.map((j) => [poNo(j.o), custOf(j.o), shortDate(j.due), j.end ? shortDate(j.end) : "-", j.qty, j.end ? (late(j) ? "Finished late" : "Finished") : late(j) ? "Delayed" : "In progress"]), totals: [], counts: [4] };
     if (group === "Month") return { lines: top, head, rows: monthsIn(s).map((m) => { const d = l.filter((j) => monthKey(j.due) === m), e = l.filter((j) => j.end && monthKey(j.end) === m); return [m, new Set([...d, ...e]).size, sum(d.filter((j) => inSpan(j.due, s)), (j) => j.qty), sum(e.filter((j) => inSpan(j.end!, s)), (j) => j.qty), d.filter(late).length]; }), totals: [], counts: [1, 2, 3, 4] };
-    const key = (j: (typeof l)[number]) => (group === "Factory" ? j.o.factory || (j.o.product_id && b.info[j.o.product_id]?.production_point) || "Not chosen" : catOf(b, j.o.product_id));
+    const key = (j: (typeof l)[number]) => (group === "Factory" ? b.factories[j.o.id] || (j.o.product_id && b.info[j.o.product_id]?.production_point) || "Not chosen" : catOf(b, j.o.product_id));
     return { lines: top, head, rows: bucket(l, key, group === "Product Category" ? SALES_CATS.map((c) => c.label) : undefined).map(([k, x]) => [k, x.length, plan(x), made(x), x.filter(late).length]), totals: [], counts: [1, 2, 3, 4] };
   }
   if (type === "inventory") {

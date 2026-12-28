@@ -4,7 +4,7 @@ import { Sheet } from "@/components/ui";
 
 const GUIDE = [
   ["Add a customer", "Customers → Add Customer. A whole list can come in with Import.", "/admin/customers"],
-  ["Send a price", "Quotations → the pencil sets the price. Send puts it on WhatsApp or email.", "/admin/quotations"],
+  ["Send a price", "Quotations → pick the customer, add the items and press Send via WhatsApp. Website requests wait in the list for a price.", "/admin/quotations"],
   ["Create an order", "Orders → New Order, for someone who called or walked in.", "/admin/orders"],
   ["Move production along", "Manufacturing → Production Orders. The blue arrow moves an order to its next step and emails the customer.", "/admin/board"],
   ["Record a payment", "Accounting → Record Payment. The invoice balance updates on its own.", "/admin/accounting"],

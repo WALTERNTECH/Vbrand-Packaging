@@ -1,5 +1,5 @@
 import { money } from "./format";
-import { dayOf, dueOf, invNo, isProforma, itemsOf, owing, vatOf } from "./ops";
+import { dayOf, dueOf, invNo, isoDay, isProforma, itemsOf, owing, qtDate, qtNo, vatOf } from "./ops";
 import { useApp } from "./store";
 import type { Order, Settings } from "./types";
 
@@ -31,6 +31,10 @@ export function linesOf(o: Order) {
   if (Number(o.design_fee) > 0) l.push({ product_id: null, name: "Design service", size: null, material: null, quantity: 1, unit_price: Number(o.design_fee), total: Number(o.design_fee), vat: rate });
   return l;
 }
+/** The same order seen as its quotation, so one drawing makes both papers. The link on it only works once it has been sent. */
+export const asQuote = (o: Order): Order => ({ ...o, doc: "quote", inv_state: null, amount_paid: 0, inv_date: isoDay(qtDate(o)), inv_due: o.valid_until || null, inv_ref: o.qt_opts?.ref || o.order_no, inv_terms: o.qt_opts?.terms || null, inv_notes: o.qt_opts?.notes ?? QUOTE_NOTE, inv_opts: { bank: o.qt_opts?.bank, share: o.qt_opts?.share !== false && ["sent", "accepted", "converted"].includes(o.quote_status || "") } });
+export const QUOTE_NOTE = "Thank you for the opportunity to quote.";
+export const docNo = (o: Order) => (o.doc === "quote" ? qtNo(o) : invNo(o));
 /** The private page a customer opens from WhatsApp. */
 export const shareLink = (o: Pick<Order, "share_token">) => (o.share_token ? `${window.location.origin}/i/${o.share_token}` : "");
 export const shared = (o: Order) => !!o.share_token && o.inv_state !== "draft" && o.inv_opts?.share !== false;
@@ -60,7 +64,7 @@ export type Extras = { logo: string; logoRatio: number; /** Dark squares of the 
 
 /** Lays the invoice out on as many A4 pages as it needs. */
 export function layout(o: Order, s: Settings, x: Extras, width: Measure): Prim[][] {
-  const pages: Prim[][] = [[]], M = 22, R = PAGE.w - M, pf = isProforma(o), cur = kes(s.currency);
+  const pages: Prim[][] = [[]], M = 22, R = PAGE.w - M, pf = isProforma(o), qt = o.doc === "quote", cur = kes(s.currency);
   let p = pages[0], y = 0;
   const put = (...a: Prim[]) => { p.push(...a); };
   const text = (str: string, tx: number, ty: number, size: number, wt: Wt = 400, color = INK, align: "left" | "center" | "right" = "left") => { if (str) put({ t: "text", x: tx, y: ty, s: str, size, wt, color, align }); };
@@ -91,11 +95,11 @@ export function layout(o: Order, s: Settings, x: Extras, width: Measure): Prim[]
   if (pin || vatNo) { let px = 32; y += 2; for (const [a, v] of [["PIN:", pin], ["VAT:", vatNo]]) if (v) { text(a, px, y, 12.5, 700, NAVY); px += width(a, 12.5, 700) + 6; text(v, px, y, 12.5); px += width(v, 12.5, 400) + 20; } y += 15; }
   const left = y;
 
-  /* right: the word INVOICE and its box */
-  const word = pf ? "PROFORMA INVOICE" : "INVOICE";
+  /* right: the word INVOICE or QUOTATION, and its box */
+  const word = qt ? "QUOTATION" : pf ? "PROFORMA INVOICE" : "INVOICE";
   text(word, 573, 134, pf ? 22 : 29, 700, NAVY, "right");
-  const due = o.inv_due ? dayOf(o.inv_due) : o.inv_date ? null : dueOf(o, null).date;
-  const facts: [string, string][] = [[pf ? "Proforma No:" : "Invoice No:", clean(invNo(o))], [pf ? "Date:" : "Invoice Date:", date(invDate(o))], ...(due ? [["Due Date:", date(due)] as [string, string]] : []), ["Reference:", clean(o.inv_ref || o.order_no)]];
+  const due = o.inv_due ? dayOf(o.inv_due) : o.inv_date || qt ? null : dueOf(o, null).date;
+  const facts: [string, string][] = [[qt ? "Quotation No:" : pf ? "Proforma No:" : "Invoice No:", clean(docNo(o))], [qt || pf ? "Date:" : "Invoice Date:", date(invDate(o))], ...(due ? [[qt ? "Valid Until:" : "Due Date:", date(due)] as [string, string]] : []), ["Reference:", clean(o.inv_ref || o.order_no)]];
   const boxH = facts.length * 19 + 12;
   put({ t: "rect", x: 353, y: 145, w: 220, h: boxH, r: 6, stroke: LINE, sw: 1, fill: "#fbfcff" });
   facts.forEach(([a, v], i) => { const yy = 163 + i * 19; text(a, 364, yy, 12.5, 700); text(v, 511, yy, fit(v, 118, 12.5, 400), 400, INK, "center"); });
@@ -106,7 +110,7 @@ export function layout(o: Order, s: Settings, x: Extras, width: Measure): Prim[]
   const to = ([["person", person], ["phone", phone(o.customer_phone)], ["mail", o.customer_email || ""], ["pin", o.delivery_location || ""]] as [string, string][]).filter(([, v]) => clean(v));
   const billH = 46 + to.length * 18;
   put({ t: "rect", x: 24, y, w: R - 24, h: billH, r: 7, fill: PALE }, { t: "rect", x: M, y: y + 4, w: 10, h: billH - 8, r: 3, fill: "#f9b400" });
-  text("Bill To:", 54, y + 18, 12, 700, NAVY); text(who, 54, y + 35, fit(who, 480, 14.5, 700), 700, NAVY);
+  text(qt ? "Quotation For:" : "Bill To:", 54, y + 18, 12, 700, NAVY); text(who, 54, y + 35, fit(who, 480, 14.5, 700), 700, NAVY);
   { const from = y; y += 53; to.forEach(([ic, v]) => row(ic, v, 56, 480)); y = from + billH + 14; }
 
   /* items */
@@ -127,7 +131,7 @@ export function layout(o: Order, s: Settings, x: Extras, width: Measure): Prim[]
     if (l) {
       const b = y + 18;
       text(String(i + 1), (C[0] + C[1]) / 2, b, 12.5, 400, INK, "center"); nm.forEach((t, k) => text(t, C[1] + 13, b + k * 14, 12.5)); more.forEach((t, k) => text(t, C[1] + 13, b + nm.length * 14 - 1 + k * 11, 10.3, 400, GREY));
-      text(Number(l.quantity || 0).toLocaleString("en-KE"), C[3] - 13, b, 12.5, 400, INK, "right"); text(unit(l.unit_price), C[4] - 14, b, 12.5, 400, INK, "right"); text(amt(l.total), C[5] - 15, b, 12.5, 400, INK, "right");
+      text(Number(l.quantity || 0).toLocaleString("en-KE"), C[3] - 13, b, 12.5, 400, INK, "right"); const open = qt && !Number(l.unit_price); text(open ? "To be quoted" : unit(l.unit_price), C[4] - 14, b, 12.5, 400, INK, "right"); text(open ? "-" : amt(l.total), C[5] - 15, b, 12.5, 400, INK, "right");
     }
     y += h;
   });
@@ -147,7 +151,7 @@ export function layout(o: Order, s: Settings, x: Extras, width: Measure): Prim[]
   if (paid) { add("Paid", amt(paid)); add(owing(o) > 0.5 ? "Balance Due" : "Balance", amt(owing(o)), 700); y += 2; }
 
   /* terms, bank and the code to scan */
-  const mp = pf || owing(o) > 0.5 ? mpesaOf(o, s) : null, bank = o.inv_opts?.bank === false ? [] : bankOf(s), how = clean(s.doc_notes?.invoice) ? (s.doc_notes!.invoice || "").split("\n").flatMap((l) => wrap(l, 330, 11, 400, 4)).slice(0, 6) : [];
+  const mp = !qt && (pf || owing(o) > 0.5) ? mpesaOf(o, s) : null, own = clean(s.doc_notes?.[qt ? "quotation" : "invoice"]) ? s.doc_notes![qt ? "quotation" : "invoice"]! : "", bank = o.inv_opts?.bank === false ? [] : bankOf(s), how = own ? own.split("\n").flatMap((l) => wrap(l, 330, 11, 400, 4)).slice(0, qt ? 10 : 6) : [];
   const note = (o.inv_notes ?? "Thank you for your business.").trim(), short = note && !note.includes("\n") && width(clean(note), 12, 400) < 250;
   const notes = short || !note ? [] : note.split("\n").flatMap((l) => wrap(l, R - M - 20, 11, 400, 8)).slice(0, 10);
   const leftH = (o.inv_terms ? 26 : 0) + (bank.length ? 24 + bank.length * 15.5 : 0) + (how.length ? 24 + how.length * 13.5 : 0), rightH = x.qr || mp ? (x.qr ? 98 : 8) + (mp ? 54 : 18) : 0;
@@ -158,7 +162,7 @@ export function layout(o: Order, s: Settings, x: Extras, width: Measure): Prim[]
     const heads = (ic: string, h: string) => { put(...icon(ic, 38, y + 2, 17)); text(h, 74, y + 14, 12, 700, NAVY); };
     if (o.inv_terms) { heads("calendar", "Payment Terms:"); text(clean(o.inv_terms), 74 + width("Payment Terms:", 12, 700) + 9, y + 14, 12); y += 22; if (bank.length || how.length) put({ t: "path", d: [["M", M, y], ["L", 392, y]], stroke: "#d4ddf6", sw: 0.8 }); y += 3; }
     if (bank.length) { heads("bank", "Bank Details:"); y += 28; bank.forEach(([a, v]) => { text(`${a}:`, 74, y, 12.5, 600); const at = 74 + width(`${a}:`, 12.5, 600) + 7; text(clean(v), at, y, fit(v, 388 - at, 12.5, 400)); y += 15.5; }); y -= 5; }
-    if (how.length) { heads("phone", "How to Pay:"); y += 28; how.forEach((t) => { text(t, 74, y, 11); y += 13.5; }); y -= 5; }
+    if (how.length) { heads(qt ? "calendar" : "phone", qt ? "Terms:" : "How to Pay:"); y += 28; how.forEach((t) => { text(t, 74, y, 11); y += 13.5; }); y -= 5; }
     if (rightH) {
       const bx = 443, bw = 118, mid = bx + bw / 2; put({ t: "rect", x: bx, y: t0 + 8, w: bw, h: rightH, r: 7, stroke: LINE, sw: 1, fill: "#ffffff" });
       if (leftH) put({ t: "path", d: [["M", 402, t0 + 8], ["L", 402, t0 + Math.max(leftH, rightH) + 4]], stroke: LINE, sw: 0.8 });
@@ -180,7 +184,7 @@ export function layout(o: Order, s: Settings, x: Extras, width: Measure): Prim[]
     pg.push({ t: "path", d: [["M", 0, 806], ["C", 150, 838, 330, 798, 532, 788], ["C", 390, 806, 280, 838, 120, 842], ["L", 0, 842], ["Z"]], fill: ORANGE }, { t: "path", d: [["M", 140, 842], ["C", 300, 838, 400, 796, 595, 787], ["L", 595, 842], ["Z"]], fill: NAVY });
     if (pages.length > 1) pg.push({ t: "text", x: R - 6, y: 832, s: `Page ${i + 1} of ${pages.length}`, size: 10, wt: 400, color: "#ffffff", align: "right" });
   });
-  p.push({ t: "text", x: PAGE.w / 2, y: 783, s: `${short ? `${clean(note)}${/[.!?]$/.test(clean(note)) ? "" : "."} ` : "Thank you for your business. "}We look forward to serving you again.`, size: 12, wt: 400, color: INK, align: "center" });
+  p.push({ t: "text", x: PAGE.w / 2, y: 783, s: `${short ? `${clean(note)}${/[.!?]$/.test(clean(note)) ? "" : "."} ` : "Thank you for your business. "}${qt ? "We look forward to working with you." : "We look forward to serving you again."}`, size: 12, wt: 400, color: INK, align: "center" });
   return pages;
 }
 
@@ -220,7 +224,7 @@ export async function invoicePdf(o: Order) {
   const [{ jsPDF }, x, ...f] = await Promise.all([import("jspdf"), extras(o, s), ...W.map(fontFile)]);
   const pdf = new jsPDF({ unit: "pt", format: [PAGE.w, PAGE.h], compress: true });
   W.forEach((w, i) => { pdf.addFileToVFS(`d${w}.ttf`, f[i] as string); pdf.addFont(`d${w}.ttf`, `d${w}`, "normal"); });
-  pdf.setProperties({ title: `${isProforma(o) ? "Proforma" : "Invoice"} ${invNo(o)}`, author: s.business_name || "VBrand Packaging" });
+  pdf.setProperties({ title: `${o.doc === "quote" ? "Quotation" : isProforma(o) ? "Proforma" : "Invoice"} ${docNo(o)}`, author: s.business_name || "VBrand Packaging" });
   layout(o, s, x, measure).forEach((page, i) => {
     if (i) pdf.addPage([PAGE.w, PAGE.h]);
     for (const q of page) {
@@ -237,12 +241,15 @@ export async function invoicePdf(o: Order) {
 }
 
 /** A file name for it. Numbers may have slashes, file names may not. */
-export const invFile = (o: Order) => `${invNo(o).replace(/[\\/]+/g, "-")}.pdf`;
+export const invFile = (o: Order) => `${docNo(o).replace(/[\\/]+/g, "-")}.pdf`;
 
 /** The WhatsApp message that goes with an invoice. */
 export function invoiceMessage(o: Order, s: Settings, link = true) {
+  const hello = `Hello ${o.customer_name?.trim().split(" ")[0] || ""},`.replace(" ,", ",");
+  if (o.doc === "quote") return [hello, `Here is quotation ${docNo(o)} from ${s.business_name || "VBrand Packaging"} for ${money(o.total, s.currency)}.${o.inv_due ? ` It is valid until ${date(dayOf(o.inv_due))}.` : ""}`,
+    link && shared(o) ? `See, print or download it here:\n${shareLink(o)}` : linesOf(o).map((l) => `• ${l.name}${l.size ? `, ${l.size}` : ""}: ${Number(l.quantity).toLocaleString("en-KE")} at ${s.currency} ${unit(l.unit_price)} each`).join("\n"), o.inv_notes?.trim() || QUOTE_NOTE].filter(Boolean).join("\n\n");
   const pf = isProforma(o), left = pf ? Number(o.total) : owing(o), due = o.inv_due ? date(dayOf(o.inv_due)) : "", mp = left > 0.5 ? mpesaOf(o, s) : null, biz = s.business_name || "VBrand Packaging";
-  return [`Hello ${o.customer_name?.trim().split(" ")[0] || ""},`.replace(" ,", ","),
+  return [hello,
     `Here is ${pf ? "proforma invoice" : "invoice"} ${invNo(o)} from ${biz} for ${money(o.total, s.currency)}.${left <= 0.5 ? " It is fully paid." : Number(o.amount_paid) > 0 && !pf ? ` Balance due: ${money(left, s.currency)}.` : ""}${due && left > 0.5 ? ` Due on ${due}.` : ""}`,
     link && shared(o) ? `See, print or download it here:\n${shareLink(o)}` : "",
     mp ? `Pay by M-Pesa: ${mp.label} ${mp.no}${mp.account ? `, account ${mp.account}` : ""}.` : "",

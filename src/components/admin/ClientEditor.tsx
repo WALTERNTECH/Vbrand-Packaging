@@ -4,14 +4,14 @@ import toast from "react-hot-toast";
 import { Lock, Plus, Trash2, Upload } from "lucide-react";
 import { blankProduct, saveClient, type Client, type ClientProduct } from "@/lib/clients";
 import { uploadAsset } from "@/lib/upload";
-import { useAdmin } from "@/lib/adminStore";
+import { useAdmin, useSeesPoints } from "@/lib/adminStore";
 import { Field, Sheet, Spinner } from "@/components/ui";
+import PointPick from "@/components/admin/PointPick";
 
-const POINTS = ["Nairobi – Flexo", "Nairobi – Die-Cut", "Nairobi – Lamination", "Nairobi – Digital", "Nairobi – Labels"];
 const CATEGORIES = ["Bakery", "Coffee & Beverages", "FMCG / Detergents", "Retail", "Food & Snacks", "Agriculture", "Manufacturing"];
 
 export default function ClientEditor({ value, points, password, onClose, onSaved }: { value: Client; points: string[]; password: string | null; onClose: () => void; onSaved: () => void }) {
-  const catalogue = useAdmin((s) => s.products) || [];
+  const catalogue = useAdmin((s) => s.products) || [], info = useAdmin((s) => s.info), sees = useSeesPoints();
   const [c, setC] = useState<Client>(value);
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState<number | null>(null);
@@ -22,7 +22,7 @@ export default function ClientEditor({ value, points, password, onClose, onSaved
 
   function name(i: number, v: string) {
     const hit = catalogue.find((p) => p.name === v);
-    setP(i, { name: v, ...(hit && !c.products[i].image_url ? { image_url: hit.image_url } : {}) });
+    setP(i, { name: v, ...(hit && !c.products[i].image_url ? { image_url: hit.image_url } : {}), ...(hit && !c.products[i].manufacturing_point && info[hit.id]?.production_point ? { manufacturing_point: info[hit.id].production_point } : {}) });
   }
   async function picture(i: number, f?: File) {
     if (!f) return;
@@ -46,7 +46,6 @@ export default function ClientEditor({ value, points, password, onClose, onSaved
   return (
     <Sheet open onClose={onClose} side="right" wide title={c.id ? c.name || "Edit customer" : "Add customer"}>
       <div className="space-y-6 p-5 lg:p-6">
-        <datalist id="cl-points">{[...new Set([...points, ...POINTS])].map((p) => <option key={p} value={p} />)}</datalist>
         <datalist id="cl-cats">{CATEGORIES.map((p) => <option key={p} value={p} />)}</datalist>
         <datalist id="cl-products">{catalogue.map((p) => <option key={p.id} value={p.name} />)}</datalist>
         <section>
@@ -74,7 +73,7 @@ export default function ClientEditor({ value, points, password, onClose, onSaved
                   <Field label="Price (KES)"><input className="input tabular" inputMode="decimal" value={p.price ?? ""} onChange={(e) => setP(i, { price: decimal(e.target.value) })} /></Field>
                   <Field label="Per"><input className="input" value={p.unit} onChange={(e) => setP(i, { unit: e.target.value })} placeholder="piece" /></Field>
                   <Field label="Production cost">{password ? <input className="input tabular" inputMode="decimal" value={p.cost ?? ""} onChange={(e) => setP(i, { cost: decimal(e.target.value) })} /> : <span className="flex min-h-[44px] items-center gap-2 rounded-lg bg-white px-3 text-sm text-ink-3 ring-1 ring-line"><Lock className="h-4 w-4" /> Locked</span>}</Field>
-                  <Field label="Manufacturing point"><input className="input" list="cl-points" value={p.manufacturing_point || ""} onChange={(e) => setP(i, { manufacturing_point: e.target.value })} placeholder="Nairobi – Flexo" /></Field>
+                  {sees && <Field label="Production point"><PointPick value={p.manufacturing_point} more={points} onChange={(v) => setP(i, { manufacturing_point: v })} /></Field>}
                   <Field label="Delivery days, from"><input className="input tabular" inputMode="numeric" value={p.days_min ?? ""} onChange={(e) => setP(i, { days_min: e.target.value.replace(/\D/g, "").slice(0, 3) })} placeholder="3" /></Field>
                   <Field label="Delivery days, to"><input className="input tabular" inputMode="numeric" value={p.days_max ?? ""} onChange={(e) => setP(i, { days_max: e.target.value.replace(/\D/g, "").slice(0, 3) })} placeholder="5" /></Field>
                 </div>

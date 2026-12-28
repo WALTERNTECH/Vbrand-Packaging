@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { Box, Ellipsis, ChevronLeft, ChevronRight, Search, type LucideIcon } from "lucide-react";
+import { Box, Check, Ellipsis, ChevronLeft, ChevronRight, Search, type LucideIcon } from "lucide-react";
 import type { Order } from "@/lib/types";
 
 /* The admin look from the client's design (26 Dec 2026): title row, icon cards, navy table. */
@@ -122,3 +122,6 @@ export function More({ label, items, icon: I = Ellipsis }: { label: string; icon
 export const Panel = ({ icon: I, title, right, children, className = "" }: { icon: LucideIcon; title: string; right?: ReactNode; children: ReactNode; className?: string }) => (
   <section className={`min-w-0 rounded-xl bg-white p-3 ring-1 ring-line shadow-[0_8px_24px_-18px_rgba(1,32,86,.45)] ${className}`}><div className="flex items-center justify-between gap-2"><h2 className="flex items-center gap-2 whitespace-nowrap text-[16px] font-bold 2xl:text-[19px]"><I className="h-6 w-6 shrink-0 text-[#012056]" />{title}</h2>{right}</div>{children}</section>
 );
+
+/** The compact cards above the invoice and quotation makers: amounts first, then what they are. */
+export const MakerCards = ({ items }: { items: [LucideIcon | "done", string, string, string, string?, string?][] }) => <div className="grid grid-cols-2 gap-2.5 md:grid-cols-6 xl:grid-cols-[1.12fr_1.08fr_1.08fr_.96fr_.82fr]">{items.map(([I, c, v, l, s, sc], i) => <div key={l} className={`flex min-h-[72px] items-center gap-2.5 rounded-lg bg-white px-2.5 py-1.5 ring-1 ring-line shadow-[0_8px_24px_-18px_rgba(1,32,86,.45)] xl:col-span-1 ${i < 3 ? "md:col-span-2" : "md:col-span-3"} ${i === 0 ? "max-md:col-span-2" : ""}`}>{I === "done" ? <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#12952b] text-white max-sm:h-8 max-sm:w-8"><Check className="h-6 w-6" strokeWidth={3.5} /></span> : <I className={`h-10 w-10 shrink-0 max-sm:h-8 max-sm:w-8 ${c}`} strokeWidth={2.4} />}<span className="min-w-0 leading-tight"><b className="block whitespace-nowrap text-[17px] tabular 2xl:text-[20px]">{v}</b><span className="block whitespace-nowrap text-[13px] 2xl:text-[14px]">{l}</span>{s && <span className={`block text-[14px] font-semibold ${sc || "text-[#12852a]"}`}>{s}</span>}</span></div>)}</div>;

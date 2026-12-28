@@ -18,7 +18,7 @@ import { Fira_Sans_Condensed } from "next/font/google";
 import HelpSheet from "@/components/admin/HelpSheet";
 import { Bars, Cart, Coins, Doc, Gear, Home, Lorry, People, Person, Plant } from "@/components/admin/icons";
 import { AdminLogo, toPrice } from "@/components/admin/ui";
-import { PasswordInput, passwordProblem, type AdminMe } from "@/components/admin/auth";
+import { PasswordInput, passwordProblem, ROLE, type AdminMe } from "@/components/admin/auth";
 
 const narrow = Fira_Sans_Condensed({ subsets: ["latin"], weight: ["400", "500", "600", "700"], display: "swap" });
 
@@ -162,6 +162,8 @@ function FirstPassword({ me, onDone }: { me: AdminMe; onDone: () => void }) {
   );
 }
 
+const reloadMe = () => supabase.rpc("vb_admin_me").then(({ data }) => { if (data) useAdmin.setState({ me: data as AdminMe }); });
+
 export default function AdminLayout({ children }: { children: ReactNode }) {
   const booted = useApp((s) => s.booted);
   const session = useApp((s) => s.session);
@@ -170,7 +172,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
   const path = usePathname();
   const router = useRouter();
   const live = useAdmin((s) => s.live);
-  const [me, setMe] = useState<AdminMe | null>(null);
+  const me = useAdmin((s) => s.me), [stale, setStale] = useState(false);
   const [menu, setMenu] = useState(false);
   const [account, setAccount] = useState(false);
   const [bell, setBell] = useState(false);
@@ -182,10 +184,21 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
   const uid = session?.user.id;
 
   useEffect(() => {
-    if (!isAdmin) { setMe(null); return; }
-    supabase.rpc("vb_admin_me").then(({ data }) => setMe((data as AdminMe) || null));
+    if (!isAdmin) { useAdmin.setState({ me: null }); return; }
+    reloadMe();
   }, [isAdmin, uid]);
-  const reloadMe = () => supabase.rpc("vb_admin_me").then(({ data }) => setMe((data as AdminMe) || null));
+  // Coming back to a page that was left open: get what changed meanwhile, and say so when the site itself is newer.
+  useEffect(() => {
+    if (!isAdmin) return;
+    let last = Date.now();
+    const look = () => {
+      if (document.hidden || Date.now() - last < 45_000) return;
+      last = Date.now(); const a = useAdmin.getState(); a.loadOrders(); a.loadProducts(); reloadMe();
+      if (process.env.NEXT_PUBLIC_BUILD) fetch("/api/version", { cache: "no-store" }).then((r) => r.json()).then((x) => { if (x.v && x.v !== process.env.NEXT_PUBLIC_BUILD) setStale(true); }).catch(() => null);
+    };
+    document.addEventListener("visibilitychange", look); window.addEventListener("focus", look); const t = setInterval(look, 300_000);
+    return () => { document.removeEventListener("visibilitychange", look); window.removeEventListener("focus", look); clearInterval(t); };
+  }, [isAdmin]);
   useEffect(() => { setMenu(false); setAccount(false); setBell(false); }, [path]);
   useEffect(() => {
     const close = (e: MouseEvent) => { if (accRef.current && !accRef.current.contains(e.target as Node)) { setAccount(false); setBell(false); } };
@@ -197,8 +210,11 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
     if (!isAdmin) return;
     const a = useAdmin.getState();
     a.loadOrders(); a.loadCustomers(); a.loadProducts();
+    // a product someone else adds or changes shows here too, without refreshing
+    let soon: ReturnType<typeof setTimeout>;
     const ch = supabase
       .channel("admin-live")
+      .on("postgres_changes", { event: "*", schema: "public", table: "vb_products" }, () => { clearTimeout(soon); soon = setTimeout(() => useAdmin.getState().loadProducts(), 900); })
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "vb_orders" }, (p) => {
         const o = p.new as Order;
         useAdmin.getState().upsertOrder(o);
@@ -219,7 +235,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
       })
       .on("postgres_changes", { event: "DELETE", schema: "public", table: "vb_orders" }, (p) => useAdmin.getState().removeOrder((p.old as any).id))
       .subscribe((s) => useAdmin.getState().setLive(s === "SUBSCRIBED"));
-    return () => { supabase.removeChannel(ch); };
+    return () => { clearTimeout(soon); supabase.removeChannel(ch); };
   }, [isAdmin, router]);
 
   // Dark mode is a choice on this device, and only for the staff pages.
@@ -309,7 +325,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
                 </button>
                 {account && (
                   <motion.div initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} className="vb-drop absolute right-0 z-50 mt-2 w-64 overflow-hidden rounded-xl bg-white text-[#0b1d45] shadow-[0_18px_40px_-12px_rgba(1,32,86,.55)] ring-1 ring-line">
-                    <div className="border-b border-line px-4 py-3"><div className="truncate font-bold">{name}</div><div className="truncate text-xs text-ink-3">{session.user.email} · {me.role}</div><div className="mt-1 flex items-center gap-1.5 text-xs text-ink-3"><span className={`h-2 w-2 rounded-full ${live ? "bg-[#1fa85a]" : "bg-[#c3cce0]"}`} />{live ? "Live updates on" : "Connecting…"}</div></div>
+                    <div className="border-b border-line px-4 py-3"><div className="truncate font-bold">{name}</div><div className="truncate text-xs text-ink-3">{session.user.email} · {ROLE[me.role] || me.role}</div><div className="mt-1 flex items-center gap-1.5 text-xs text-ink-3"><span className={`h-2 w-2 rounded-full ${live ? "bg-[#1fa85a]" : "bg-[#c3cce0]"}`} />{live ? "Live updates on" : "Connecting…"}</div></div>
                     <Link href="/admin/profile" className="flex items-center gap-2.5 px-4 py-3 text-sm hover:bg-mist"><UserRound className="h-4 w-4" /> My profile & password</Link>
                     <Link href="/admin/settings?tab=users" className="flex items-center gap-2.5 px-4 py-3 text-sm hover:bg-mist"><Users className="h-4 w-4" /> Users & roles</Link>
                     <div className="border-t border-line">{MORE.map((n) => <Link key={n.href} href={n.href} className="flex items-center gap-2.5 px-4 py-2.5 text-sm hover:bg-mist"><n.icon className="h-4 w-4" /> {n.label}</Link>)}<Link href="/" target="_blank" className="flex items-center gap-2.5 px-4 py-2.5 text-sm hover:bg-mist"><ExternalLink className="h-4 w-4" /> View website</Link></div>
@@ -322,6 +338,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
           <div id="admin-head" className="min-w-0 bg-white px-3 py-3.5 lg:order-1 lg:flex-1 lg:bg-transparent lg:p-0" />
         </header>
 
+        {stale && <div className="relative z-30 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 bg-[#fff0c2] px-4 py-2 text-[15px] font-medium text-[#0b1d45]">VBrand has been updated. Refresh to use the new version.<button className="btn btn-primary btn-sm" onClick={() => window.location.reload()}>Refresh</button></div>}
         <HelpSheet open={help} onClose={() => setHelp(false)} />
         <main className="relative min-w-0 px-3 py-3.5 lg:px-2.5 lg:py-2.5">{children}</main>
       </div>

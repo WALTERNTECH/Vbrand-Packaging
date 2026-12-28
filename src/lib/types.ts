@@ -183,6 +183,10 @@ export type Order = {
   /** own: started as an invoice, not from an order. bank: print bank details. share: the customer link works. */
   inv_opts?: { own?: boolean; bank?: boolean; share?: boolean } | null;
   share_token?: string | null;
+  /** What a quotation from the quotation maker says: its date, reference, terms and notes. */
+  qt_opts?: { date?: string; ref?: string | null; terms?: string | null; notes?: string | null; bank?: boolean; share?: boolean } | null;
+  /** Set only while it is being drawn as a quotation. Never saved. */
+  doc?: "quote" | null;
   created_at: string;
   updated_at: string;
 };

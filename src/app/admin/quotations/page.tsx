@@ -6,12 +6,13 @@ import { Ban, CalendarClock, CalendarDays, CalendarX, Check, ChevronDown, Circle
 import { supabase } from "@/lib/supabase";
 import { useAdmin } from "@/lib/adminStore";
 import { useApp } from "@/lib/store";
-import { num, waLink } from "@/lib/format";
+import { money, num, waLink } from "@/lib/format";
 import { loadClients, type Client } from "@/lib/clients";
-import { dayOf, daysLeft, isQuote, itemsOf, orderSheet, printOrder, qtNo, quoteState, saveCSV, shortDate, vatOf, type QuoteKey } from "@/lib/ops";
+import { asQuote, invFile, invoiceMessage } from "@/lib/invoiceDoc";
+import { dayOf, daysLeft, isQuote, itemsOf, orderSheet, printOrder, qtDate, qtNo, quoteState, saveCSV, shortDate, vatOf, type QuoteKey } from "@/lib/ops";
 import type { Order } from "@/lib/types";
-import { Act, CARD, More, NavyTable, PageHead, Pager, Stats, Tab, TD, TopSearch } from "@/components/admin/ui";
-import NewOrder from "@/components/admin/NewOrder";
+import { Act, CARD, MakerCards, More, NavyTable, PageHead, Pager, Stats, Tab, TD, TopSearch } from "@/components/admin/ui";
+import InvoiceMaker, { type Seed } from "@/components/admin/InvoiceMaker";
 import OrderDrawer from "@/components/admin/OrderDrawer";
 import { Bars, Call, Doc, Letter, Office, Person, Stock } from "@/components/admin/icons";
 
@@ -41,13 +42,16 @@ export default function Quotations() {
   const [dates, setDates] = useState(false);
   const [page, setPage] = useState(1);
   const [sel, setSel] = useState<string | null>(null);
-  const [form, setForm] = useState<{ from?: Order; copy?: boolean } | null>(null);
+  // the quotation maker opens first, as in Accounting; the full list is one press away
+  const [view, setView] = useState<"make" | "all">("make"), [seed, setSeed] = useState<Seed | null>(null), [mq, setMq] = useState("");
+  const setForm = (x: { from?: Order; copy?: boolean }) => { setView("make"); setPhone(false); setSeed((s) => ({ ...x, n: (s?.n || 0) + 1 })); };
   const [open, setOpen] = useState<string | null>(null);
   const [phone, setPhone] = useState(false);
   const [busy, setBusy] = useState(false);
-  useEffect(() => { loadClients().then(setClients).catch(() => {}); if (new URLSearchParams(window.location.search).has("new")) setForm({}); }, []);
+  useEffect(() => { loadClients().then(setClients).catch(() => {}); }, []);
 
   const all = useMemo(() => (orders || []).filter(isQuote).map((o) => ({ o, k: quoteState(o) })), [orders]);
+  const worth = (l: { o: Order }[]) => l.reduce((a, x) => a + Number(x.o.total || 0), 0);
   const inTab = (k: QuoteKey, t: TabKey) => t === "all" || (t === "await" ? k === "pending" : t === "sent" ? k === "sent" : t === "accepted" ? k === "accepted" || k === "converted" : k === t);
   const n = (t: TabKey) => all.filter((x) => inTab(x.k, t)).length, v = (x: number) => (orders ? num(x) : "…"), pct = (x: number) => `(${all.length ? Math.round((x / all.length) * 100) : 0}%)`;
   const waiting = all.filter((x) => ["draft", "sent", "pending", "accepted"].includes(x.k)).length, made = all.filter((x) => x.k === "converted").length;
@@ -72,9 +76,10 @@ export default function Quotations() {
   const priced = (o: Order) => Number(o.unit_price) > 0;
   const convert = (o: Order) => { if (!priced(o)) { toast.error("Set the price first"); setForm({ from: o }); return; } patch(o, { quote_status: "converted" }, `${qtNo(o)} is now order ${o.order_no}`); };
   const sent = (o: Order) => { if (["draft", "sent", "pending", "expired"].includes(quoteState(o))) patch(o, { quote_status: "sent", quote_sent_at: new Date().toISOString() }, `${qtNo(o)} marked as sent`); };
-  const words = (o: Order) => [`Hello ${o.customer_name?.split(" ")[0] || ""},`, `Your VBrand quotation ${qtNo(o)}:`, ...itemsOf(o).map((i) => `• ${i.name}${i.size ? `, ${i.size}` : ""}: ${num(i.quantity)} at ${cur} ${cash(i.unit_price)} each`), ...(Number(o.vat) ? [`VAT (${vatOf(o)}%): ${cur} ${cash(o.vat!)}`] : []), `Total: ${cur} ${cash(o.total)}`, ...(o.valid_until ? [`Valid until ${shortDate(dayOf(o.valid_until))}`] : []), "Packaging that makes lasting impressions."].join("\n");
+  // sending it is what makes the customer's link work, so the message can already carry it
+  const words = (o: Order) => invoiceMessage(asQuote(["draft", "pending", "sent", "expired"].includes(quoteState(o)) && o.qt_no ? { ...o, quote_status: "sent" } : o), settings);
   const mail = (o: Order) => (o.customer_email ? `mailto:${o.customer_email}?subject=${encodeURIComponent(`Quotation ${qtNo(o)} from VBrand Packaging`)}&body=${encodeURIComponent(words(o))}` : "");
-  const pdf = async (o: Order) => { try { (await orderSheet(o, products, cur, "quotation")).save(`${qtNo(o)}.pdf`); } catch { toast.error("The PDF couldn't be made. Try again."); } };
+  const pdf = async (o: Order) => { try { (await orderSheet(o, products, cur, "quotation")).save(invFile(asQuote(o))); } catch { toast.error("The PDF couldn't be made. Try again."); } };
   const sends = (o: Order) => (priced(o) ? [waLink(o.customer_phone, words(o)) && { icon: MessageCircle, label: "Send on WhatsApp", href: waLink(o.customer_phone, words(o))!, onClick: () => sent(o) }, mail(o) && { icon: Mail, label: "Send by email", href: mail(o), onClick: () => sent(o) }, { icon: Send, label: "Mark as sent", onClick: () => sent(o) }] : []);
   const menu = (o: Order, k: QuoteKey) => [
     ...(!["converted", "declined"].includes(k) ? sends(o) : []),
@@ -98,7 +103,7 @@ export default function Quotations() {
           {s.customer_email && <a href={`mailto:${s.customer_email}`} className="flex items-center gap-2 pl-2"><Letter className="h-4 w-4 shrink-0" /><span className="[overflow-wrap:anywhere]">{s.customer_email}</span></a>}
           {s.delivery_location && <div className="flex items-center gap-2 pl-2"><MapPin className="h-4 w-4 shrink-0" />{s.delivery_location}</div>}</div>
         <dl className="grid content-start gap-x-2 gap-y-1.5 border-line sm:border-l sm:pl-3 [&>div]:flex [&>div]:items-center [&>div]:gap-1.5 [&_dt]:min-w-[104px]">
-          <div><CalendarDays className="h-4 w-4 text-[#123a94]" /><dt>Quotation Date:</dt><dd>{shortDate(s.created_at)}</dd></div><div><CalendarDays className="h-4 w-4 text-[#123a94]" /><dt>Valid Until:</dt><dd>{s.valid_until ? shortDate(dayOf(s.valid_until)) : "—"}</dd></div>
+          <div><CalendarDays className="h-4 w-4 text-[#123a94]" /><dt>Quotation Date:</dt><dd>{shortDate(qtDate(s))}</dd></div><div><CalendarDays className="h-4 w-4 text-[#123a94]" /><dt>Valid Until:</dt><dd>{s.valid_until ? shortDate(dayOf(s.valid_until)) : "—"}</dd></div>
           {shown.k === "converted" && <div><ShoppingCart className="h-4 w-4 text-[#123a94]" /><dt>Converted to:</dt><dd><button className="font-semibold text-[#1238c4] hover:underline" onClick={() => router.push(`/admin/orders?o=${s.id}`)}>{s.order_no}</button></dd></div>}
           <div><CircleCheck className="h-4 w-4 text-[#123a94]" /><dt>Status:</dt><dd className={`font-semibold ${["accepted", "converted"].includes(shown.k) ? "text-[#0c8a1c]" : shown.k === "declined" ? "text-[#d01420]" : ""}`}>{LOOK[shown.k].label}</dd></div></dl>
       </div>
@@ -121,7 +126,13 @@ export default function Quotations() {
 
   return (
     <div className="fit-z space-y-2.5">
-      <PageHead icon={Doc} boxed title="Quotations" sub="Create, manage and track customer quotations." search={<TopSearch value={q} onChange={setQ} placeholder="Search quotation (No., customer, product)…" />} />
+      <PageHead icon={Doc} boxed title="Quotations" sub="Create, manage and track customer quotations." search={<TopSearch value={view === "make" ? mq : q} onChange={view === "make" ? setMq : setQ} placeholder="Search quotation (No., customer, product)…" />}>
+        <div role="tablist" aria-label="Quotations" className="flex rounded-xl bg-white p-1 ring-1 ring-[#b9c8ea] max-sm:w-full">{([["make", "Create Quotation"], ["all", "All Quotations"]] as const).map(([k, l]) => <button key={k} role="tab" aria-selected={view === k} onClick={() => setView(k)} className={`min-h-[38px] whitespace-nowrap rounded-lg px-3.5 text-[14.5px] font-semibold transition max-sm:flex-1 ${view === k ? "vb-keep bg-[#fec300] text-[#0b1d45]" : "hover:bg-mist"}`}>{l}</button>)}</div>
+      </PageHead>
+      <div className={view === "make" ? "" : "hidden"}><InvoiceMaker quote q={mq} setQ={setMq} seed={seed} onSee={setOpen} onConvert={convert} actions={(o) => menu(o, quoteState(o))} stats={<MakerCards items={[
+        [Doc, "text-[#1370f5]", orders ? money(worth(all), cur) : "…", "Total Quoted"], ["done", "", orders ? money(worth(all.filter((x) => ["accepted", "converted"].includes(x.k))), cur) : "…", "Accepted", pct(n("accepted"))], [Hourglass, "text-[#ff7a00]", orders ? money(worth(all.filter((x) => ["sent", "pending"].includes(x.k))), cur) : "…", "Awaiting Response", pct(n("sent") + n("await")), "text-[#e8650a]"], [CalendarClock, "text-[#ff1420]", v(soon), "Expiring Soon"], [Doc, "text-[#1370f5]", v(all.length), "Total Quotations"],
+      ]} />} /></div>
+      {view === "all" && <>
       <Stats flip items={[
         { icon: ClipboardList, label: "Total Quotations", value: v(all.length) },
         { icon: CircleCheck, color: "fill-[#0c8a1c] text-white !h-12 !w-12", label: "Converted to Orders", value: v(made), sub: pct(made), subColor: "text-[#0c8a1c]" },
@@ -157,7 +168,7 @@ export default function Quotations() {
             {rows.map(({ o, k }, i) => (
               <tr key={o.id} onClick={() => see(o)} className={`cursor-pointer ${s?.id === o.id ? "xl:bg-[#eef3ff]" : "hover:bg-mist/50"}`}>
                 <td className={`${TD} text-center`}>{a0 + i + 1}</td>
-                <td className={`${TD} whitespace-nowrap border-l`}><b className="block">{qtNo(o)}</b><span className="text-[13px]">{shortDate(o.created_at)}</span></td>
+                <td className={`${TD} whitespace-nowrap border-l`}><b className="block">{qtNo(o)}</b><span className="text-[13px]">{shortDate(qtDate(o))}</span></td>
                 <td className={`${TD} border-l`}><span className="flex items-center gap-2"><Person className="h-5 w-5 shrink-0" /><span><b className="block leading-tight">{o.business_name || o.customer_name}</b>{client(o)?.category && <span className="mt-0.5 inline-block whitespace-nowrap rounded bg-[#ffd84a] px-1.5 text-[12px] font-semibold">{client(o)!.category}</span>}</span></span></td>
                 <td className={`${TD} border-l text-[13.5px]`}>{itemsOf(o).slice(0, 2).map((x, j) => <span key={j} className="block">{x.name} – {num(x.quantity)} pcs</span>)}{itemsOf(o).length > 2 && <span className="text-ink-3">+{itemsOf(o).length - 2} more</span>}</td>
                 <td className={`${TD} border-l text-right font-bold tabular`}>{priced(o) ? num(o.total) : <button className="whitespace-nowrap text-[#b45309] underline decoration-dotted underline-offset-4" onClick={(e) => { e.stopPropagation(); edit(o); }}>Set price</button>}</td>
@@ -170,8 +181,8 @@ export default function Quotations() {
         </div>
         <div className="max-xl:hidden">{details || <aside className={CARD}><h2 className="flex items-center gap-2 text-[19px] font-bold"><Doc className="h-6 w-6" /> Quotation Details</h2><p className="py-10 text-center text-ink-3">{orders ? "Choose a quotation to see it here." : "Loading…"}</p></aside>}</div>
       </div>
-      {phone && s && <div className="fixed inset-0 z-[60] overflow-y-auto bg-[#eef3ff] p-3 xl:hidden"><button className="btn btn-out mb-3" onClick={() => setPhone(false)}>← Quotations</button>{details}</div>}
-      <NewOrder open={!!form} mode="quote" from={form?.from} copy={form?.copy} onClose={() => setForm(null)} onDone={(o) => { setForm(null); setSel(o.id); }} />
+      </>}
+      {view === "all" && phone && s && <div className="fixed inset-0 z-[60] overflow-y-auto bg-[#eef3ff] p-3 xl:hidden"><button className="btn btn-out mb-3" onClick={() => setPhone(false)}>← Quotations</button>{details}</div>}
       <OrderDrawer orderId={open} onClose={() => setOpen(null)} />
     </div>
   );

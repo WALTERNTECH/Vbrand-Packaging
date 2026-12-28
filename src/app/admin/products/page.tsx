@@ -4,15 +4,16 @@ import toast from "react-hot-toast";
 import { AlertTriangle, Box, Boxes, Check, Copy, Download, Gem, Hourglass, LayoutGrid, List, Package, Pencil, Plus, RefreshCw, Search, Star, Trash2, Upload, Warehouse, X } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { uploadAsset } from "@/lib/upload";
-import { useAdmin } from "@/lib/adminStore";
+import { savePoint, useAdmin, useCanProducts, useSeesPoints } from "@/lib/adminStore";
 import { loadCatalog, useApp } from "@/lib/store";
 import { num } from "@/lib/format";
 import { parseCSV } from "@/lib/clients";
-import { POINTS, SHELVES, stageOf, stockState, type ProductInfo, type StockState } from "@/lib/ops";
+import { SHELVES, stageOf, stockState, type ProductInfo, type StockState } from "@/lib/ops";
 import type { MaterialOpt, Mockup, Product, SizeOpt } from "@/lib/types";
 import { Field, Sheet, Spinner } from "@/components/ui";
 import { Act, NavyTable, PageHead, Pager, Stats, Tab, TD, TopSearch } from "@/components/admin/ui";
 import { Gear, Plant } from "@/components/admin/icons";
+import PointPick from "@/components/admin/PointPick";
 
 const MOCKUPS: { v: Mockup; l: string }[] = [{ v: "bag", l: "Bag (bread / food)" }, { v: "pouch", l: "Stand-up pouch" }, { v: "label", l: "Label on jar" }, { v: "roll", l: "Roll film" }, { v: "box", l: "Box" }];
 const blank = (): Partial<Product> => ({ name: "", slug: "", category: "", tagline: "", description: "", image_url: "", gallery: [], mockup: "bag", unit_price: 0, unit_label: "pc", min_qty: 1000, qty_step: 1000, sizes: [], materials: [], lead_time: "7–10 working days", canvas_w: 900, canvas_h: 1300, active: true, featured: false, sort_order: 50 });
@@ -21,11 +22,13 @@ const slugify = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").repla
 /** Returns a message when it could not be saved. */
 async function saveInfo(id: string, x: Partial<Record<keyof ProductInfo, any>>) {
   const t = (v: any) => (String(v ?? "").trim() || null), n = (v: any) => (v === "" || v == null ? null : Number(v));
-  const { error } = await supabase.from("vb_product_admin").upsert({ product_id: id, sku: t(x.sku), shelf: t(x.shelf), spec: t(x.spec), stock: n(x.stock), stock_unit: t(x.stock_unit), low_at: n(x.low_at), production_point: t(x.production_point), promo: !!x.promo });
+  const { error } = await supabase.from("vb_product_admin").upsert({ product_id: id, sku: t(x.sku), shelf: t(x.shelf), spec: t(x.spec), stock: n(x.stock), stock_unit: t(x.stock_unit), low_at: n(x.low_at), promo: !!x.promo });
+  if (!error) return savePoint("product_id", id, x.production_point);
   return error ? (error.message.includes("duplicate") ? "Another product already uses that SKU" : error.message) : null;
 }
 
-function Editor({ value, extra, onClose }: { value: Partial<Product>; extra: Partial<ProductInfo>; onClose: () => void }) {
+function Editor({ value, extra, onClose }: { value: Partial<Product>; extra: Partial<ProductInfo>; /** Gets the id of a product that was just added. */ onClose: (added?: string) => void }) {
+  const sees = useSeesPoints();
   const [p, setP] = useState<Partial<Product>>(value);
   const [x, setX] = useState<Partial<Record<keyof ProductInfo, any>>>(extra);
   const [busy, setBusy] = useState(false);
@@ -57,10 +60,10 @@ function Editor({ value, extra, onClose }: { value: Partial<Product>; extra: Par
     if (error) { setBusy(false); return toast.error(error.message.includes("duplicate") ? "Another product already uses that link name" : error.message); }
     const more = await saveInfo(data.id, x);
     setBusy(false);
-    if (more) { toast.error(more); if (isNew) { await useAdmin.getState().loadProducts(); onClose(); } return; }
+    if (more) { toast.error(more); if (isNew) { await useAdmin.getState().loadProducts(); onClose(data.id); } return; }
     toast.success(isNew ? "Product added" : "Product saved");
     await Promise.all([useAdmin.getState().loadProducts(), loadCatalog()]);
-    onClose();
+    onClose(isNew ? data.id : undefined);
   }
 
   const rows = <T extends SizeOpt | MaterialOpt>(k: "sizes" | "materials", list: T[], priceKey: "unit_price" | "add", priceLabel: string) => (
@@ -77,7 +80,7 @@ function Editor({ value, extra, onClose }: { value: Partial<Product>; extra: Par
   );
 
   return (
-    <Sheet open onClose={onClose} side="right" wide title={isNew ? "New product" : p.name}>
+    <Sheet open onClose={() => onClose()} side="right" wide title={isNew ? "New product" : p.name}>
       <div className="space-y-6 p-5 lg:p-6">
         <div className="grid gap-4 sm:grid-cols-[180px_1fr]">
           <label className="group relative grid aspect-square cursor-pointer place-items-center overflow-hidden rounded-2xl bg-mist">
@@ -97,7 +100,7 @@ function Editor({ value, extra, onClose }: { value: Partial<Product>; extra: Par
           <div className="text-[15px] font-bold sm:col-span-3">Staff only <span className="font-normal text-ink-3">· customers never see this</span></div>
           <Field label="SKU"><input className="input" value={x.sku || ""} onChange={(e) => setX({ ...x, sku: e.target.value })} placeholder="e.g. BB-001" /></Field>
           <Field label="Group"><select className="input" value={x.shelf || ""} onChange={(e) => setX({ ...x, shelf: e.target.value })}><option value="">Choose</option>{SHELVES.map((s) => <option key={s.name}>{s.name}</option>)}</select></Field>
-          <Field label="Production point"><input className="input" list="pr-points" value={x.production_point || ""} onChange={(e) => setX({ ...x, production_point: e.target.value })} /><datalist id="pr-points">{POINTS.map((s) => <option key={s} value={s} />)}</datalist></Field>
+          {sees && <Field label="Production point"><PointPick value={x.production_point} onChange={(v) => setX((o) => ({ ...o, production_point: v }))} /></Field>}
           <Field label="Material / specification" className="sm:col-span-3"><input className="input" value={x.spec || ""} onChange={(e) => setX({ ...x, spec: e.target.value })} placeholder="e.g. HDPE, 120µ, 700 × 1,100 mm" /></Field>
           <Field label="In stock" hint="Blank = made to order"><input className="input" inputMode="decimal" value={x.stock ?? ""} onChange={(e) => setX({ ...x, stock: e.target.value.replace(/[^\d.]/g, "") })} /></Field>
           <Field label="Counted in"><input className="input" value={x.stock_unit || ""} onChange={(e) => setX({ ...x, stock_unit: e.target.value })} placeholder="pcs / rolls" /></Field>
@@ -142,7 +145,7 @@ function Editor({ value, extra, onClose }: { value: Partial<Product>; extra: Par
 
         <div className="sticky bottom-0 -mx-5 flex gap-2 border-t border-line bg-white px-5 py-4 lg:-mx-6 lg:px-6">
           <button className="btn btn-primary flex-1" onClick={save} disabled={busy}>{busy && <Spinner />} {isNew ? "Add product" : "Save changes"}</button>
-          <button className="btn btn-out" onClick={onClose}>Cancel</button>
+          <button className="btn btn-out" onClick={() => onClose()}>Cancel</button>
         </div>
       </div>
     </Sheet>
@@ -160,7 +163,8 @@ export default function ProductsAdmin() {
   const products = useAdmin((s) => s.products);
   const info = useAdmin((s) => s.info);
   const orders = useAdmin((s) => s.orders);
-  const settings = useApp((s) => s.settings);
+  const settings = useApp((s) => s.settings), sees = useSeesPoints(), can = useCanProducts();
+  const [fresh, setFresh] = useState("");
   const [edit, setEdit] = useState<{ p: Partial<Product>; x: Partial<ProductInfo> } | null>(null);
   const [confirm, setConfirm] = useState<string | null>(null);
   const [q, setQ] = useState("");
@@ -171,7 +175,7 @@ export default function ProductsAdmin() {
   const [page, setPage] = useState(1);
   const [importing, setImporting] = useState("");
   const file = useRef<HTMLInputElement>(null);
-  useEffect(() => { if (new URLSearchParams(window.location.search).has("add")) setEdit({ p: blank(), x: {} }); setQ(new URLSearchParams(window.location.search).get("q") || ""); }, []);
+  useEffect(() => { if (can && new URLSearchParams(window.location.search).has("add")) setEdit({ p: blank(), x: {} }); setQ(new URLSearchParams(window.location.search).get("q") || ""); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const all = useMemo(() => (products || []).map((p) => {
     const i = info[p.id], mine = (orders || []).filter((o) => o.product_id === p.id);
@@ -185,6 +189,14 @@ export default function ProductsAdmin() {
     && (!t || [p.name, p.category, i?.sku, i?.shelf, spec, ...p.materials.map((m) => m.label)].some((v) => v?.toLowerCase().includes(t))));
   if (view === "best") list.sort((a, b) => b.sold - a.sold);
   useEffect(() => { setPage(1); }, [q, view, f]);
+  // a product that was just added is shown straight away, whatever page or filter it would have been behind
+  useEffect(() => {
+    if (!fresh) return;
+    const at = list.findIndex((x) => x.p.id === fresh); if (at >= 0) setPage(Math.floor(at / PER) + 1);
+    const a = setTimeout(() => document.getElementById(`pr-${fresh}`)?.scrollIntoView({ block: "center", behavior: "smooth" }), 150), b = setTimeout(() => setFresh(""), 8000);
+    return () => { clearTimeout(a); clearTimeout(b); };
+  }, [fresh]); // eslint-disable-line react-hooks/exhaustive-deps
+  const show = (id: string) => { setF(none); setQ(""); setView("all"); setFresh(id); };
   const pages = Math.max(1, Math.ceil(list.length / PER)), now = Math.min(page, pages), at0 = (now - 1) * PER, rows = list.slice(at0, at0 + PER);
   const v = (n: number) => (products ? num(n) : "…"), has = (k: StockState["key"]) => all.filter((x) => x.state.key === k).length;
   const points = [...new Set(all.map((x) => x.i?.production_point).filter(Boolean) as string[])].sort();
@@ -202,8 +214,8 @@ export default function ProductsAdmin() {
   }
   function exportCSV() {
     const esc = (v: unknown) => { let c = v == null ? "" : String(v); if (/^[=@\t\r+-]/.test(c)) c = `'${c}`; return /[",\n\r]/.test(c) ? `"${c.replace(/"/g, '""')}"` : c; };
-    const body = list.map(({ p, i }) => [i?.sku, p.name, p.category, i?.shelf, i?.spec, p.unit_price, p.unit_label, i?.stock, i?.stock_unit, i?.low_at, i?.production_point]);
-    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["\ufeff" + [COLS, ...body].map((r) => r.map(esc).join(",")).join("\r\n")], { type: "text/csv" })); a.download = `vbrand-products-${new Date().toISOString().slice(0, 10)}.csv`; a.click();
+    const body = list.map(({ p, i }) => [i?.sku, p.name, p.category, i?.shelf, i?.spec, p.unit_price, p.unit_label, i?.stock, i?.stock_unit, i?.low_at, ...(sees ? [i?.production_point] : [])]), cols = sees ? COLS : COLS.slice(0, -1);
+    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["\ufeff" + [cols, ...body].map((r) => r.map(esc).join(",")).join("\r\n")], { type: "text/csv" })); a.download = `vbrand-products-${new Date().toISOString().slice(0, 10)}.csv`; a.click();
   }
   /** Lines with a known SKU or name update that product. New ones are added hidden, until someone gives them a picture. */
   async function importCSV(up?: File) {
@@ -243,7 +255,7 @@ export default function ProductsAdmin() {
       <Stats flip items={[
         { icon: Box, label: "Total Products", value: v(all.length) },
         { icon: Boxes, color: "text-[#15a02b]", label: "Categories", value: v(new Set(all.map((x) => x.i?.shelf).filter(Boolean)).size) },
-        { icon: Warehouse, color: "text-[#1238a4]", label: "Production Points", value: v(points.length) },
+        ...(sees ? [{ icon: Warehouse, color: "text-[#1238a4]", label: "Production Points", value: v(points.length) }] : []),
         { icon: Package, color: "fill-[#f08a00] text-white !h-10 !w-10", label: "In Stock", value: v(has("ok")) },
         { icon: AlertTriangle, color: "text-[#e4283c]", label: "Low Stock", value: v(has("low") + has("out")) },
         { icon: Gear, color: "text-[#012056]", label: "In Production", value: v(new Set((orders || []).filter((o) => ["production", "packaging"].includes(stageOf(o))).map((o) => o.product_id)).size) },
@@ -266,43 +278,43 @@ export default function ProductsAdmin() {
             <Tab on={view === "promo"} icon={Gem} onClick={() => setView("promo")}>Promotions</Tab>
           </div>
           <div className="flex flex-wrap gap-2 max-lg:p-2 [&_.btn]:!min-h-[38px] [&_.btn]:!px-3.5 [&_.btn]:!text-[14px]">
-            <button className="btn btn-primary" onClick={() => setEdit({ p: blank(), x: {} })}><Plus className="h-4 w-4" /> Add Product</button>
-            <button className="btn btn-out" disabled={!!importing || !products} onClick={() => file.current?.click()}><Download className="h-4 w-4" /> {importing || "Import"}</button>
+            {can && <><button className="btn btn-primary" onClick={() => setEdit({ p: blank(), x: {} })}><Plus className="h-4 w-4" /> Add Product</button>
+            <button className="btn btn-out" disabled={!!importing || !products} onClick={() => file.current?.click()}><Download className="h-4 w-4" /> {importing || "Import"}</button></>}
             <button className="btn btn-out" disabled={!list.length} onClick={exportCSV}><Upload className="h-4 w-4" /> Export</button>
             <button className="btn btn-out !px-2.5" onClick={() => setGrid(!grid)} aria-pressed={grid} aria-label={grid ? "Show as a list" : "Show as pictures"}>{grid ? <List className="h-5 w-5" /> : <LayoutGrid className="h-5 w-5" />}</button>
             <input ref={file} type="file" accept=".csv,text/csv" className="hidden" onChange={(e) => importCSV(e.target.files?.[0])} />
           </div>
         </div>
-        <div className="grid grid-cols-2 gap-2 p-2.5 lg:grid-cols-[2fr_1fr_1fr_1.15fr_.9fr_auto]">
+        <div className={`grid grid-cols-2 gap-2 p-2.5 ${sees ? "lg:grid-cols-[2fr_1fr_1fr_1.15fr_.9fr_auto]" : "lg:grid-cols-[2fr_1fr_1fr_.9fr_auto]"}`}>
           <label className="relative col-span-2 block lg:col-span-1"><Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2" /><input className="input !min-h-[42px] !pl-10 !text-[14px]" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by product name, SKU or material…" aria-label="Search by product name, SKU or material" /></label>
-          {select("shelf", "All Categories", same(SHELVES.map((x) => x.name)))}{select("mat", "All Materials", same(mats))}{select("point", "All Production Points", same(points))}{select("level", "All Status", LEVELS)}
+          {select("shelf", "All Categories", same(SHELVES.map((x) => x.name)))}{select("mat", "All Materials", same(mats))}{sees && select("point", "All Production Points", same(points))}{select("level", "All Status", LEVELS)}
           <button className="btn btn-out !min-h-[42px] !text-[14px] max-lg:col-span-2" onClick={() => { setF(none); setQ(""); setView("all"); }}><RefreshCw className="h-4 w-4" /> Reset</button>
         </div>
         {grid && rows.length > 0 ? (
           <div className="grid grid-cols-2 gap-2.5 px-2.5 pb-2.5 md:grid-cols-3 xl:grid-cols-4">{rows.map(({ p, i, state }) => (
-            <div key={p.id} className="overflow-hidden rounded-xl ring-1 ring-line"><button className="block aspect-[2/1] w-full overflow-hidden bg-mist" onClick={() => setEdit({ p, x: i || {} })} aria-label={`Edit ${p.name}`}>{p.image_url && <img src={p.image_url} alt="" loading="lazy" className="h-full w-full object-cover" />}</button>
-              <div className="space-y-2 p-3"><div><b className="block leading-tight">{p.name}</b><span className="text-[13px] text-ink-3">SKU: {i?.sku || "—"}</span></div><div className="flex flex-wrap items-center justify-between gap-2"><span className="text-[14px] font-semibold">{cost(p)}</span><Status s={state} /></div>{acts(p, i)}</div></div>))}</div>
+            <div key={p.id} id={`pr-${p.id}`} className={`overflow-hidden rounded-xl ring-1 ${p.id === fresh ? "bg-[#fff6d6] ring-[#fec300]" : "ring-line"}`}><button className="block aspect-[2/1] w-full overflow-hidden bg-mist" disabled={!can} onClick={() => setEdit({ p, x: i || {} })} aria-label={`Edit ${p.name}`}>{p.image_url && <img src={p.image_url} alt="" loading="lazy" className="h-full w-full object-cover" />}</button>
+              <div className="space-y-2 p-3"><div><b className="block leading-tight">{p.name}</b><span className="text-[13px] text-ink-3">SKU: {i?.sku || "—"}</span></div><div className="flex flex-wrap items-center justify-between gap-2"><span className="text-[14px] font-semibold">{cost(p)}</span><Status s={state} /></div>{can && acts(p, i)}</div></div>))}</div>
         ) : (
-          <NavyTable flat min={1040} loading={!products} head={["#", "Product Image", "Product Name & SKU", "Category", "Material / Specification", `Price (${settings.currency})`, "Stock", "Production Point", "Status", "Actions"]} empty={products && !rows.length ? (view === "promo" ? "No promotions yet. Tick “On promotion” on a product to show it here." : "No products match.") : undefined}>
+          <NavyTable flat min={1040} loading={!products} head={["#", "Product Image", "Product Name & SKU", "Category", "Material / Specification", `Price (${settings.currency})`, "Stock", ...(sees ? ["Production Point"] : []), "Status", ...(can ? ["Actions"] : [])]} empty={products && !rows.length ? (view === "promo" ? "No promotions yet. Tick “On promotion” on a product to show it here." : "No products match.") : undefined}>
             {rows.map(({ p, i, state, spec }, k) => (
-              <tr key={p.id} className="hover:bg-mist/50">
+              <tr key={p.id} id={`pr-${p.id}`} className={p.id === fresh ? "bg-[#fff0c4]" : "hover:bg-mist/50"}>
                 <td className={`${TD} text-center font-bold`}>{at0 + k + 1}</td>
-                <td className={`${TD} border-l`}><button className="mx-auto block h-[42px] w-[76px] overflow-hidden rounded-md bg-mist" onClick={() => setEdit({ p, x: i || {} })} aria-label={`Edit ${p.name}`}>{p.image_url && <img src={p.image_url} alt="" loading="lazy" className="h-full w-full object-cover" />}</button></td>
+                <td className={`${TD} border-l`}><button className="mx-auto block h-[42px] w-[76px] overflow-hidden rounded-md bg-mist" disabled={!can} onClick={() => setEdit({ p, x: i || {} })} aria-label={`Edit ${p.name}`}>{p.image_url && <img src={p.image_url} alt="" loading="lazy" className="h-full w-full object-cover" />}</button></td>
                 <td className={`${TD} border-l`}><b className="block text-[14.5px] leading-tight">{p.name}</b><span className="text-[13px]">SKU: {i?.sku || "—"}</span></td>
                 <td className={`${TD} border-l text-center`}>{chip(i?.shelf)}</td>
                 <td className={`${TD} border-l text-[13.5px]`}>{spec || "—"}</td>
                 <td className={`${TD} whitespace-nowrap border-l text-right tabular`}>{cost(p)}</td>
-                <td className={`${TD} whitespace-nowrap border-l tabular`}>{i?.stock != null ? <span className="flex items-center gap-1.5"><Box className={`h-5 w-5 ${state.key === "ok" ? "text-[#15a02b]" : "text-[#e07a00]"}`} />{num(i.stock)} {i.stock_unit || "pcs"}</span> : <button className="text-[#1d4fc4] underline decoration-dotted underline-offset-4" onClick={() => setEdit({ p, x: i || {} })}>Set stock</button>}</td>
-                <td className={`${TD} whitespace-nowrap border-l text-[13.5px]`}>{i?.production_point ? <span className="flex items-center gap-1.5"><Plant className={`h-[18px] w-[18px] ${TONE[i.production_point.split(" – ")[1]] || "text-[#1560e0]"}`} />{i.production_point}</span> : "—"}</td>
+                <td className={`${TD} whitespace-nowrap border-l tabular`}>{i?.stock != null ? <span className="flex items-center gap-1.5"><Box className={`h-5 w-5 ${state.key === "ok" ? "text-[#15a02b]" : "text-[#e07a00]"}`} />{num(i.stock)} {i.stock_unit || "pcs"}</span> : !can ? "—" : <button className="text-[#1d4fc4] underline decoration-dotted underline-offset-4" onClick={() => setEdit({ p, x: i || {} })}>Set stock</button>}</td>
+                {sees && <td className={`${TD} whitespace-nowrap border-l text-[13.5px]`}>{i?.production_point ? <span className="flex items-center gap-1.5"><Plant className={`h-[18px] w-[18px] ${TONE[i.production_point.split(" – ")[1]] || "text-[#1560e0]"}`} />{i.production_point}</span> : "—"}</td>}
                 <td className={`${TD} border-l`}><Status s={state} /></td>
-                <td className={`${TD} border-l`}>{acts(p, i)}</td>
+                {can && <td className={`${TD} border-l`}>{acts(p, i)}</td>}
               </tr>
             ))}
           </NavyTable>
         )}
         {rows.length > 0 && <Pager page={now} pages={pages} onPage={setPage} text={`Showing ${at0 + 1} – ${at0 + rows.length} of ${num(list.length)} products`} />}
       </div>
-      {edit && <Editor value={edit.p} extra={edit.x} onClose={() => setEdit(null)} />}
+      {edit && <Editor value={edit.p} extra={edit.x} onClose={(id) => { setEdit(null); if (id) show(id); }} />}
     </div>
   );
 }

@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import toast from "react-hot-toast";
 import { Box, CalendarDays, Copy, Download, Eye, EyeOff, Globe, Lock, LockOpen, Pencil, Plus, RotateCcw, Search, Trash2, Upload, Users, type LucideIcon, ChevronDown } from "lucide-react";
 import { supabase } from "@/lib/supabase";
-import { useAdmin } from "@/lib/adminStore";
+import { useAdmin, useSeesPoints } from "@/lib/adminStore";
 import { num } from "@/lib/format";
 import { blankClient, clientsCSV, clientsFromCSV, days, loadClients, saveClient, type Client, type ClientProduct } from "@/lib/clients";
 import { NavyTable, PageHead, Stats } from "@/components/admin/ui";
@@ -50,7 +50,7 @@ const Pic = ({ p }: { p: ClientProduct }) => <span className="grid h-10 w-11 shr
 const Point = ({ p }: { p: ClientProduct }) => (p.manufacturing_point ? <span className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-md px-2 py-1 text-[12px] font-semibold ${tone(p.manufacturing_point)}`}><Plant className="h-4 w-4 shrink-0" />{p.manufacturing_point}</span> : <span className="text-ink-3">—</span>);
 
 export default function Customers() {
-  const orders = useAdmin((s) => s.orders);
+  const orders = useAdmin((s) => s.orders), sees = useSeesPoints();
   const [tab, setTab] = useState<"db" | "web">("db");
   const [list, setList] = useState<Client[] | null>(null);
   const [failed, setFailed] = useState(false);
@@ -88,11 +88,11 @@ export default function Customers() {
     return [
       { icon: People, label: "Total Customers", value: list ? num(list.length) : "…" },
       { icon: Box, label: "Total Products", value: list ? num(ps.length) : "…" },
-      { icon: Plant, label: "Manufacturing Points", value: list ? num(opt.point.length) : "…" },
+      ...(sees ? [{ icon: Plant, label: "Manufacturing Points", value: list ? num(opt.point.length) : "…" }] : []),
       { icon: Lorry, label: "Active Orders", value: orders ? num(orders.filter((o) => !["delivered", "completed", "cancelled"].includes(o.status)).length) : "…" },
       { icon: CalendarDays, label: "Avg. Delivery Time", value: !timed.length ? "—" : a === b ? `${a} Days` : `${a} – ${b} Days` },
     ];
-  }, [list, orders, opt.point.length]);
+  }, [list, orders, opt.point.length, sees]);
 
   const openLock = (e: React.MouseEvent) => { if (costs) return lock(); const r = e.currentTarget.getBoundingClientRect(); setWord(""); setPop({ x: Math.max(12, Math.min(r.left, window.innerWidth - 246)), y: Math.min(r.bottom + 8, window.innerHeight - 210) }); };
   async function unlock(e: React.FormEvent) {
@@ -121,7 +121,7 @@ export default function Customers() {
     toast.success("Customer deleted"); load();
   }
   function exportCSV() {
-    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([clientsCSV(rows, costs)], { type: "text/csv;charset=utf-8" }));
+    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([clientsCSV(rows, costs, sees)], { type: "text/csv;charset=utf-8" }));
     a.download = `vbrand-customers-${new Date().toISOString().slice(0, 10)}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
   async function importCSV(fl?: File) {
@@ -161,22 +161,22 @@ export default function Customers() {
       <Stats items={stats} />
 
       {tab === "web" ? <WebsiteClients onAdd={(c) => setEdit(blankClient(c))} /> : (<>
-        <div className="grid grid-cols-2 gap-2 lg:grid-cols-[2.1fr_.85fr_.85fr_1.25fr_.95fr_auto] lg:[&_.btn]:min-h-[38px] lg:[&_.btn]:text-[14px]">
+        <div className={`grid grid-cols-2 gap-2 ${sees ? "lg:grid-cols-[2.1fr_.85fr_.85fr_1.25fr_.95fr_auto]" : "lg:grid-cols-[2.1fr_1fr_1fr_1fr_auto]"} lg:[&_.btn]:min-h-[38px] lg:[&_.btn]:text-[14px]`}>
           <label className="relative col-span-2 block lg:col-span-1"><Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-3" /><input className="input !pl-10 !text-[14px] lg:!min-h-[38px]" value={f.q} onChange={(e) => { setF({ ...f, q: e.target.value }); setShow(50); }} placeholder="Search by Name, Company, Contact or Product…" /></label>
-          {select("loc", "All Locations")}{select("prod", "All Products")}{select("point", "All Manufacturing Points")}{select("cat", "All Customers")}
+          {select("loc", "All Locations")}{select("prod", "All Products")}{sees && select("point", "All Manufacturing Points")}{select("cat", "All Customers")}
           <button className="btn btn-out max-lg:col-span-2" onClick={() => setF({ q: "", loc: "", prod: "", point: "", cat: "" })}><RotateCcw className="h-4 w-4" /> Reset</button>
         </div>
 
         {failed ? <div className="rounded-xl bg-white p-8 text-center ring-1 ring-line">Couldn&apos;t load customers. <button className="font-semibold text-[#1d4fc4]" onClick={load}>Try again</button></div>
           : list === null ? <div className="space-y-2">{[0, 1, 2].map((i) => <div key={i} className="skel h-24 rounded-xl" />)}</div>
-          : !rows.length ? <NavyTable head={["#", "Customer Name", "Company", "Products", "Price (KES)", "Production Cost", "Manufacturing Point", "Est. Delivery", "Actions"]}
+          : !rows.length ? <NavyTable head={["#", "Customer Name", "Company", "Products", "Price (KES)", "Production Cost", ...(sees ? ["Manufacturing Point"] : []), "Est. Delivery", "Actions"]}
               empty={list.length ? "No customers match." : <><p className="text-[16px] font-semibold text-ink">No customers yet</p><p>Add them one by one, or bring in a whole list from a spreadsheet with Import.</p><button className="btn btn-primary mt-4" onClick={() => setEdit(blankClient())}><Plus className="h-4 w-4" /> Add Customer</button></>} /> : (<>
           <div className="hidden overflow-x-auto rounded-xl bg-white ring-1 ring-line xl:block">
             <table className="cust-t w-full min-w-[1040px] border-collapse text-[13.5px] 2xl:text-[15px]">
               <thead className="bg-[#012056] text-white"><tr>
                 <th className={`${th} text-center`}>#</th><th className={`${th} border-l border-white/20`}>Customer Name</th><th className={`${th} border-l border-white/20 whitespace-nowrap`}>Company<span className="block text-[11.5px] font-normal text-white/75">(Details, Location &amp; Contact)</span></th><th className={`${th} border-l border-white/20`}>Products (Multiple)</th><th className={`${th} border-l border-white/20 whitespace-nowrap`}>Price (KES)</th>
                 <th className="border-l border-white/20 bg-[#00133a] p-0"><button onClick={openLock} className="flex h-full items-center gap-1.5 whitespace-nowrap px-2 py-2.5 text-left text-[12.5px] font-semibold leading-tight text-[#fec300] hover:bg-white/10" aria-label={costs ? "Lock production cost" : "Unlock production cost"}>{costs ? <LockOpen className="h-4 w-4 shrink-0" /> : <Padlock className="h-4 w-4 shrink-0" />}Production Cost</button></th>
-                <th className={`${th} border-l border-white/20`}>Manufacturing<br />Point</th><th className={`${th} border-l border-white/20 whitespace-nowrap text-center`}>Est. Delivery<br />(Days)</th><th className={`${th} border-l border-white/20 text-center`}>Actions</th></tr></thead>
+                {sees && <th className={`${th} border-l border-white/20`}>Manufacturing<br />Point</th>}<th className={`${th} border-l border-white/20 whitespace-nowrap text-center`}>Est. Delivery<br />(Days)</th><th className={`${th} border-l border-white/20 text-center`}>Actions</th></tr></thead>
               {rows.slice(0, show).map((c, i) => {
                 const ps: (ClientProduct | null)[] = c.products.length ? c.products : [null], n = ps.length;
                 const td = "border-t border-line px-2 py-1 align-middle";
@@ -184,7 +184,7 @@ export default function Customers() {
                   <tr key={p?.id || k}>
                     {k === 0 && <><td rowSpan={n} className={`${td} text-center font-bold`}>{i + 1}</td><td rowSpan={n} className={`${td} border-l`}><Person c={c} /></td><td rowSpan={n} className={`${td} border-l`}><Company c={c} /></td></>}
                     <td className={`${td} border-l`}>{p ? <span className="flex items-center gap-2"><Pic p={p} /><button onClick={() => setEdit(withCosts(c))} title={`Edit ${p.name}`} className="flex min-w-0 flex-1 items-center justify-between gap-1 rounded-md bg-white px-1.5 py-1 2xl:min-w-[190px] text-left leading-tight ring-1 ring-line hover:ring-[#1d4fc4]">{p.name}<ChevronDown className="h-3.5 w-3.5 shrink-0" /></button></span> : <span className="text-ink-3">No products yet</span>}</td>
-                    <td className={`${td} whitespace-nowrap border-l tabular`}>{p && price(p)}</td><td className={`${td} border-l`}>{p && <Cost p={p} />}</td><td className={`${td} border-l`}>{p && <Point p={p} />}</td><td className={`${td} whitespace-nowrap border-l text-center tabular`}>{p && days(p)}</td>
+                    <td className={`${td} whitespace-nowrap border-l tabular`}>{p && price(p)}</td><td className={`${td} border-l`}>{p && <Cost p={p} />}</td>{sees && <td className={`${td} border-l`}>{p && <Point p={p} />}</td>}<td className={`${td} whitespace-nowrap border-l text-center tabular`}>{p && days(p)}</td>
                     {k === 0 && <td rowSpan={n} className={`${td} border-l [&>div]:justify-center`}><Actions c={c} /></td>}
                   </tr>))}</tbody>;
               })}
@@ -199,7 +199,7 @@ export default function Customers() {
                   <div className="grid gap-3"><Person c={c} /><div className="border-t border-line pt-3"><Company c={c} /></div></div>
                   <ul className="mt-3 space-y-2">{c.products.map((p) => (
                     <li key={p.id} className="rounded-lg bg-mist p-2.5 text-[13px]"><div className="flex items-center gap-2.5"><Pic p={p} /><div className="min-w-0 flex-1"><div className="font-semibold leading-tight">{p.name}</div><div className="tabular">{p.price == null ? "No price" : `KES ${price(p)}`}</div></div></div>
-                      <div className="mt-2 flex flex-wrap items-center gap-2"><Point p={p} /><span className="tabular">{days(p)}</span>{costs && <span className="ml-auto">Cost <Cost p={p} /></span>}</div></li>))}</ul>
+                      <div className="mt-2 flex flex-wrap items-center gap-2">{sees && <Point p={p} />}<span className="tabular">{days(p)}</span>{costs && <span className="ml-auto">Cost <Cost p={p} /></span>}</div></li>))}</ul>
                   <div className="mt-3"><Actions c={c} /></div>
                 </article>))}
             </div>

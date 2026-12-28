@@ -3,7 +3,7 @@ import { Suspense, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import toast from "react-hot-toast";
 import { AlertTriangle, ArrowRight, Box, CalendarDays, Check, ChevronDown, CircleCheck, CirclePlus, Download, Eye, Hourglass, ListOrdered, Package, Pencil, Plus, Printer, RefreshCw, Search, X } from "lucide-react";
-import { toCSV, useAdmin } from "@/lib/adminStore";
+import { toCSV, useAdmin, useSeesPoints } from "@/lib/adminStore";
 import { useApp } from "@/lib/store";
 import { notify, supabase } from "@/lib/supabase";
 import { flowFor, num, STATUS_LABEL } from "@/lib/format";
@@ -79,7 +79,7 @@ function Details({ o, onEdit }: { o: Order; onEdit: () => void }) {
 function Orders() {
   const orders = useAdmin((s) => s.orders);
   const products = useAdmin((s) => s.products);
-  const info = useAdmin((s) => s.info);
+  const info = useAdmin((s) => s.info), sees = useSeesPoints();
   const cur = useApp((s) => s.settings.currency);
   const params = useSearchParams();
   const router = useRouter();
@@ -93,6 +93,7 @@ function Orders() {
   const [sel, setSel] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const open = params.get("o"), adding = params.get("new");
+  useEffect(() => { if (adding === "quote") router.replace("/admin/quotations"); }, [adding, router]);
   const setOpen = (id: string | null) => router.replace(id ? `/admin/orders?o=${id}` : "/admin/orders", { scroll: false });
   useEffect(() => { if (open) setSel(open); }, [open]);
 
@@ -167,7 +168,7 @@ function Orders() {
         <label className="relative col-span-2 min-w-0 flex-1"><Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2" /><input className="input !min-h-[42px] !pl-10 !text-[14px]" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by customer, product or order number…" aria-label="Search by customer, product or order number" /></label>
         {select("cust", "All Customers", same(uniq((o) => o.business_name || o.customer_name)))}
         {select("prod", "All Products", same(uniq((o) => o.product_name)))}
-        {select("point", "All Production Points", same([...new Set(Object.values(info).map((i) => i.production_point).filter(Boolean) as string[])].sort()))}
+        {sees && select("point", "All Production Points", same([...new Set(Object.values(info).map((i) => i.production_point).filter(Boolean) as string[])].sort()))}
         {select("stage", "All Status", (Object.keys(STAGE) as StageKey[]).map((k) => [k, STAGE[k].label]))}
         <div className="relative">
           <button className="btn btn-out !min-h-[42px] w-full !px-3 !text-[14px]" aria-expanded={dates} onClick={() => setDates(!dates)}><CalendarDays className="h-4 w-4" /> {f.from || f.to ? `${f.from || "Start"} – ${f.to || "Today"}` : "Date Range"} <ChevronDown className="h-4 w-4" /></button>
@@ -198,7 +199,7 @@ function Orders() {
         {shown && <div className="max-xl:hidden 2xl:sticky 2xl:top-[78px]"><Details o={shown} onEdit={() => setOpen(shown.id)} /></div>}
       </div>
       <OrderDrawer orderId={open} onClose={() => setOpen(null)} />
-      <NewOrder open={!!adding} mode={adding === "quote" ? "quote" : "order"} onClose={() => router.replace("/admin/orders", { scroll: false })} onDone={(o) => { if (adding === "quote") router.push("/admin/quotations"); else { setSel(o.id); setTab("all"); router.replace("/admin/orders", { scroll: false }); } }} />
+      <NewOrder open={!!adding && adding !== "quote"} onClose={() => router.replace("/admin/orders", { scroll: false })} onDone={(o) => { setSel(o.id); setTab("all"); router.replace("/admin/orders", { scroll: false }); }} />
     </div>
   );
 }

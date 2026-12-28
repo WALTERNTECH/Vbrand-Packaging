@@ -2,7 +2,8 @@
 import { useState } from "react";
 import { Eye, EyeOff } from "lucide-react";
 
-export type AdminMe = { role: string; must_change_password: boolean; email: string; full_name: string | null };
+export type AdminMe = { role: string; must_change_password: boolean; email: string; full_name: string | null; /** The owner, and anyone the owner ticked. */ see_points: boolean; /** The owner and managers. */ can_products: boolean };
+export const ROLE: Record<string, string> = { owner: "CEO / Owner", admin: "Manager", staff: "Staff" };
 
 export function PasswordInput({ value, onChange, placeholder, auto = "current-password", id }: { value: string; onChange: (v: string) => void; placeholder?: string; auto?: string; id?: string }) {
   const [show, setShow] = useState(false);

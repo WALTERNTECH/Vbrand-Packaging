@@ -11,7 +11,7 @@ import { dayOf, daysLeft, invNo, invoiceState, isInvoiced, isoDay, itemsOf, orde
 import { fyMonth, fyOf } from "@/lib/reports";
 import type { Order } from "@/lib/types";
 import { Field, Sheet, Spinner } from "@/components/ui";
-import { Act, More, NavyTable, PageHead, Pager, Panel, Stats, TD, TopSearch } from "@/components/admin/ui";
+import { MakerCards, Act, More, NavyTable, PageHead, Pager, Panel, Stats, TD, TopSearch } from "@/components/admin/ui";
 import { AreaLine, Donut, PairBars, short } from "@/components/admin/charts";
 import InvoiceMaker from "@/components/admin/InvoiceMaker";
 import RecordPayment from "@/components/admin/RecordPayment";
@@ -26,6 +26,9 @@ const INV: Record<InvKey, { label: string; chip: string }> = { paid: { label: "P
 const METHOD: Record<string, string> = { mpesa_stk: "M-Pesa", mpesa_c2b: "M-Pesa Paybill", mpesa_manual: "M-Pesa", manual: "M-Pesa", cash: "Cash", bank: "Bank", cheque: "Cheque" };
 type TabKey = "over" | "inv" | "pay" | "exp" | "ar" | "ap" | "coa" | "rep";
 const TABS: [TabKey, string, LucideIcon][] = [["over", "Overview", Bars], ["inv", "Invoices", Doc], ["pay", "Payments", Wallet], ["exp", "Expenses", Receipt], ["ar", "Accounts Receivable", ClipboardCheck], ["ap", "Accounts Payable", People], ["coa", "Chart of Accounts", ListTree], ["rep", "Reports", FileText]];
+/** What the Revenue vs Expenses chart can show, from one week to years. */
+const RANGES = { Week: [["week", "This Week"], ["week1", "Last Week"]], Month: [["month", "This Month"], ["month1", "Last Month"], ["m6", "Last 6 Months"], ["m12", "Last 12 Months"]], Year: [["year", "This Year"], ["year1", "Last Year"], ["years", "Last 5 Years"]] } as const;
+type RangeKey = (typeof RANGES)[keyof typeof RANGES][number][0];
 const PER = 10, newExp = () => ({ spent_on: isoDay(new Date()), category: "Raw Materials", supplier: "", description: "", amount: "", paid: "", due_date: "", reference: "", settled: true });
 const sum = <T,>(l: T[], f: (x: T) => number) => l.reduce((a, x) => a + f(x), 0);
 const who = (o: Order) => o.business_name || o.customer_name || "Customer";
@@ -40,7 +43,7 @@ function Books() {
   const [failed, setFailed] = useState(false);
   const [q, setQ] = useState("");
   const [page, setPage] = useState(1);
-  const [span, setSpan] = useState(6);
+  const [span, setSpan] = useState<RangeKey>("m6");
   const [quarter, setQuarter] = useState(0);
   const [open, setOpen] = useState<string | null>(null);
   const [paidAt, setPaidAt] = useState(0);
@@ -65,8 +68,16 @@ function Books() {
   const S = sales(fy), E = spent(fy), mine = invs.filter((o) => inYear(o.created_at, fy, true)), got = sum(mine, (o) => Math.min(Number(o.total), Number(o.amount_paid))), due = sum(mine, owing), share = (n: number) => (S ? Math.round((n / S) * 100) : 0);
   const profit = net(fy) - E, before = net(fy - 1) - spent(fy - 1);
   const tr = (n: number | null) => (n == null ? undefined : `${n >= 0 ? "↑ +" : "↓ "}${n}%`);
-  const month = (s: Date) => { const e = new Date(s.getFullYear(), s.getMonth() + 1, 1), hit = (d: Date) => d >= s && d < e; return { label: s.toLocaleDateString("en-GB", { month: "short" }), a: sum(invs.filter((o) => hit(new Date(o.created_at))), (o) => Number(o.total)), b: sum((exps || []).filter((x) => hit(dayOf(x.spent_on))), (x) => x.amount), in: sum((pays || []).filter((p) => p.status === "success" && hit(new Date(p.created_at))), (p) => Number(p.amount)), out: sum((exps || []).filter((x) => hit(dayOf(x.spent_on))), (x) => x.paid) }; };
-  const months = Array.from({ length: span }, (_, i) => month(new Date(year, today.getMonth() - (span - 1 - i), 1)));
+  const slot = (label: string, s: Date, e: Date) => { const hit = (d: Date) => d >= s && d < e; return { label, a: sum(invs.filter((o) => hit(new Date(o.created_at))), (o) => Number(o.total)), b: sum((exps || []).filter((x) => hit(dayOf(x.spent_on))), (x) => x.amount), in: sum((pays || []).filter((p) => p.status === "success" && hit(new Date(p.created_at))), (p) => Number(p.amount)), out: sum((exps || []).filter((x) => hit(dayOf(x.spent_on))), (x) => x.paid) }; };
+  const month = (s: Date) => slot(s.toLocaleDateString("en-GB", { month: "short" }), s, new Date(s.getFullYear(), s.getMonth() + 1, 1));
+  const bars = (() => {
+    const m = today.getMonth(), run = (n: number, f: (i: number) => ReturnType<typeof slot>) => Array.from({ length: n }, (_, i) => f(i));
+    if (span === "week" || span === "week1") { const d0 = today.getDate() - ((today.getDay() + 6) % 7) - (span === "week1" ? 7 : 0); return run(7, (i) => { const d = new Date(year, m, d0 + i); return slot(d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric" }), d, new Date(year, m, d0 + i + 1)); }); }
+    if (span === "month" || span === "month1") { const k = m - (span === "month1" ? 1 : 0), end = new Date(year, k + 1, 0).getDate(); return run(Math.ceil(end / 7), (i) => { const a = i * 7 + 1, b = Math.min(end, a + 6); return slot(a === b ? `${a}` : `${a}–${b}`, new Date(year, k, a), new Date(year, k, b + 1)); }); }
+    if (span === "years") return run(5, (i) => { const y = fy - 4 + i; return slot(fyMonth() ? `${y}/${String(y + 1).slice(2)}` : String(y), new Date(y, fyMonth(), 1), new Date(y + 1, fyMonth(), 1)); });
+    if (span === "year" || span === "year1") return run(12, (i) => month(new Date(fy - (span === "year1" ? 1 : 0), fyMonth() + i, 1)));
+    const n = span === "m12" ? 12 : 6; return run(n, (i) => month(new Date(year, m - (n - 1 - i), 1)));
+  })();
   const q0 = Math.floor(today.getMonth() / 3) * 3 - quarter * 3, flow = [0, 1, 2].map((i) => month(new Date(year, q0 + i, 1))).filter((_, i) => new Date(year, q0 + i, 1) <= today).map((m) => ({ label: m.label, value: m.in - m.out }));
   const cats = CATS.map(([label, color]) => ({ label, color, value: sum((exps || []).filter((e) => e.category === label && inYear(dayOf(e.spent_on), fy)), (e) => e.amount) }));
   const catTotal = sum(cats, (c) => c.value);
@@ -126,9 +137,9 @@ function Books() {
         <td className={`${TD} border-l`}><span className="flex justify-center gap-1">{bal > 0 && <Act icon={Check} tone="ok" label="Mark as paid" onClick={() => settle(e)} />}<Act icon={Pencil} label="Edit expense" onClick={() => editExp(e)} /><Act icon={Trash2} tone="bad" label="Delete expense" onClick={() => dropExp(e)} /></span></td></tr>; })}
     </NavyTable>{pager(rows.length, "expenses")}</>);
   const late = invs.filter((o) => invoiceState(o, products) === "overdue").length;
-  const cards = <div className="grid grid-cols-2 gap-2.5 md:grid-cols-6 xl:grid-cols-[1.12fr_1.08fr_1.08fr_.96fr_.82fr]">{([
-    [Doc, "text-[#1370f5]", orders ? money(S, cur) : "…", "Total Invoiced (YTD)", tr(up(S, sales(fy - 1)))], [CircleCheckBig, "", orders ? money(got, cur) : "…", "Paid Invoices", `(${share(got)}%)`], [Clock, "text-[#ff7a00]", orders ? money(due, cur) : "…", "Outstanding", `(${share(due)}%)`], [CalendarDays, "text-[#ff1420]", orders ? num(late) : "…", "Overdue Invoices"], [Doc, "text-[#1370f5]", orders ? num(mine.length) : "…", "Total Invoices"],
-  ] as [LucideIcon, string, string, string, string?][]).map(([I, c, v, l, s], i) => <div key={l} className={`flex min-h-[72px] items-center gap-2.5 rounded-lg bg-white px-2.5 py-1.5 ring-1 ring-line shadow-[0_8px_24px_-18px_rgba(1,32,86,.45)] xl:col-span-1 ${i < 3 ? "md:col-span-2" : "md:col-span-3"} ${i === 0 ? "max-md:col-span-2" : ""}`}>{i === 1 ? <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#12952b] text-white max-sm:h-8 max-sm:w-8"><Check className="h-6 w-6" strokeWidth={3.5} /></span> : <I className={`h-10 w-10 shrink-0 max-sm:h-8 max-sm:w-8 ${c}`} strokeWidth={2.4} />}<span className="min-w-0 leading-tight"><b className="block whitespace-nowrap text-[17px] tabular 2xl:text-[20px]">{v}</b><span className="block whitespace-nowrap text-[13px] 2xl:text-[14px]">{l}</span>{s && <span className={`block text-[14px] font-semibold ${i === 2 ? "text-[#e8650a]" : "text-[#12852a]"}`}>{s}</span>}</span></div>)}</div>;
+  const cards = <MakerCards items={[
+    [Doc, "text-[#1370f5]", orders ? money(S, cur) : "…", "Total Invoiced (YTD)", tr(up(S, sales(fy - 1)))], ["done", "", orders ? money(got, cur) : "…", "Paid Invoices", `(${share(got)}%)`], [Clock, "text-[#ff7a00]", orders ? money(due, cur) : "…", "Outstanding", `(${share(due)}%)`, "text-[#e8650a]"], [CalendarDays, "text-[#ff1420]", orders ? num(late) : "…", "Overdue Invoices"], [Doc, "text-[#1370f5]", orders ? num(mine.length) : "…", "Total Invoices"],
+  ]} />;
   // Every account comes from the sales, payments and expenses already recorded, so both sides always agree.
   const A = (() => {
     const ex = exps || [], has = new Set(invs.map((o) => o.id)), settled = sum(invs, (o) => Math.min(Number(o.total), Number(o.amount_paid))), held = sum((pays || []).filter((p) => p.status === "unmatched" || (p.status === "success" && !has.has(p.order_id || ""))), (p) => Number(p.amount)) + sum(invs, (o) => Math.max(0, Number(o.amount_paid) - Number(o.total))), paidOut = sum(ex, (e) => e.paid), billed = sum(invs, (o) => Number(o.total)), vat = sum(invs, (o) => Number(o.vat || 0)), cost = sum(ex, (e) => e.amount);
@@ -157,8 +168,8 @@ function Books() {
       {verify.length > 0 && <div className="rounded-xl bg-[#fff8e3] p-3 ring-1 ring-[#f5cf7d]"><h2 className="text-[16px] font-bold">{num(verify.length)} M-Pesa payment{verify.length === 1 ? "" : "s"} to verify</h2><ul className="mt-2 flex flex-wrap gap-2">{verify.slice(0, 12).map((o) => <li key={o.id}><button className="btn btn-out btn-sm" onClick={() => setOpen(o.id)}><Eye className="h-4 w-4" /> {o.order_no} · {who(o)}</button></li>)}</ul></div>}
       <Unmatched onDone={load} />
       {view === "over" && <div className="grid gap-2.5 md:grid-cols-2 lg:grid-cols-3">
-        <Panel icon={Bars} title="Revenue vs Expenses" right={<select aria-label="Months shown" className={pick} value={span} onChange={(e) => setSpan(Number(e.target.value))}><option value={6}>Last 6 Months</option><option value={12}>Last 12 Months</option></select>}>
-          <div className="mt-1.5 flex justify-end gap-4 text-[13px]"><span className="flex items-center gap-1.5"><span className="h-3.5 w-3.5 rounded-[3px] bg-[#1370f5]" />Revenue</span><span className="flex items-center gap-1.5"><span className="h-3.5 w-3.5 rounded-[3px] bg-[#ff8a1a]" />Expenses</span></div><PairBars data={months} a="Revenue" b="Expenses" /></Panel>
+        <Panel icon={Bars} title="Revenue vs Expenses" right={<select aria-label="Period shown" className={pick} value={span} onChange={(e) => setSpan(e.target.value as RangeKey)}>{Object.entries(RANGES).map(([g, l]) => <optgroup key={g} label={g}>{l.map(([k, t]) => <option key={k} value={k}>{t}</option>)}</optgroup>)}</select>}>
+          <div className="mt-1.5 flex justify-end gap-4 text-[13px]"><span className="flex items-center gap-1.5"><span className="h-3.5 w-3.5 rounded-[3px] bg-[#1370f5]" />Revenue <b className="tabular">{short(sum(bars, (x) => x.a))}</b></span><span className="flex items-center gap-1.5"><span className="h-3.5 w-3.5 rounded-[3px] bg-[#ff8a1a]" />Expenses <b className="tabular">{short(sum(bars, (x) => x.b))}</b></span></div><PairBars data={bars} a="Revenue" b="Expenses" /></Panel>
         <Panel icon={Pie} title="Payment Status (Invoices)"><div className="mt-3 flex items-center gap-4 max-[380px]:flex-col"><Donut size={164} top={[cur, short(S)]} bottom="Total Invoiced" parts={[{ label: "Paid", value: got, color: "#159a2c" }, { label: "Outstanding", value: due, color: "#ff8a1a" }]} /><ul className="space-y-4 text-[13.5px] 2xl:text-[15px]"><li className="flex gap-2"><span className="mt-0.5 h-4 w-4 shrink-0 rounded-[3px] bg-[#159a2c]" />Paid – {cur} {short(got)} ({share(got)}%)</li><li className="flex gap-2"><span className="mt-0.5 h-4 w-4 shrink-0 rounded-[3px] bg-[#ff8a1a]" />Outstanding – {cur} {short(due)} ({share(due)}%)</li></ul></div></Panel>
         <Panel className="md:max-lg:col-span-2" icon={HandCoins} title="Cash Flow" right={<select aria-label="Quarter shown" className={pick} value={quarter} onChange={(e) => setQuarter(Number(e.target.value))}><option value={0}>This Quarter</option><option value={1}>Last Quarter</option></select>}><div className="mt-1.5 text-right text-[13px] text-ink-3">Money in less money out</div><AreaLine data={flow} /></Panel>
       </div>}
