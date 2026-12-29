@@ -5,7 +5,7 @@ import { Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import toast from "react-hot-toast";
 import { motion } from "framer-motion";
 import {
-  Bell, Box, Package, ChevronDown, ExternalLink, Headset, KeyRound, LogOut, Mail, Menu, MessageCircle, ReceiptText, ShieldCheck, Star, UserRound, Users, X, type LucideIcon,
+  Bell, Images, Box, Package, ChevronDown, ExternalLink, Headset, KeyRound, LogOut, Mail, Menu, MessageCircle, ReceiptText, ShieldCheck, Star, UserRound, Users, X, type LucideIcon,
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { refreshProfile, useApp } from "@/lib/store";
@@ -34,6 +34,7 @@ const NAV: { href: string; label: string; icon: LucideIcon }[] = [
   { href: "/admin/deliveries", label: "Deliveries", icon: Lorry },
   { href: "/admin/inventory", label: "Inventory", icon: Package },
   { href: "/admin/business", label: "Reports", icon: Bars },
+  { href: "/admin/effect", label: "VBrand Effect", icon: Images },
   { href: "/admin/settings", label: "Settings", icon: Gear },
 ];
 const MORE: typeof NAV = [
@@ -179,6 +180,8 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
   const [help, setHelp] = useState(false);
   const orders = useAdmin((s) => s.orders);
   const lowOn = useApp((s) => s.settings.low_stock_alerts !== false);
+  const [photos, setPhotos] = useState(0);
+  useEffect(() => { if (isAdmin) supabase.from("vb_review_photos").select("key", { count: "exact", head: true }).eq("status", "waiting").then(({ count: n }) => setPhotos(n || 0)); }, [isAdmin, path]);
   const [low, setLow] = useState(0);
   const accRef = useRef<HTMLDivElement>(null);
   const uid = session?.user.id;
@@ -260,6 +263,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
     { label: "M-Pesa payments to verify", n: count((o) => o.payment_status === "pending" && o.payment_method === "mpesa_manual"), href: "/admin/accounting" },
     { label: "Artwork to check", n: count((o) => o.status === "artwork_review"), href: "/admin/board" },
     { label: "Stock items running low", n: low, href: "/admin/inventory" },
+    { label: "Review pictures to check", n: photos, href: "/admin/reviews" },
     { label: "Orders ready to send", n: badge["/admin/deliveries"], href: "/admin/deliveries" },
   ].filter((a) => a.n > 0);
   const waiting = alerts.reduce((a, x) => a + x.n, 0);

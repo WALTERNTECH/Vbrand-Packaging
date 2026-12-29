@@ -7,7 +7,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { ArrowRight, Building2, ChevronDown, Coffee, CreditCard, Croissant, Factory, FileText, Home as HomeIcon, Images, Info, LayoutDashboard, LayoutGrid, Mail, MapPin, Menu, Package, Phone, PlayCircle, Printer, Sprout, Star, Store, Truck, UserRound, Wrench, X, type LucideIcon } from "lucide-react";
 
 const ICONS: Record<string, LucideIcon> = {
-  Home: HomeIcon, "About Us": Info, "Our Products": Package, "Our Services": Wrench, Industries: Factory, "Our Gallery": Images, "Contact Us": Phone,
+  Home: HomeIcon, "About Us": Info, "Our Products": Package, "Our Services": Wrench, Industries: Factory, "VBrand Effect": Images, "Contact Us": Phone,
   "Our Printing Capabilities": Printer, "Industries We Serve": Building2, Reviews: Star, "All Products": LayoutGrid,
   "Order & pay online": CreditCard, "Request a Quotation": FileText, "Track My Order": Truck, "Our Process": PlayCircle,
   Bakeries: Croissant, "Food & Beverages": Coffee, Retail: Store, Manufacturing: Factory, Agriculture: Sprout,
@@ -175,10 +175,10 @@ export function ContactBand() {
         </motion.div>
         <motion.a {...up} href={waUrl()} target="_blank" rel="noreferrer" className="group flex items-center gap-3 lg:border-l lg:border-white/40 lg:px-8">
           <span className="grid h-[54px] w-[54px] shrink-0 place-items-center rounded-full bg-[#25d366] text-white transition group-hover:scale-110"><WaIcon className="h-8 w-8" /></span>
-          <span><span className="block text-[16px] lg:text-[18px]">Chat on WhatsApp</span><span className="block text-[30px] font-bold leading-tight lg:text-[34px]">{CONTACT.phone}</span></span>
+          <span><span className="block whitespace-nowrap text-[16px] lg:text-[18px]">Chat on WhatsApp</span><span className="block whitespace-nowrap text-[30px] font-bold leading-tight lg:text-[34px]">{CONTACT.phone}</span></span>
         </motion.a>
-        <motion.div {...up} className="lg:px-8"><Btn href={waUrl()} target="_blank" size="lg">Contact Us</Btn></motion.div>
-        <motion.p {...up} className="text-[28px] leading-[1.15] text-white lg:max-w-[250px] lg:-rotate-6 lg:justify-self-end lg:border-l lg:border-white/40 lg:pl-7 lg:text-[27px]" style={{ fontFamily: "var(--font-script)" }}>{CONTACT.tagline}</motion.p>
+        <motion.div {...up} className="lg:max-xl:hidden lg:px-8"><Btn href={waUrl()} target="_blank" size="lg">Contact Us</Btn></motion.div>
+        <motion.p {...up} className="text-[28px] leading-[1.15] text-white lg:max-2xl:hidden lg:max-w-[250px] lg:-rotate-6 lg:justify-self-end lg:border-l lg:border-white/40 lg:pl-7 lg:text-[27px]" style={{ fontFamily: "var(--font-script)" }}>{CONTACT.tagline}</motion.p>
       </div>
     </section>
   );
@@ -192,6 +192,7 @@ export function SiteFooter() {
         <span className="rounded-lg bg-white px-2 py-1"><BrandLogoImg className="h-9" /></span>
         <nav className="flex flex-wrap gap-x-6 gap-y-2 sm:ml-auto" aria-label="Footer">
           <Link href="/shop" className="hover:text-[#fec300]">Products</Link>
+          <Link href="/effect" className="hover:text-[#fec300]">VBrand Effect</Link>
           <Link href="/orders" className="hover:text-[#fec300]">Track Order</Link>
           <Link href="/#reviews" className="hover:text-[#fec300]">Reviews</Link>
           <a href={`mailto:${contact.email}`} className="hover:text-[#fec300]">{contact.email}</a>

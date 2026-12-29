@@ -55,6 +55,6 @@ export function pack(i: Item) {
   return {
     name: nameOf(i), size, quantity: Number(i.qty),
     spec: [i.material !== "Please advise" && i.material.trim(), thickText, ...(c.extra || []).filter((x) => x.key === "Capacity").map((x) => i.extra[x.key]), ink, i.per !== "Pieces" && `quantity in ${i.per.toLowerCase()}`].filter(Boolean).join(", "),
-    rows: ([["Category", c.label], [c.materialLabel || "Material", i.material.trim()], dimRow, [c.thick?.label || "Thickness", thickText], ...extra, ["Quantity", `${Number(i.qty).toLocaleString("en-KE")} ${i.per.toLowerCase()}`], ["Branding", ink], ["Artwork", plain ? "" : i.art === "ready" ? "Has ready artwork" : "Needs expert design"], ["Files", i.files.map((f) => f.name).join(", ").slice(0, 190)]] as [string, string][]).filter(([, v]) => v),
+    rows: ([["Category", c.label], [c.materialLabel || "Material", i.material.trim()], dimRow, [c.thick?.label || "Thickness", thickText], ...extra, ["Quantity", `${Number(i.qty).toLocaleString("en-KE")} ${i.per.toLowerCase()}`], ["Branding", ink], ["Artwork", plain ? "" : i.art === "ready" ? "Has ready artwork" : "Needs professional design"], ["Files", i.files.map((f) => f.name).join(", ").slice(0, 190)]] as [string, string][]).filter(([, v]) => v),
   };
 }

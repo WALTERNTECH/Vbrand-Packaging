@@ -2,12 +2,13 @@
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import toast from "react-hot-toast";
-import { Quote, Star, X } from "lucide-react";
+import { Camera, Quote, Star, X } from "lucide-react";
+import { shrinkPhoto } from "@/lib/upload";
 import { supabase } from "@/lib/supabase";
 import { useApp } from "@/lib/store";
 import { ReplyBubble, ReplyEditor } from "./ReviewReply";
 
-type Review = { id: string; name: string; business: string | null; rating: number; comment: string; created_at: string; reply: string | null };
+type Review = { id: string; name: string; business: string | null; rating: number; comment: string; created_at: string; reply: string | null; photos?: string[] | null };
 
 export function Stars({ value, size = "h-5 w-5", onPick }: { value: number; size?: string; onPick?: (n: number) => void }) {
   const [hover, setHover] = useState(0);
@@ -61,15 +62,24 @@ export function ReviewModal({ open, onClose, onDone }: { open: boolean; onClose:
   const [f, setF] = useState({ name: "", business: "", rating: 0, comment: "" });
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
+  const [pics, setPics] = useState<{ b: Blob; url: string }[]>([]), [note, setNote] = useState("");
+  async function add(l: FileList | null) {
+    const got: { b: Blob; url: string }[] = [];
+    for (const x of Array.from(l || []).slice(0, 4 - pics.length)) { try { const b = await shrinkPhoto(x); got.push({ b, url: URL.createObjectURL(b) }); } catch (e) { toast.error((e as Error).message); } }
+    if (l && l.length > 4 - pics.length) toast("Up to 4 pictures");
+    setPics((p) => [...p, ...got].slice(0, 4));
+  }
   useEffect(() => { if (open) { setSent(false); setF((v) => ({ ...v, name: v.name || profile?.full_name || "", business: v.business || profile?.business_name || "" })); } }, [open, profile]);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!f.rating) return toast.error("Tap the stars to rate us");
     setBusy(true);
-    const { error } = await supabase.rpc("vb_submit_review", { p_name: f.name, p_business: f.business, p_rating: f.rating, p_comment: f.comment });
-    setBusy(false);
-    if (error) return toast.error(error.message);
+    const { data: box, error } = await supabase.rpc("vb_post_review", { p_name: f.name, p_business: f.business, p_rating: f.rating, p_comment: f.comment, p_photos: pics.length });
+    if (error) { setBusy(false); return toast.error(error.message); }
+    let ok = 0;
+    if (box) for (const [i, p] of pics.entries()) { const up = await supabase.storage.from("vb-reviews").upload(`${box}/${i + 1}.jpg`, p.b, { contentType: "image/jpeg" }).catch((x) => ({ error: x })); if (!up.error) ok++; }
+    setBusy(false); setNote(!pics.length ? "" : ok ? `Your picture${ok === 1 ? "" : "s"} will show once our team has looked at ${ok === 1 ? "it" : "them"}.` : "Your pictures didn't upload, but your review is saved."); setPics([]);
     setSent(true); setF({ name: f.name, business: f.business, rating: 0, comment: "" }); window.dispatchEvent(new Event("vb-review")); onDone?.();
   }
 
@@ -78,13 +88,13 @@ export function ReviewModal({ open, onClose, onDone }: { open: boolean; onClose:
       {open && (
         <motion.div className="fixed inset-0 z-[80] grid place-items-end bg-[#012056]/60 backdrop-blur-[2px] sm:place-items-center" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose}>
           <motion.div onClick={(e) => e.stopPropagation()} initial={{ y: 60, opacity: 0, scale: 0.98 }} animate={{ y: 0, opacity: 1, scale: 1 }} exit={{ y: 60, opacity: 0 }} transition={{ type: "spring", stiffness: 300, damping: 30 }}
-            className="relative w-full max-w-[480px] rounded-t-[22px] bg-white p-6 shadow-2xl sm:rounded-[22px]" style={{ paddingBottom: "calc(1.5rem + env(safe-area-inset-bottom))" }}>
+            className="relative max-h-[94dvh] w-full max-w-[480px] overflow-y-auto rounded-t-[22px] bg-white p-6 shadow-2xl sm:rounded-[22px]" style={{ paddingBottom: "calc(1.5rem + env(safe-area-inset-bottom))" }}>
             <button onClick={onClose} className="absolute right-3 top-3 grid h-10 w-10 place-items-center rounded-full hover:bg-[#e8eefe]" aria-label="Close"><X className="h-5 w-5" /></button>
             {sent ? (
               <div className="py-6 text-center">
                 <motion.div initial={{ scale: 0.4, rotate: -20 }} animate={{ scale: 1, rotate: 0 }} className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-[#fec300]"><Star className="h-8 w-8 fill-[#0b1d45] text-[#0b1d45]" /></motion.div>
                 <h3 className="mt-4 text-[24px] font-bold text-[#0b1d45]">Thank you!</h3>
-                <p className="mt-1 text-[15px] text-[#3b4766]">Your review is live. Share VBrand with a friend who needs packaging.</p>
+                <p className="mt-1 text-[15px] text-[#3b4766]">Your review is live. {note || "Share VBrand with a friend who needs packaging."}</p>
                 <GoogleReview className="mt-5 w-full" />
                 <button onClick={onClose} className="btn btn-primary btn-lg mt-3 w-full">Done</button>
               </div>
@@ -97,6 +107,8 @@ export function ReviewModal({ open, onClose, onDone }: { open: boolean; onClose:
                   <label className="block"><span className="field-label">Business (optional)</span><input className="input" maxLength={80} value={f.business} onChange={(e) => setF({ ...f, business: e.target.value })} /></label>
                 </div>
                 <label className="block"><span className="field-label">Your review</span><textarea className="input min-h-[96px]" required maxLength={600} value={f.comment} onChange={(e) => setF({ ...f, comment: e.target.value })} placeholder="Quality, turnaround, service…" /></label>
+                <div><span className="field-label">Pictures of your packaging (optional)</span><div className="flex flex-wrap gap-2">{pics.map((p, i) => <span key={p.url} className="relative h-[76px] w-[76px] overflow-hidden rounded-[10px] ring-1 ring-[#c4cde3]"><img src={p.url} alt={`Picture ${i + 1}`} className="h-full w-full object-cover" /><button type="button" aria-label={`Remove picture ${i + 1}`} onClick={() => setPics(pics.filter((x) => x !== p))} className="absolute right-0.5 top-0.5 grid h-8 w-8 place-items-center rounded-full bg-white/95 text-[#0b1d45] shadow"><X className="h-4 w-4" /></button></span>)}
+                  {pics.length < 4 && <label className="grid h-[76px] min-w-[76px] flex-1 cursor-pointer place-items-center rounded-[10px] border-2 border-dashed border-[#a9bce6] bg-[#f5f8ff] px-3 text-center text-[15px] font-semibold text-[#0b3a9e] hover:bg-[#eaf0ff] focus-within:ring-2 focus-within:ring-[#1d4fc4]"><span className="flex items-center gap-2"><Camera className="h-6 w-6" /> {pics.length ? "Add" : "Add pictures"}</span><input type="file" accept="image/*" multiple className="sr-only" onChange={(e) => { add(e.target.files); e.target.value = ""; }} /></label>}</div></div>
                 <button className="btn btn-primary btn-lg w-full" disabled={busy}>{busy ? "Sending…" : "Post my review"}</button>
               </form>
             )}
@@ -110,8 +122,10 @@ export function ReviewModal({ open, onClose, onDone }: { open: boolean; onClose:
 export default function ReviewsSection({ onWrite }: { onWrite: () => void }) {
   const isAdmin = useApp((s) => s.isAdmin);
   const [list, setList] = useState<Review[] | null>(null);
-  const load = () => supabase.from("vb_reviews").select("id,name,business,rating,comment,created_at,reply").eq("status", "published").order("created_at", { ascending: false }).limit(30).then(({ data }) => setList((data as Review[]) || []));
+  const load = () => supabase.from("vb_reviews").select("id,name,business,rating,comment,created_at,reply,photos").eq("status", "published").order("created_at", { ascending: false }).limit(30).then(({ data }) => setList((data as Review[]) || []));
   useEffect(() => { load(); const ch = supabase.channel("vb-reviews").on("postgres_changes", { event: "*", schema: "public", table: "vb_reviews" }, () => load()).subscribe(); return () => { supabase.removeChannel(ch); }; }, []);
+  const [big, setBig] = useState<{ all: string[]; at: number; name: string } | null>(null);
+  useEffect(() => { if (!big) return; const k = (e: KeyboardEvent) => { if (e.key === "Escape") setBig(null); if (e.key === "ArrowRight") setBig((b) => b && { ...b, at: (b.at + 1) % b.all.length }); if (e.key === "ArrowLeft") setBig((b) => b && { ...b, at: (b.at + b.all.length - 1) % b.all.length }); }; window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k); }, [big]);
   const rating = useRating();
   const n = rating?.n || list?.length || 0;
   const avg = rating?.avg || 0;
@@ -146,6 +160,7 @@ export default function ReviewsSection({ onWrite }: { onWrite: () => void }) {
                 <Quote className="absolute right-4 top-4 h-8 w-8 text-[#1d4fc4]/15" />
                 <Stars value={r.rating} size="h-4 w-4" />
                 <blockquote className="mt-3 line-clamp-5 text-[15px] leading-relaxed text-[#26345a]">{r.comment}</blockquote>
+                {!!r.photos?.length && <div className="mt-3 flex flex-wrap gap-2">{r.photos.map((p, k) => <button key={p} type="button" onClick={() => setBig({ all: r.photos!, at: k, name: r.name })} aria-label={`Open picture ${k + 1} from ${r.name}`} className="h-[72px] w-[72px] overflow-hidden rounded-[10px] ring-1 ring-[#c9d3ea] transition hover:ring-2 hover:ring-[#fec300]"><img src={p} alt="" loading="lazy" className="h-full w-full object-cover" /></button>)}</div>}
                 <figcaption className="mt-4 flex items-center gap-3">
                   <span className="grid h-10 w-10 place-items-center rounded-full bg-[#012056] text-[14px] font-bold text-white">{r.name.slice(0, 1).toUpperCase()}</span>
                   <span><b className="block text-[15px] text-[#0b1d45]">{r.name}</b>{r.business && <span className="text-[13px] text-[#66728f]">{r.business}</span>}</span>
@@ -156,6 +171,7 @@ export default function ReviewsSection({ onWrite }: { onWrite: () => void }) {
             ))}
         </div>
       </div>
+      {big && <div role="dialog" aria-modal="true" aria-label={`Picture from ${big.name}`} className="fixed inset-0 z-[90] grid place-items-center bg-[#010f2b]/90 p-4" onClick={() => setBig(null)}><img src={big.all[big.at]} alt={`Packaging picture from ${big.name}`} className="max-h-[84dvh] max-w-full rounded-[12px] object-contain" onClick={(e) => { e.stopPropagation(); setBig({ ...big, at: (big.at + 1) % big.all.length }); }} /><button autoFocus className="absolute right-3 top-3 grid h-12 w-12 place-items-center rounded-full bg-white text-[#0b1d45]" aria-label="Close picture"><X className="h-6 w-6" /></button>{big.all.length > 1 && <span className="absolute bottom-4 rounded-full bg-white px-4 py-1.5 text-[15px] font-semibold text-[#0b1d45]">{big.at + 1} of {big.all.length}</span>}</div>}
     </section>
   );
 }

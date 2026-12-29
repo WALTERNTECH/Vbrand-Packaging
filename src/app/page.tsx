@@ -6,6 +6,7 @@ import { animate, motion, useInView, useScroll, useTransform } from "framer-moti
 import { ArrowRight, Cake, Check, Coffee, Cylinder, Factory, PaintRoller, Pause, Play, Printer, ShoppingCart, Sprout, Star } from "lucide-react";
 import { Btn, ContactBand, SiteFooter, SiteHeader, WaIcon, waUrl } from "@/components/site/SiteChrome";
 import ReviewsSection, { RatingBubble, ReviewModal } from "@/components/site/Reviews";
+import { EffectCard, useEffects } from "@/components/site/Effect";
 import { LANDING_PRODUCTS, PROCESS, type LandingItem } from "@/lib/landing";
 
 const PRINTING = [{ name: ["Screen", "Printing"], icon: PaintRoller }, { name: ["Flexographic", "Printing"], icon: Cylinder }, { name: ["Digital", "Printing"], icon: Printer }];
@@ -90,6 +91,13 @@ function ProcessWall() {
   );
 }
 
+/** The newest before and after pictures. Nothing shows here until staff add the first one. */
+function EffectStrip() {
+  const { list } = useEffects(3);
+  if (!list?.length) return null;
+  return <section className="bg-white"><div className="mx-auto max-w-[1536px] px-4 py-10 lg:px-10 lg:py-14"><div className="flex flex-wrap items-end justify-between gap-4"><Title sub="Slide each picture to see the difference.">The VBrand Effect</Title><Btn href="/effect" size="sm">See more</Btn></div><div className="mt-6 grid gap-5 md:grid-cols-2 xl:grid-cols-3">{list.map((e) => <EffectCard key={e.id} e={e} />)}</div></div></section>;
+}
+
 function Home() {
   const params = useSearchParams();
   const [review, setReview] = useState(false);
@@ -127,7 +135,7 @@ function Home() {
             </motion.ul>
             <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.55 }} className="mt-3.5 flex flex-col items-start gap-2.5 sm:mt-6 sm:gap-2.5">
               <span className="sm:hidden"><Btn href="/quote" size="sm">Get my packaging quote</Btn></span><span className="hidden sm:inline"><Btn href="/quote" size="lg">Get my packaging quote</Btn></span>
-              <a href={waUrl("Hello VBrand, I'd like to talk to a packaging expert.")} target="_blank" rel="noreferrer" className="group inline-flex h-[38px] items-center gap-2 whitespace-nowrap rounded-[11px] bg-white px-4 text-[15px] font-semibold text-[#0b1d45] transition duration-200 hover:-translate-y-0.5 hover:bg-[#eef3ff] sm:h-[52px] sm:px-7 sm:text-[18px]"><WaIcon className="h-5 w-5 text-[#0b9a4a] sm:h-6 sm:w-6" /> Talk to a packaging expert</a>
+              <a href={waUrl("Hello VBrand, I'd like to talk to a packaging expert.")} target="_blank" rel="noreferrer" className="group inline-flex h-[38px] items-center gap-2 whitespace-nowrap rounded-[11px] px-4 text-[15px] font-semibold text-[#fec300] ring-2 ring-inset ring-[#fec300] transition duration-200 hover:-translate-y-0.5 hover:bg-[#fec300] hover:text-[#0b1d45] sm:h-[52px] sm:px-7 sm:text-[18px]"><WaIcon className="h-5 w-5 sm:h-6 sm:w-6" /> Talk to a packaging expert</a>
             </motion.div>
           </div>
         </div>
@@ -161,6 +169,7 @@ function Home() {
         </div>
       </section>
 
+      <EffectStrip />
       <ProcessWall />
 
       {/* Printing capabilities + industries */}

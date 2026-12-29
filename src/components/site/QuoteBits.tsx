@@ -19,5 +19,5 @@ const paths: Record<string, ReactNode> = {
 export const PackIcon = ({ name, className }: { name: string; className?: string }) => <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden>{paths[name]}</svg>;
 
 /** The navy heading tab of each part of the form. */
-export const Pill = ({ icon, children, orange }: { icon?: ReactNode; children: ReactNode; orange?: boolean }) => <h2 className={`inline-flex items-center gap-2.5 rounded-[10px] px-4 py-2 text-[17px] font-bold text-white sm:text-[18px] ${orange ? "bg-gradient-to-r from-[#ff7a00] to-[#ff9500]" : "bg-gradient-to-r from-[#012056] to-[#0b3a9e]"}`}>{icon}{children}</h2>;
+export const Pill = ({ icon, children }: { icon?: ReactNode; children: ReactNode }) => <h2 className={`inline-flex items-center gap-2.5 rounded-[10px] px-4 py-2 text-[17px] font-bold text-white sm:text-[18px] bg-gradient-to-r from-[#012056] to-[#0b3a9e]`}>{icon}{children}</h2>;
 export const PANEL = "rounded-[16px] bg-white ring-1 ring-[#dbe3f6] shadow-[0_14px_34px_-24px_rgba(1,32,86,.5)]";
