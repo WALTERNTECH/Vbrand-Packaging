@@ -7,11 +7,14 @@ import { useAdmin } from "@/lib/adminStore";
 import { timeAgo } from "@/lib/format";
 import { Spinner } from "@/components/ui";
 import { PageHead } from "@/components/admin/ui";
+import Broadcast, { loadContacts, type Contact } from "@/components/admin/Broadcast";
 
 const CARD = "rounded-xl bg-white p-4 ring-1 ring-line shadow-[0_8px_24px_-18px_rgba(1,32,86,.45)] lg:p-5";
 type Holiday = { day: string; name: string; message: string; enabled: boolean };
 
 export default function WhatsApp() {
+  const [people, setPeople] = useState<Contact[] | null>(null), [lost, setLost] = useState(false);
+  const getPeople = () => { setLost(false); loadContacts().then(setPeople).catch(() => setLost(true)); };
   const customers = useAdmin((s) => s.customers);
   const loadCustomers = useAdmin((s) => s.loadCustomers);
   const [cfg, setCfg] = useState<any>(null);
@@ -23,14 +26,14 @@ export default function WhatsApp() {
   const [busy, setBusy] = useState<string | null>(null);
 
   const load = () => {
-    supabase.from("vb_settings").select("wa_enabled, wa_phone_number_id, wa_template_name, wa_template_lang, wa_anniversary_message").eq("id", 1).single().then(({ data }) => setCfg(data));
+    supabase.from("vb_settings").select("wa_enabled, wa_phone_number_id, wa_template_name, wa_template_lang, wa_anniversary_message, wa_quote_message, wa_alert_phone").eq("id", 1).single().then(({ data }) => setCfg(data));
     supabase.from("vb_secure_settings").select("wa_access_token").eq("id", 1).single().then(({ data }) => setToken(data?.wa_access_token || ""));
     supabase.from("vb_wa_holidays").select("*").gte("day", new Date().toISOString().slice(0, 10)).order("day").then(({ data }) => setHol((data as Holiday[]) || []));
     supabase.from("vb_wa_campaigns").select("*").order("created_at", { ascending: false }).limit(30).then(({ data }) => setCamps(data || []));
   };
-  useEffect(() => { load(); if (!customers) loadCustomers(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { load(); getPeople(); if (!customers) loadCustomers(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const reach = useMemo(() => (customers || []).filter((c: any) => c.phone && c.wa_opt_in !== false).length, [customers]);
+  const reach = (people || []).filter((c) => !c.opt_out).length;
   const today = new Date().toISOString().slice(5, 10);
   const annToday = useMemo(() => (customers || []).filter((c: any) => c.anniversary && String(c.anniversary).slice(5, 10) === today), [customers, today]);
   const ready = cfg?.wa_enabled && cfg?.wa_phone_number_id && token;
@@ -49,7 +52,7 @@ export default function WhatsApp() {
   }
   async function send() {
     if (msg.message.trim().length < 3) return toast.error("Write your message");
-    if (!confirm(msg.when ? `Schedule this message to ${reach} clients?` : `Send this message to ${reach} clients now?`)) return;
+    if (!confirm(msg.when ? `Schedule this message to ${reach} contacts?` : `Send this message to ${reach} contacts now?`)) return;
     setBusy("send");
     try { const r: any = await callFn("vb-whatsapp", { title: msg.title, message: msg.message, send_at: msg.when ? new Date(msg.when).toISOString() : null }, "send"); toast.success(r.message); setMsg({ title: "", message: "", when: "" }); load(); }
     catch (e: any) { toast.error(e.message); } finally { setBusy(null); }
@@ -62,20 +65,20 @@ export default function WhatsApp() {
   if (!cfg) return <div className="skel h-64 rounded-2xl" />;
   return (
     <div className="space-y-5">
-      <PageHead icon={MessageCircle} title="WhatsApp Messages" sub={<>Holiday greetings, business anniversaries and special announcements to all clients. {reach} client{reach === 1 ? "" : "s"} can be reached.</>} />
+      <PageHead icon={MessageCircle} title="WhatsApp Messages" sub={<>Send one message to everyone who ever asked for a quotation, bought from you or signed up. {people ? `${reach} contact${reach === 1 ? "" : "s"} can be reached.` : ""}</>} />
 
-      {!ready && <div className="rounded-[14px] bg-[#fff6d6] p-4 text-[14px] text-[#5c4500]"><b>Not connected yet.</b> Fill in the WhatsApp Business details below and switch it on. Until then, greetings are prepared but not sent.</div>}
+      {!ready && <div className="rounded-[14px] bg-[#fff6d6] p-4 text-[14px] text-[#5c4500]"><b>Not connected yet.</b> Fill in the WhatsApp Business details below and switch it on. Until then nothing is sent on its own. You can still press Message beside a contact below to send your text one by one.</div>}
 
       <div className="grid gap-4 lg:grid-cols-[1.2fr_1fr]">
         <div className={CARD}>
-          <h2 className="flex items-center gap-2 font-bold"><Megaphone className="h-5 w-5 text-blue" /> Special communication</h2>
+          <h2 className="flex items-center gap-2 font-bold"><Megaphone className="h-5 w-5 text-blue" /> Message to all contacts</h2>
           <div className="mt-3 space-y-3">
             <label className="block"><span className="field-label">Title (for your records)</span><input className="input" value={msg.title} onChange={(e) => setMsg({ ...msg, title: e.target.value })} placeholder="Holiday offer" /></label>
             <label className="block"><span className="field-label">Message</span><textarea className="input min-h-[120px]" maxLength={1000} value={msg.message} onChange={(e) => setMsg({ ...msg, message: e.target.value })} placeholder="Get 10% off printed bread bags ordered before 31 December. Reply to order." /></label>
-            <p className="text-[13px] text-ink-3">Each client receives: “Hello <i>first name</i>, <i>your message</i>”.</p>
+            <p className="text-[13px] text-ink-3">Each contact receives: “Hello <i>first name</i>, <i>your message</i>”.</p>
             <div className="flex flex-wrap items-end gap-3">
               <label className="block"><span className="field-label">Send later (optional)</span><input type="datetime-local" className="input" value={msg.when} onChange={(e) => setMsg({ ...msg, when: e.target.value })} /></label>
-              <button className="btn btn-primary" disabled={!!busy} onClick={send}>{busy === "send" ? <Spinner /> : <Send className="h-4 w-4" />} {msg.when ? "Schedule" : `Send to ${reach}`}</button>
+              <button className="btn btn-primary" disabled={!!busy || !reach} onClick={send}>{busy === "send" ? <Spinner /> : <Send className="h-4 w-4" />} {msg.when ? "Schedule" : `Send to ${reach}`}</button>
             </div>
           </div>
         </div>
@@ -87,6 +90,17 @@ export default function WhatsApp() {
           <p className="mt-2 text-[13px] text-ink-3">{annToday.length ? `Today: ${annToday.map((c: any) => c.business_name || c.full_name).join(", ")}` : "No anniversaries today."}</p>
           <button className="btn btn-ink btn-sm mt-3" onClick={saveCfg} disabled={!!busy}>Save greeting</button>
         </div>
+      </div>
+
+      <Broadcast list={people} failed={lost} message={msg.message} onChange={setPeople} onRetry={getPeople} />
+
+      <div className={CARD}>
+        <h2 className="flex items-center gap-2 font-bold"><MessageCircle className="h-5 w-5 text-blue" /> When a quotation request comes in</h2>
+        <div className="mt-3 grid gap-4 sm:grid-cols-[1.6fr_1fr]">
+          <label className="block"><span className="field-label">The customer gets this on WhatsApp and email</span><textarea className="input min-h-[100px]" maxLength={600} value={cfg.wa_quote_message || ""} onChange={(e) => setCfg({ ...cfg, wa_quote_message: e.target.value })} /></label>
+          <label className="block"><span className="field-label">Your team is told on this WhatsApp number</span><input className="input tabular" inputMode="tel" value={cfg.wa_alert_phone || ""} onChange={(e) => setCfg({ ...cfg, wa_alert_phone: e.target.value })} placeholder="0712 345 678" /><span className="mt-1.5 block text-[13px] text-ink-3">Use a different number from the one that sends the messages. WhatsApp can&apos;t message itself.</span></label>
+        </div>
+        <button className="btn btn-ink btn-sm mt-3" onClick={saveCfg} disabled={!!busy}>Save</button>
       </div>
 
       <div className={CARD}>

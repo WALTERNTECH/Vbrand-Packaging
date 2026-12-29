@@ -74,6 +74,8 @@ export type Settings = {
   doc_notes?: Partial<Record<"quotation" | "invoice" | "delivery", string>>;
   last_backup_at?: string | null;
   wa_enabled?: boolean;
+  /** What a customer reads right after asking for a quotation. */
+  wa_quote_message?: string | null;
   wa_phone_number_id?: string | null;
   adobe_express_client_id?: string | null;
   imgly_license_key?: string | null;
@@ -186,7 +188,7 @@ export type Order = {
   /** What a quotation from the quotation maker says: its date, reference, terms and notes. */
   qt_opts?: { date?: string; ref?: string | null; terms?: string | null; notes?: string | null; bank?: boolean; share?: boolean } | null;
   /** Sent with the website's quote form: each product with its label and answer pairs. */
-  request?: { items: { name: string; rows: [string, string][] }[]; vat: "inclusive" | "exclusive" } | null;
+  request?: { phone?: string; items: { name: string; rows: [string, string][] }[]; vat: "inclusive" | "exclusive" } | null;
   /** Set only while it is being drawn as a quotation. Never saved. */
   doc?: "quote" | null;
   created_at: string;

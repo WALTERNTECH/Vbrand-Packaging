@@ -11,7 +11,7 @@ import { WaIcon, waUrl } from "@/components/site/SiteChrome";
 import { Spinner } from "@/components/ui";
 
 const MAX = 10 * 1024 * 1024, today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
-const STEPS = ["You fill in and send the form", "You get your Quote Request Number", "Our team prepares your quotation", "We send it by WhatsApp or email", "Approve it and we start your order"];
+const STEPS = ["You fill in and send the form", "You get your Quote Request Number", "Our team prepares your quotation", "We reply on WhatsApp within 4 working hours", "Approve it and we start your order"];
 
 function F({ id, label, need, err, children, className = "" }: { id: string; label: string; need?: boolean; err?: string; children: ReactNode; className?: string }) {
   return <div className={className}><label htmlFor={id} className="mb-1 block text-[15px] font-semibold text-[#0b1d45]">{label}{need && <span className="text-[#e4101c]"> *</span>}</label>{children}{err && <p id={`${id}-e`} role="alert" className="mt-1 text-[14px] font-medium text-[#c30d18]">{err}</p>}</div>;
@@ -21,7 +21,7 @@ const Radio = ({ name, on, onPick, children }: { name: string; on: boolean; onPi
 /** Get My Packaging Quote: the client's form, 29 Dec 2026. No sign-in. */
 export default function QuotePage() {
   const router = useRouter(), profile = useApp((s) => s.profile);
-  const [who, setWho] = useState({ name: "", business: "", phone: "", email: "", location: "", website: "" });
+  const [who, setWho] = useState({ name: "", business: "", phone: "", other_phone: "", email: "", location: "", website: "" });
   const [items, setItems] = useState<Item[]>(() => [blankItem()]), [at, setAt] = useState(0);
   const [end, setEnd] = useState({ needed: "", fulfilment: "delivery", vat: "inclusive", notes: "" });
   const [err, setErr] = useState<Record<string, string>>({}), [busy, setBusy] = useState(""), [over, setOver] = useState(false);
@@ -58,7 +58,7 @@ export default function QuotePage() {
     ev.preventDefault(); if (busy) return;
     const e: Record<string, string> = {};
     if (who.name.trim().length < 2) e.name = "Enter your full name";
-    if (who.phone.replace(/\D/g, "").length < 9) e.phone = "Enter your phone number";
+    if (who.phone.replace(/\D/g, "").length < 9) e.phone = "Enter your WhatsApp number";
     if (who.email.trim() && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(who.email.trim())) e.email = "Check the email address";
     if (who.location.trim().length < 2) e.location = "Enter your town or county";
     // an empty extra product at the end is left out
@@ -91,9 +91,10 @@ export default function QuotePage() {
           <div className="mt-4 grid gap-x-4 gap-y-3.5 sm:grid-cols-2">
             <F id="q-name" label="Full Name" need err={err.name}><input {...bad("name")} className={box("name")} autoComplete="name" maxLength={80} placeholder="Enter your name" value={who.name} onChange={(e) => me({ name: e.target.value })} /></F>
             <F id="q-business" label="Company / Business Name"><input id="q-business" className={box("business")} autoComplete="organization" maxLength={120} placeholder="Your business name" value={who.business} onChange={(e) => me({ business: e.target.value })} /></F>
-            <F id="q-phone" label="Phone / WhatsApp" need err={err.phone}><input {...bad("phone")} className={box("phone")} type="tel" autoComplete="tel" maxLength={20} placeholder="+254…" value={who.phone} onChange={(e) => me({ phone: e.target.value.replace(/[^\d+ ()-]/g, "") })} /></F>
+            <F id="q-phone" label="WhatsApp Number" need err={err.phone}><input {...bad("phone")} className={box("phone")} type="tel" autoComplete="tel" maxLength={20} placeholder="+254…" value={who.phone} onChange={(e) => me({ phone: e.target.value.replace(/[^\d+ ()-]/g, "") })} /></F>
+            <F id="q-other-phone" label="Phone Number, if different"><input id="q-other-phone" className="input !text-[16px]" type="tel" maxLength={20} placeholder="+254…" value={who.other_phone} onChange={(e) => me({ other_phone: e.target.value.replace(/[^\d+ ()-]/g, "") })} /></F>
             <F id="q-email" label="Email Address" err={err.email}><input {...bad("email")} className={box("email")} type="email" autoComplete="email" maxLength={120} placeholder="email@example.com" value={who.email} onChange={(e) => me({ email: e.target.value })} /></F>
-            <F id="q-location" label="Business Location" need err={err.location} className="sm:col-span-2"><input {...bad("location")} className={box("location")} maxLength={160} placeholder="Town / County (e.g. Nairobi, Kiambu)" value={who.location} onChange={(e) => me({ location: e.target.value })} /></F>
+            <F id="q-location" label="Business Location" need err={err.location}><input {...bad("location")} className={box("location")} maxLength={160} placeholder="Town / County (e.g. Nairobi)" value={who.location} onChange={(e) => me({ location: e.target.value })} /></F>
           </div>
 
           <div ref={formTop} className="mt-7 scroll-mt-24 border-t border-[#e1e8f8] pt-6"><Pill icon={<Package className="h-5 w-5" />}>2. Packaging Requirements</Pill></div>
@@ -139,6 +140,7 @@ export default function QuotePage() {
             <button type="button" onClick={another} className="flex min-h-[54px] items-center justify-center gap-2 rounded-[12px] bg-white text-[17px] font-bold text-[#012056] ring-2 ring-[#012056] transition hover:bg-[#eef3ff]"><Plus className="h-5 w-5" strokeWidth={3} /> Add Another Product</button>
             <button disabled={!!busy} aria-live="polite" className="flex min-h-[54px] items-center justify-center gap-2.5 rounded-[12px] bg-gradient-to-r from-[#d64500] to-[#e65c00] text-[17px] font-bold text-white transition hover:brightness-110 disabled:opacity-80">{busy ? <><Spinner className="h-5 w-5" /> {busy}</> : <><Send className="h-5 w-5 fill-current" /> Submit Quote Request</>}</button>
           </div>
+          <p className="mt-3 text-[14.5px] leading-snug text-[#46506a]">By sending this you agree that VBrand can message you on WhatsApp about your quotation and our offers. Tell us any time to stop.</p>
         </form>
 
         <div className="grid min-w-0 gap-5">

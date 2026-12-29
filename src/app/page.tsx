@@ -120,12 +120,12 @@ function Home() {
               <motion.span initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6 }} className="block">Your product deserves</motion.span>
               <motion.span initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, delay: 0.12 }} className="block text-[#fec300]">to stand out</motion.span>
             </h1>
-            <motion.ul initial="h" animate="s" variants={{ s: { transition: { staggerChildren: 0.1, delayChildren: 0.3 } } }} className="mt-3 flex justify-between gap-x-1.5 whitespace-nowrap text-[11px] font-medium min-[380px]:text-[12px] sm:mt-6 sm:flex-wrap sm:justify-start sm:gap-x-7 sm:gap-y-3 sm:text-[18px]">
-              {["Superior Quality", "Fast Turnaround", "Competitive Prices"].map((t) => (
-                <motion.li key={t} variants={{ h: { opacity: 0, x: -12 }, s: { opacity: 1, x: 0 } }} className="flex items-center gap-1 sm:gap-2"><span className="grid h-[15px] w-[15px] shrink-0 place-items-center rounded-full bg-[#f7cf20] sm:h-[24px] sm:w-[24px]"><Check className="h-2.5 w-2.5 text-[#032360] sm:h-3.5 sm:w-3.5" strokeWidth={3.5} /></span>{t}</motion.li>
+            <motion.ul initial="h" animate="s" variants={{ s: { transition: { staggerChildren: 0.1, delayChildren: 0.3 } } }} className="mt-3 grid gap-1.5 text-[14.5px] font-medium min-[380px]:text-[15.5px] sm:mt-5 sm:gap-2.5 sm:text-[18px] lg:gap-2 lg:text-[16px] xl:text-[18px]">
+              {["Grab your customers' attention", "Keep your production moving", "Get more value from your packaging budget"].map((t) => (
+                <motion.li key={t} variants={{ h: { opacity: 0, x: -12 }, s: { opacity: 1, x: 0 } }} className="flex items-center gap-2 sm:gap-2.5"><span className="grid h-[18px] w-[18px] shrink-0 place-items-center rounded-full bg-[#f7cf20] sm:h-[24px] sm:w-[24px]"><Check className="h-2.5 w-2.5 text-[#032360] sm:h-3.5 sm:w-3.5" strokeWidth={3.5} /></span>{t}</motion.li>
               ))}
             </motion.ul>
-            <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.55 }} className="mt-3.5 flex flex-col items-start gap-2.5 sm:mt-7 sm:gap-3">
+            <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.55 }} className="mt-3.5 flex flex-col items-start gap-2.5 sm:mt-6 sm:gap-2.5">
               <span className="sm:hidden"><Btn href="/quote" size="sm">Get my packaging quote</Btn></span><span className="hidden sm:inline"><Btn href="/quote" size="lg">Get my packaging quote</Btn></span>
               <a href={waUrl("Hello VBrand, I'd like to talk to a packaging expert.")} target="_blank" rel="noreferrer" className="group inline-flex h-[38px] items-center gap-2 whitespace-nowrap rounded-[11px] bg-white px-4 text-[15px] font-semibold text-[#0b1d45] transition duration-200 hover:-translate-y-0.5 hover:bg-[#eef3ff] sm:h-[52px] sm:px-7 sm:text-[18px]"><WaIcon className="h-5 w-5 text-[#0b9a4a] sm:h-6 sm:w-6" /> Talk to a packaging expert</a>
             </motion.div>

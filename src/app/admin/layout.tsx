@@ -37,7 +37,7 @@ const NAV: { href: string; label: string; icon: LucideIcon }[] = [
   { href: "/admin/settings", label: "Settings", icon: Gear },
 ];
 const MORE: typeof NAV = [
-  { href: "/admin/whatsapp", label: "WhatsApp messages", icon: MessageCircle },
+  { href: "/admin/whatsapp", label: "WhatsApp & broadcast list", icon: MessageCircle },
   { href: "/admin/reviews", label: "Reviews", icon: Star },
   { href: "/admin/emails", label: "Email log", icon: Mail },
 ];

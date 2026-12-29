@@ -18,7 +18,7 @@ export default function RequestInfo({ order: o }: { order: Order }) {
     return () => { live = false; };
   }, [token]);
   if (!o.request) return null;
-  const many = o.request.items.length > 1, tail = ([["Needed by", o.due_date ? shortDate(dayOf(o.due_date)) : ""], ["Fulfilment", o.delivery_method === "pickup" ? "Self collection" : `Delivery to ${o.delivery_location}`], ["Quotation price", o.request.vat === "exclusive" ? "VAT exclusive" : "VAT inclusive"]] as [string, string][]).filter(([, v]) => v);
+  const many = o.request.items.length > 1, tail = ([["Other phone", o.request.phone || ""], ["Needed by", o.due_date ? shortDate(dayOf(o.due_date)) : ""], ["Fulfilment", o.delivery_method === "pickup" ? "Self collection" : `Delivery to ${o.delivery_location}`], ["Quotation price", o.request.vat === "exclusive" ? "VAT exclusive" : "VAT inclusive"]] as [string, string][]).filter(([, v]) => v);
   const rows = (l: [string, string][]) => <dl className="grid gap-x-5 text-[14.5px] sm:grid-cols-2">{l.map(([a, b]) => <div key={a} className="flex justify-between gap-3 border-b border-[#dfe7fa] py-1"><dt className="text-ink-2">{a}</dt><dd className="text-right font-semibold [overflow-wrap:anywhere]">{b}</dd></div>)}</dl>;
   return (
     <section aria-label="Website quote request" className="mt-2 rounded-lg bg-[#f1f5ff] p-3 ring-1 ring-[#c3cff0]">

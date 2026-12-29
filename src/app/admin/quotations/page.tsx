@@ -1,8 +1,9 @@
 "use client";
 import { Suspense, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import toast from "react-hot-toast";
-import { Ban, CalendarClock, CalendarDays, CalendarX, Check, ChevronDown, CircleCheck, CircleX, ClipboardList, Clock3, Copy, Download, Eye, Hourglass, Mail, MapPin, MessageCircle, Pencil, Plus, Printer, RefreshCw, Send, ShoppingCart, type LucideIcon } from "lucide-react";
+import { Ban, CalendarClock, CalendarDays, CalendarX, Check, ChevronDown, CircleCheck, CircleX, ClipboardList, Clock3, Copy, Download, Eye, Hourglass, Mail, Megaphone, MapPin, MessageCircle, Pencil, Plus, Printer, RefreshCw, Send, ShoppingCart, type LucideIcon } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { useAdmin } from "@/lib/adminStore";
 import { useApp } from "@/lib/store";
@@ -27,11 +28,11 @@ const LOOK: Record<QuoteKey, { label: string; icon: LucideIcon; chip: string }> 
   expired: { label: "Expired", icon: CalendarX, chip: "bg-[#6b7690] text-white" },
 };
 const Chip = ({ k, wide }: { k: QuoteKey; wide?: boolean }) => { const x = LOOK[k]; return <span className={`inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-2.5 py-1 text-[13.5px] font-semibold ${wide ? "" : "w-full min-w-[94px]"} ${x.chip}`}><x.icon className="h-4 w-4" />{x.label}</span>; };
-type TabKey = "all" | "draft" | "sent" | "await" | "accepted" | "declined" | "expired";
+type TabKey = "all" | "asked" | "draft" | "sent" | "await" | "accepted" | "declined" | "expired";
 const cash = (n: number) => Number(n || 0).toLocaleString("en-KE", { maximumFractionDigits: 2 });
 
 function Quotations() {
-  const router = useRouter(), want = useSearchParams().get("o");
+  const router = useRouter(), params = useSearchParams(), want = params.get("o"), part = params.get("show");
   const orders = useAdmin((s) => s.orders), products = useAdmin((s) => s.products), info = useAdmin((s) => s.info), upsert = useAdmin((s) => s.upsertOrder);
   const settings = useApp((s) => s.settings), cur = settings.currency;
   const [clients, setClients] = useState<Client[]>([]);
@@ -50,17 +51,20 @@ function Quotations() {
   const [busy, setBusy] = useState(false);
   useEffect(() => { loadClients().then(setClients).catch(() => {}); }, []);
 
+  // the dashboard cards open the list they count
+  useEffect(() => { if (part === "received" || part === "accepted") { setView("all"); setTab(part === "received" ? "asked" : "accepted"); } }, [part]);
   // the alert about a new website request opens that one
   useEffect(() => { const o = want && orders?.find((x) => x.id === want); if (o) { setForm({ from: o }); router.replace("/admin/quotations", { scroll: false }); } }, [want, orders]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const all = useMemo(() => (orders || []).filter(isQuote).map((o) => ({ o, k: quoteState(o) })), [orders]);
   const worth = (l: { o: Order }[]) => l.reduce((a, x) => a + Number(x.o.total || 0), 0);
   const inTab = (k: QuoteKey, t: TabKey) => t === "all" || (t === "await" ? k === "pending" : t === "sent" ? k === "sent" : t === "accepted" ? k === "accepted" || k === "converted" : k === t);
-  const n = (t: TabKey) => all.filter((x) => inTab(x.k, t)).length, v = (x: number) => (orders ? num(x) : "…"), pct = (x: number) => `(${all.length ? Math.round((x / all.length) * 100) : 0}%)`;
+  const inList = (x: (typeof all)[number], t: TabKey) => (t === "asked" ? !!x.o.request || !!x.o.user_id : inTab(x.k, t));
+  const n = (t: TabKey) => all.filter((x) => inList(x, t)).length, v = (x: number) => (orders ? num(x) : "…"), pct = (x: number) => `(${all.length ? Math.round((x / all.length) * 100) : 0}%)`;
   const waiting = all.filter((x) => ["draft", "sent", "pending", "accepted"].includes(x.k)).length, made = all.filter((x) => x.k === "converted").length;
   const soon = all.filter((x) => ["sent", "pending"].includes(x.k) && x.o.valid_until && daysLeft(dayOf(x.o.valid_until)) <= 3).length;
   const t = q.trim().toLowerCase();
-  const list = all.filter(({ o, k }) => inTab(k, tab) && (!f.cust || (o.business_name || o.customer_name) === f.cust) && (!f.stage || k === f.stage) && (!f.from || o.created_at.slice(0, 10) >= f.from) && (!f.to || o.created_at.slice(0, 10) <= f.to)
+  const list = all.filter(({ o, k }) => inList({ o, k }, tab) && (!f.cust || (o.business_name || o.customer_name) === f.cust) && (!f.stage || k === f.stage) && (!f.from || o.created_at.slice(0, 10) >= f.from) && (!f.to || o.created_at.slice(0, 10) <= f.to)
     && (!t || [qtNo(o), o.order_no, o.customer_name, o.business_name, o.customer_phone, ...itemsOf(o).map((i) => i.name)].some((x) => x?.toLowerCase().includes(t))));
   useEffect(() => { setPage(1); }, [q, tab, f]);
   const pages = Math.max(1, Math.ceil(list.length / PER)), now = Math.min(page, pages), a0 = (now - 1) * PER, rows = list.slice(a0, a0 + PER);
@@ -145,6 +149,7 @@ function Quotations() {
       ]} />
       <div role="tablist" className="no-scrollbar flex overflow-x-auto rounded-xl bg-white ring-1 ring-line lg:justify-between">
         <Tab on={tab === "all"} icon={Bars} onClick={() => setTab("all")}>All Quotations ({v(all.length)})</Tab>
+        <Tab on={tab === "asked"} icon={Letter} onClick={() => setTab("asked")}>Received ({v(n("asked"))})</Tab>
         <Tab on={tab === "draft"} icon={Pencil} onClick={() => setTab("draft")}>Drafts ({v(n("draft"))})</Tab>
         <Tab on={tab === "sent"} icon={Send} onClick={() => setTab("sent")}>Sent ({v(n("sent"))})</Tab>
         <Tab on={tab === "await"} icon={Clock3} onClick={() => setTab("await")}>Awaiting Response ({v(n("await"))})</Tab>
@@ -157,6 +162,7 @@ function Quotations() {
         <button className="btn btn-out" disabled={!s || busy || ["converted", "declined"].includes(shown!.k)} onClick={() => s && convert(s)}><ShoppingCart className="h-4 w-4" /> Convert to Order</button>
         <button className="btn btn-out" disabled={!s} onClick={() => s && setForm({ from: s, copy: true })}><Copy className="h-4 w-4" /> Duplicate</button>
         <button className="btn btn-out" disabled={!list.length} onClick={doExport}><Download className="h-4 w-4" /> Export</button>
+        <Link className="btn btn-out" href="/admin/whatsapp"><Megaphone className="h-4 w-4" /> Broadcast List</Link>
         <span className="hidden flex-1 lg:block" />
         <select className={`${ctl} lg:!w-[150px]`} aria-label="All Customers" value={f.cust} onChange={(e) => setF({ ...f, cust: e.target.value })}><option value="">All Customers</option>{custs.map((c) => <option key={c}>{c}</option>)}</select>
         <select className={`${ctl} lg:!w-[128px]`} aria-label="All Status" value={f.stage} onChange={(e) => setF({ ...f, stage: e.target.value })}><option value="">All Status</option>{(Object.keys(LOOK) as QuoteKey[]).map((k) => <option key={k} value={k}>{LOOK[k].label}</option>)}</select>

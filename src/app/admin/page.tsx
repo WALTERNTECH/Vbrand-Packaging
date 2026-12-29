@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
-import { AlertTriangle, ArrowRight, Box, Check, Eye, Flame, Info, Layers, LayoutGrid, List, Package, Pencil, Settings, ShoppingBag, Sticker, Tag, Cylinder } from "lucide-react";
+import { AlertTriangle, ArrowRight, Box, Check, CircleCheck, Eye, Flame, Info, Layers, LayoutGrid, List, Package, Pencil, Settings, ShoppingBag, Sticker, Tag, Cylinder } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { useAdmin, useCanProducts, useSeesPoints } from "@/lib/adminStore";
 import { useApp } from "@/lib/store";
@@ -11,7 +11,7 @@ import { isOrder, isQuote, quoteState, daysLeft, dueOf, dueText, isOpen, POINTS,
 import { loadClients, type Client } from "@/lib/clients";
 import type { SecureSettings } from "@/lib/types";
 import { Act, NavyTable, PageHead, Stats, TD, Thumb, TopSearch, toPrice } from "@/components/admin/ui";
-import { Bars, Bolt, Cart, Doc, Lorry, People, Person, Pie, Plant } from "@/components/admin/icons";
+import { Bars, Bolt, Cart, Doc, Letter, Lorry, People, Person, Pie, Plant } from "@/components/admin/icons";
 import OrderDrawer from "@/components/admin/OrderDrawer";
 
 const PANEL = "rounded-xl bg-white p-3 ring-1 ring-line shadow-[0_8px_24px_-18px_rgba(1,32,86,.45)]";
@@ -52,6 +52,8 @@ export default function Dashboard() {
   const settings = useApp((s) => s.settings), profile = useApp((s) => s.profile);
   const [clients, setClients] = useState<Client[] | null>(null);
   const [stock, setStock] = useState<{ name: string; quantity: number; reorder_at: number }[]>([]);
+  // asked for on the website; and every quotation a customer said yes to
+  const allQuotes = (orders || []).filter(isQuote), asked = allQuotes.filter((o) => !!o.request || !!o.user_id), took = allQuotes.filter((o) => ["accepted", "converted"].includes(quoteState(o)));
   const sees = useSeesPoints(), can = useCanProducts();
   const [secure, setSecure] = useState<SecureSettings | null>(null);
   const [open, setOpen] = useState<string | null>(null);
@@ -119,7 +121,9 @@ export default function Dashboard() {
         <div className="relative" onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setQ(""); }}><TopSearch value={q} onChange={setQ} placeholder="Search customers, orders, products…" />
           {found && <div className="absolute inset-x-0 z-50 mt-1.5 max-h-[60vh] overflow-y-auto rounded-xl bg-white shadow-[0_18px_40px_-12px_rgba(1,32,86,.55)] ring-1 ring-line">{found.length ? found.map((r) => <button key={r.k} onClick={() => { setQ(""); r.go(); }} className="flex w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-mist"><r.i className="h-5 w-5 shrink-0 text-[#1560e0]" /><span className="min-w-0"><b className="block truncate text-[14.5px]">{r.t}</b><span className="block truncate text-[13px] text-ink-3">{r.d}</span></span></button>) : <p className="px-4 py-4 text-[14px] text-ink-3">Nothing found.</p>}</div>}</div>} />
 
-      <Stats flip items={[
+      <Stats flip cols="xl:grid-cols-7 [&_svg]:xl:!h-9 [&_svg]:xl:!w-9 xl:[&>*]:!gap-2 xl:[&>*]:!px-2" items={[
+        { icon: Letter, label: "Quotations Received", value: v(orders, asked.length), trend: trend(asked.map((o) => o.created_at)), href: "/admin/quotations?show=received" },
+        { icon: CircleCheck, color: "text-[#0c8a1c]", label: "Quotations Accepted", value: v(orders, took.length), trend: trend(took.map((o) => o.created_at)), href: "/admin/quotations?show=accepted" },
         { icon: People, label: "Total Customers", value: v(clients, clients?.length || 0), trend: trend((clients || []).map((c) => c.created_at)), href: "/admin/customers" },
         { icon: Box, label: "Total Products", value: v(products, products?.length || 0), trend: trend((products || []).map((p) => p.created_at)), href: "/admin/products" },
         { icon: Cart, label: "Active Orders", value: v(orders, live.length), trend: trend(d.all.map((o) => o.created_at)), href: "/admin/orders" },
