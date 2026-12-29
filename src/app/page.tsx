@@ -3,15 +3,23 @@ import Link from "next/link";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { animate, motion, useInView, useScroll, useTransform } from "framer-motion";
-import { ArrowRight, Cake, Check, Coffee, Cylinder, Factory, PaintRoller, Pause, Play, Printer, ShoppingCart, Sprout, Star } from "lucide-react";
+import { ArrowRight, Cake, Coffee, Cylinder, Factory, PaintRoller, Pause, Play, Printer, ShoppingCart, Sprout, Star } from "lucide-react";
 import { Btn, ContactBand, SiteFooter, SiteHeader, WaIcon, waUrl } from "@/components/site/SiteChrome";
+import StandOut from "@/components/site/StandOut";
+import { Gear } from "@/components/admin/icons";
 import ReviewsSection, { RatingBubble, ReviewModal } from "@/components/site/Reviews";
 import { EffectCard, useEffects } from "@/components/site/Effect";
 import { LANDING_PRODUCTS, PROCESS, type LandingItem } from "@/lib/landing";
 
 const PRINTING = [{ name: ["Screen", "Printing"], icon: PaintRoller }, { name: ["Flexographic", "Printing"], icon: Cylinder }, { name: ["Digital", "Printing"], icon: Printer }];
 const INDUSTRIES = [{ name: ["Bakeries"], icon: Cake }, { name: ["Food &", "Beverages"], icon: Coffee }, { name: ["Retail"], icon: ShoppingCart }, { name: ["Manufacturing"], icon: Factory }, { name: ["Agriculture"], icon: Sprout }];
-const STATS = [{ n: 11, s: "+", label: "Years of excellence" }, { n: 8, s: "", label: "Product lines" }, { n: 3, s: "", label: "Printing technologies" }, { n: 5, s: "", label: "Industries served" }];
+const STATS = [{ n: 11, s: "+", label: "Years of experience" }, { n: 8, s: "", label: "Product lines" }, { n: 3, s: "", label: "Printing technologies" }, { n: 5, s: "", label: "Industries served" }];
+
+const Target = ({ className }: { className: string }) => <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" aria-hidden><path d="M17.700 9.300A8.300 8.300 0 1 1 14.700 6.300" strokeWidth={2.500} /><path d="M13.600 11.500A4 4 0 1 1 12.500 10.400" strokeWidth={2.200} /><path d="M10 14 18.500 5.500" strokeWidth={2} strokeLinecap="round" /><path d="M17 7V3.800L19.900 1v3.100H23L20.200 7z" fill="currentColor" stroke="none" /></svg>;
+const pile = (x: number, y: number, n: number) => Array.from({ length: n }, (_, i) => `M${x} ${y + 3.300 + i * 3.300}c0 1.350 2.350 2.300 5.300 2.300s5.300-.95 5.300-2.300v2.100c0 1.350-2.350 2.300-5.300 2.300s-5.300-.95-5.300-2.300z`).join("") + `M${x} ${y + 1.300}a5.300 2.200 0 1 0 10.600 0a5.300 2.200 0 1 0-10.600 0v1.100c0 1.350 2.350 2.300 5.300 2.300s5.300-.95 5.300-2.300v-1.100z`;
+const CoinPiles = ({ className }: { className: string }) => <svg viewBox="0 0 24 24" className={className} fill="currentColor" aria-hidden><path d={pile(12.800, 3, 4)} /><path d={pile(0.600, 6.600, 3)} /></svg>;
+const POINTS = [{ icon: Target, text: ["Grab your", "customers’ attention"] }, { icon: Gear, text: ["Keep your", "production moving"] }, { icon: CoinPiles, text: ["Get more value", "from your", "packaging budget"] }];
+const PILL = "group inline-flex h-[46px] items-center justify-center gap-3 whitespace-nowrap rounded-full px-5 text-[16.5px] font-semibold transition duration-200 hover:-translate-y-0.5 active:translate-y-0 sm:h-[56px] sm:text-[20px] lg:h-[42px] lg:text-[16px] xl:h-[44px] xl:text-[17.5px] 2xl:h-[48px]";
 
 const up = { initial: { opacity: 0, y: 22 }, whileInView: { opacity: 1, y: 0 }, viewport: { once: true, margin: "-60px" }, transition: { duration: 0.55, ease: [0.2, 0.8, 0.2, 1] } } as const;
 
@@ -112,30 +120,29 @@ function Home() {
       <SiteHeader />
 
       {/* Hero */}
-      <section ref={hero} className="relative overflow-hidden bg-[#032360]">
+      <section ref={hero} className="relative overflow-hidden bg-[#00235d] lg:bg-[radial-gradient(45%_75%_at_20%_38%,#014f9f,#01387e_50%,#00235d)]">
         <svg className="absolute left-0 top-0 z-[1] hidden h-[42px] w-[330px] lg:block" viewBox="0 0 330 42" preserveAspectRatio="none" aria-hidden><path d="M0 0h330c-40 0-70 30-170 36C90 40 40 42 0 42z" fill="#fff" /></svg>
-        <div className="relative mx-auto max-w-[1536px] lg:h-[400px] xl:h-[430px] 2xl:h-[460px]">
+        <div className="relative mx-auto max-w-[1536px] lg:h-[418px] xl:h-[452px] 2xl:h-[496px]">
           <motion.div style={{ y: imgY, scale: imgScale }} initial={{ opacity: 0, scale: 1.04 }} animate={{ opacity: 1 }} transition={{ duration: 0.9 }}
             className="overflow-hidden max-lg:aspect-[2.2/1] lg:absolute lg:inset-y-0 lg:right-0 lg:w-[61%] lg:[mask-image:linear-gradient(90deg,transparent,#000_4%)] min-[1600px]:[mask-image:linear-gradient(90deg,transparent,#000_4%,#000_96%,transparent)]">
             <div className="relative h-full w-full">
-              <img src="/media/mock/hero-full-range.webp" srcSet="/media/mock/hero-full-range-m.webp 960w, /media/mock/hero-full-range.webp 1920w" sizes="(min-width:1024px) 61vw, 100vw" fetchPriority="high" alt="The VBrand range: polysacks, garbage bags, shrink sleeves, bread bags, laminates, labels, boxes, tags and freezer bags" className="absolute inset-0 h-full w-full object-cover object-[50%_60%]" />
+              <img src="/media/mock/hero-full-range.webp" srcSet="/media/mock/hero-full-range-m.webp 960w, /media/mock/hero-full-range.webp 1920w" sizes="(min-width:1024px) 61vw, 100vw" fetchPriority="high" alt="The VBrand range: polysacks, garbage bags, shrink sleeves, bread bags, laminates, labels, boxes, tags and freezer bags" className="absolute inset-0 h-full w-full object-cover object-[42%_60%]" />
               <div aria-hidden className="hero-air pointer-events-none absolute inset-0 overflow-hidden">{[0, 1, 2, 3, 4, 5, 6, 7].map((k) => <span key={k} />)}</div>
               <div aria-hidden className="hero-sheen pointer-events-none absolute inset-0" />
             </div>
           </motion.div>
-          <div className="relative z-[2] bg-[#032360] px-4 pb-4 pt-3.5 text-white sm:pb-8 sm:pt-7 lg:absolute lg:inset-y-0 lg:left-0 lg:flex lg:w-[46%] lg:flex-col lg:justify-center lg:bg-transparent lg:px-10 lg:pb-0 lg:pt-6">
-            <h1 className="text-[27px] font-bold leading-[1.08] tracking-[-0.01em] min-[400px]:text-[30px] sm:text-[50px] lg:whitespace-nowrap lg:text-[34px] xl:text-[44px] min-[1366px]:text-[48px] min-[1536px]:text-[52px]">
-              <motion.span initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6 }} className="block">Your product deserves</motion.span>
-              <motion.span initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, delay: 0.12 }} className="block text-[#fec300]">to stand out</motion.span>
-            </h1>
-            <motion.ul initial="h" animate="s" variants={{ s: { transition: { staggerChildren: 0.1, delayChildren: 0.3 } } }} className="mt-3 grid gap-1.5 text-[14.5px] font-medium min-[380px]:text-[15.5px] sm:mt-5 sm:gap-2.5 sm:text-[18px] lg:gap-2 lg:text-[16px] xl:text-[18px]">
-              {["Grab your customers' attention", "Keep your production moving", "Get more value from your packaging budget"].map((t) => (
-                <motion.li key={t} variants={{ h: { opacity: 0, x: -12 }, s: { opacity: 1, x: 0 } }} className="flex items-center gap-2 sm:gap-2.5"><span className="grid h-[18px] w-[18px] shrink-0 place-items-center rounded-full bg-[#f7cf20] sm:h-[24px] sm:w-[24px]"><Check className="h-2.5 w-2.5 text-[#032360] sm:h-3.5 sm:w-3.5" strokeWidth={3.5} /></span>{t}</motion.li>
+          <div className="relative z-[2] flex flex-col items-center px-3 pb-5 pt-3 text-white max-lg:bg-[radial-gradient(75%_60%_at_50%_30%,#014f9f,#01387e_55%,#00235d)] sm:pb-9 sm:pt-6 lg:absolute lg:inset-y-0 lg:left-0 lg:w-[39.5%] lg:justify-center lg:pb-0 lg:pl-6 lg:pr-0 lg:pt-5 2xl:pl-10">
+            <h1 className="w-[74%] max-w-[470px] lg:w-[88%] lg:max-w-[285px] xl:max-w-[345px] 2xl:max-w-[385px]"><StandOut className="w-full" /></h1>
+            <motion.ul initial="h" animate="s" variants={{ s: { transition: { staggerChildren: 0.1, delayChildren: 0.45 } } }} className="mt-3 grid w-full max-w-[560px] grid-cols-[1.14fr_1fr_1fr] divide-x divide-white/35 sm:mt-5 lg:mt-2.5">
+              {POINTS.map(({ icon: I, text }) => (
+                <motion.li key={text[0]} variants={{ h: { opacity: 0, y: 10 }, s: { opacity: 1, y: 0 } }} className="flex flex-col items-center px-1 text-center text-[10.6px] font-semibold leading-[1.25] min-[350px]:text-[12px] min-[400px]:text-[13.2px] sm:text-[17px] lg:text-[12.5px] xl:text-[14px] 2xl:text-[15.5px]">
+                  <I className="mb-1.5 h-7 w-7 text-[#fec300] sm:h-10 sm:w-10 lg:h-8 lg:w-8 2xl:h-9 2xl:w-9" />{text.map((t, i) => <span key={t} className={`block whitespace-nowrap ${text.length === 3 && i === 1 ? "font-normal" : ""}`}>{t}{" "}</span>)}
+                </motion.li>
               ))}
             </motion.ul>
-            <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.55 }} className="mt-3.5 flex flex-col items-start gap-2.5 sm:mt-6 sm:gap-2.5">
-              <span className="sm:hidden"><Btn href="/quote" size="sm">Get my packaging quote</Btn></span><span className="hidden sm:inline"><Btn href="/quote" size="lg">Get my packaging quote</Btn></span>
-              <a href={waUrl("Hello VBrand, I'd like to talk to a packaging expert.")} target="_blank" rel="noreferrer" className="group inline-flex h-[38px] items-center gap-2 whitespace-nowrap rounded-[11px] px-4 text-[15px] font-semibold text-[#fec300] ring-2 ring-inset ring-[#fec300] transition duration-200 hover:-translate-y-0.5 hover:bg-[#fec300] hover:text-[#0b1d45] sm:h-[52px] sm:px-7 sm:text-[18px]"><WaIcon className="h-5 w-5 sm:h-6 sm:w-6" /> Talk to a packaging expert</a>
+            <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.6 }} className="mt-4 grid w-[72%] min-w-[262px] max-w-[400px] gap-2.5 sm:mt-6 lg:mt-3.5 lg:max-w-[275px] lg:gap-2 xl:max-w-[325px]">
+              <Link href="/quote" className={`${PILL} bg-[#fec300] text-[#0b1d45] hover:bg-[#ffcf2e] hover:shadow-[0_14px_28px_-12px_rgba(254,195,0,.9)]`}>Get my packaging quote <ArrowRight className="h-5 w-5 transition-transform group-hover:translate-x-1 sm:h-6 sm:w-6" strokeWidth={2.6} /></Link>
+              <a href={waUrl("Hello VBrand, I'd like to talk to a packaging expert.")} target="_blank" rel="noreferrer" className={`${PILL} text-[#fec300] ring-2 ring-inset ring-[#fec300] hover:bg-[#fec300] hover:text-[#0b1d45]`}><WaIcon className="h-6 w-6 sm:h-7 sm:w-7" /> Talk to a packaging expert</a>
             </motion.div>
           </div>
         </div>

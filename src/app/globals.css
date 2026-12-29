@@ -319,3 +319,12 @@ html.vb-dark body { background: #f3f6fd; }
   .inv-print .inv-page { width: 100vw; height: auto; break-inside: avoid; break-after: page; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
   .inv-print .inv-page:last-child { break-after: auto; }
 }
+
+/* Home page headline: the parts arrive one after the other, then the light on the frame keeps breathing. */
+.stand-out .so-a,.stand-out .so-b,.stand-out .so-c,.stand-out .so-d{animation:so-in .6s cubic-bezier(.2,.9,.25,1.15) both}
+.stand-out .so-a{--so-x:-60px}.stand-out .so-b{--so-x:60px;animation-delay:.1s}.stand-out .so-c{--so-x:0;--so-s:.94;animation-delay:.2s;transform-box:fill-box;transform-origin:50% 60%}
+.stand-out .so-d{--so-x:0;animation-delay:.42s}
+@keyframes so-in{from{opacity:0;transform:translateX(var(--so-x)) scale(var(--so-s,1))}to{opacity:1;transform:none}}
+.stand-out ellipse{animation:so-glow 3.2s ease-in-out 1s infinite alternate}
+@keyframes so-glow{from{opacity:.55}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){.stand-out *{animation:none!important}}
