@@ -1,4 +1,5 @@
 "use client";
+import RequestInfo from "@/components/admin/RequestInfo";
 import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
@@ -155,7 +156,8 @@ export default function OrderDrawer({ orderId, onClose }: { orderId: string | nu
             <div><dt className="text-ink-3">Total</dt><dd className="text-base font-extrabold tabular">{money(o.total, settings.currency)}</dd></div>
             <div><dt className="text-ink-3">Paid</dt><dd className="text-base font-extrabold tabular text-ok">{money(o.amount_paid, settings.currency)}</dd></div>
           </dl>
-          {(o.brief || o.notes) && (
+          <RequestInfo order={o} />
+          {!o.request && (o.brief || o.notes) && (
             <div className="whitespace-pre-line rounded-2xl bg-gold/10 p-4 text-sm"><div className="mb-1 font-bold">From the customer</div>{[o.brief, o.notes].filter(Boolean).join("\n\n")}</div>
           )}
 

@@ -1,6 +1,6 @@
 "use client";
-import { useEffect, useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
+import { Suspense, useEffect, useMemo, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import toast from "react-hot-toast";
 import { Ban, CalendarClock, CalendarDays, CalendarX, Check, ChevronDown, CircleCheck, CircleX, ClipboardList, Clock3, Copy, Download, Eye, Hourglass, Mail, MapPin, MessageCircle, Pencil, Plus, Printer, RefreshCw, Send, ShoppingCart, type LucideIcon } from "lucide-react";
 import { supabase } from "@/lib/supabase";
@@ -30,8 +30,8 @@ const Chip = ({ k, wide }: { k: QuoteKey; wide?: boolean }) => { const x = LOOK[
 type TabKey = "all" | "draft" | "sent" | "await" | "accepted" | "declined" | "expired";
 const cash = (n: number) => Number(n || 0).toLocaleString("en-KE", { maximumFractionDigits: 2 });
 
-export default function Quotations() {
-  const router = useRouter();
+function Quotations() {
+  const router = useRouter(), want = useSearchParams().get("o");
   const orders = useAdmin((s) => s.orders), products = useAdmin((s) => s.products), info = useAdmin((s) => s.info), upsert = useAdmin((s) => s.upsertOrder);
   const settings = useApp((s) => s.settings), cur = settings.currency;
   const [clients, setClients] = useState<Client[]>([]);
@@ -49,6 +49,9 @@ export default function Quotations() {
   const [phone, setPhone] = useState(false);
   const [busy, setBusy] = useState(false);
   useEffect(() => { loadClients().then(setClients).catch(() => {}); }, []);
+
+  // the alert about a new website request opens that one
+  useEffect(() => { const o = want && orders?.find((x) => x.id === want); if (o) { setForm({ from: o }); router.replace("/admin/quotations", { scroll: false }); } }, [want, orders]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const all = useMemo(() => (orders || []).filter(isQuote).map((o) => ({ o, k: quoteState(o) })), [orders]);
   const worth = (l: { o: Order }[]) => l.reduce((a, x) => a + Number(x.o.total || 0), 0);
@@ -187,3 +190,5 @@ export default function Quotations() {
     </div>
   );
 }
+
+export default function QuotationsPage() { return <Suspense><Quotations /></Suspense>; }

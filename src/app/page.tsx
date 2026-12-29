@@ -4,7 +4,7 @@ import { Suspense, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { animate, motion, useInView, useScroll, useTransform } from "framer-motion";
 import { ArrowRight, Cake, Check, Coffee, Cylinder, Factory, PaintRoller, Pause, Play, Printer, ShoppingCart, Sprout, Star } from "lucide-react";
-import { Btn, ContactBand, SiteFooter, SiteHeader } from "@/components/site/SiteChrome";
+import { Btn, ContactBand, SiteFooter, SiteHeader, WaIcon, waUrl } from "@/components/site/SiteChrome";
 import ReviewsSection, { RatingBubble, ReviewModal } from "@/components/site/Reviews";
 import { LANDING_PRODUCTS, PROCESS, type LandingItem } from "@/lib/landing";
 
@@ -116,17 +116,18 @@ function Home() {
             </div>
           </motion.div>
           <div className="relative z-[2] bg-[#032360] px-4 pb-4 pt-3.5 text-white sm:pb-8 sm:pt-7 lg:absolute lg:inset-y-0 lg:left-0 lg:flex lg:w-[46%] lg:flex-col lg:justify-center lg:bg-transparent lg:px-10 lg:pb-0 lg:pt-6">
-            <h1 className="text-[27px] font-bold leading-[1.08] tracking-[-0.01em] min-[400px]:text-[30px] sm:text-[50px] lg:text-[40px] lg:whitespace-nowrap xl:text-[48px] 2xl:text-[52px]">
-              <motion.span initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6 }} className="block">Packaging that makes</motion.span>
-              <motion.span initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, delay: 0.12 }} className="block text-[#fec300]">lasting impressions</motion.span>
+            <h1 className="text-[27px] font-bold leading-[1.08] tracking-[-0.01em] min-[400px]:text-[30px] sm:text-[50px] lg:whitespace-nowrap lg:text-[34px] xl:text-[44px] min-[1366px]:text-[48px] min-[1536px]:text-[52px]">
+              <motion.span initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6 }} className="block">Your product deserves</motion.span>
+              <motion.span initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, delay: 0.12 }} className="block text-[#fec300]">to stand out</motion.span>
             </h1>
             <motion.ul initial="h" animate="s" variants={{ s: { transition: { staggerChildren: 0.1, delayChildren: 0.3 } } }} className="mt-3 flex justify-between gap-x-1.5 whitespace-nowrap text-[11px] font-medium min-[380px]:text-[12px] sm:mt-6 sm:flex-wrap sm:justify-start sm:gap-x-7 sm:gap-y-3 sm:text-[18px]">
               {["Superior Quality", "Fast Turnaround", "Competitive Prices"].map((t) => (
                 <motion.li key={t} variants={{ h: { opacity: 0, x: -12 }, s: { opacity: 1, x: 0 } }} className="flex items-center gap-1 sm:gap-2"><span className="grid h-[15px] w-[15px] shrink-0 place-items-center rounded-full bg-[#f7cf20] sm:h-[24px] sm:w-[24px]"><Check className="h-2.5 w-2.5 text-[#032360] sm:h-3.5 sm:w-3.5" strokeWidth={3.5} /></span>{t}</motion.li>
               ))}
             </motion.ul>
-            <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.55 }} className="mt-3.5 sm:mt-8">
-              <span className="sm:hidden"><Btn href="/#contact" size="sm">Get a Quote Today</Btn></span><span className="hidden sm:inline"><Btn href="/#contact" size="lg">Get a Quote Today</Btn></span>
+            <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.55 }} className="mt-3.5 flex flex-col items-start gap-2.5 sm:mt-7 sm:gap-3">
+              <span className="sm:hidden"><Btn href="/quote" size="sm">Get my packaging quote</Btn></span><span className="hidden sm:inline"><Btn href="/quote" size="lg">Get my packaging quote</Btn></span>
+              <a href={waUrl("Hello VBrand, I'd like to talk to a packaging expert.")} target="_blank" rel="noreferrer" className="group inline-flex h-[38px] items-center gap-2 whitespace-nowrap rounded-[11px] bg-white px-4 text-[15px] font-semibold text-[#0b1d45] transition duration-200 hover:-translate-y-0.5 hover:bg-[#eef3ff] sm:h-[52px] sm:px-7 sm:text-[18px]"><WaIcon className="h-5 w-5 text-[#0b9a4a] sm:h-6 sm:w-6" /> Talk to a packaging expert</a>
             </motion.div>
           </div>
         </div>

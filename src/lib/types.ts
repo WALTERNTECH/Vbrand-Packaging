@@ -185,6 +185,8 @@ export type Order = {
   share_token?: string | null;
   /** What a quotation from the quotation maker says: its date, reference, terms and notes. */
   qt_opts?: { date?: string; ref?: string | null; terms?: string | null; notes?: string | null; bank?: boolean; share?: boolean } | null;
+  /** Sent with the website's quote form: each product with its label and answer pairs. */
+  request?: { items: { name: string; rows: [string, string][] }[]; vat: "inclusive" | "exclusive" } | null;
   /** Set only while it is being drawn as a quotation. Never saved. */
   doc?: "quote" | null;
   created_at: string;

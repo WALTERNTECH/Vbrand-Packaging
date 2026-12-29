@@ -16,6 +16,7 @@ import { Doc, Gear, Person } from "@/components/admin/icons";
 import { Info, Numbering } from "@/components/admin/SettingsHome";
 import ClientEditor from "@/components/admin/ClientEditor";
 import InvoiceSetup from "@/components/admin/InvoiceSetup";
+import RequestInfo from "@/components/admin/RequestInfo";
 import InvoicePaper from "@/components/InvoicePaper";
 
 /* The invoice maker, from the client's picture (26 Dec 2026): list, form and live preview side by side.
@@ -37,7 +38,7 @@ const blankQ = (): Form => { const b = blank(); return { ...b, inv_due: plus(b.i
 function readQ(o: Order, copy = false): Form {
   const made = !!o.qt_opts, waiting = !made && !o.quote_sent_at && !Number(o.unit_price), b = blankQ(), day = copy || waiting ? b.inv_date : isoDay(qtDate(o)), vat = Number(o.vat) > 0 ? vatOf(o) : vatNow();
   // a request from the website has no prices yet, so it starts with the usual VAT
-  const lines = s1(o).map((l) => (waiting ? { ...l, vat: vatNow() } : l)), until = s0(o.valid_until);
+  const lines = s1(o).map((l) => (waiting ? { ...l, vat: o.request?.vat === "exclusive" ? 0 : vatNow() } : l)), until = s0(o.valid_until);
   return { ...b, id: copy ? "" : o.id, token: copy ? b.token : o.share_token || "", state: copy ? "" : o.quote_status === "draft" || waiting ? "draft" : "sent", client_id: s0(o.client_id), customer_name: s0(o.customer_name), business_name: s0(o.business_name), customer_phone: s0(o.customer_phone), customer_email: s0(o.customer_email), delivery_location: s0(o.delivery_location),
     inv_no: copy ? "" : qtNo(o), inv_date: day, inv_due: copy ? b.inv_due : until && until >= day ? until : waiting ? b.inv_due : until, inv_ref: copy ? "" : s0(o.qt_opts?.ref), inv_terms: made ? s0(o.qt_opts!.terms) : b.inv_terms, inv_notes: made ? s0(o.qt_opts!.notes) : b.inv_notes, bank: o.qt_opts?.bank !== false, share: o.qt_opts?.share !== false, rate: lines.find((l) => l.vat)?.vat ?? vat, lines };
 }
@@ -181,7 +182,7 @@ export default function InvoiceMaker({ stats, q, setQ, onSee, onPay, onStatement
           </div>
           <button type="button" className="btn btn-primary mt-2.5 w-full !min-h-[44px] !rounded-lg !bg-[#fec300] !bg-none !text-[17px] !font-bold" onClick={() => start(fresh())}><Plus className="h-5 w-5" strokeWidth={2.6} /> New {Word}</button>
           <ul className="mt-2.5 flex-1">
-            {!orders ? [0, 1, 2, 3].map((i) => <li key={i} className="skel mb-2 h-[60px] rounded-lg" />) : !rows.length ? <li className="px-3 py-10 text-center text-[14.5px] text-ink-3">{t || show ? "Nothing found." : `No ${word}s yet. Fill in the form to make the first one.`}</li> : rows.slice((at - 1) * PER, at * PER).map((o) => { const k = stateOf(o), [label, chip, I] = PILL[k], on = o.id === f.id; return (
+            {!orders ? [0, 1, 2, 3].map((i) => <li key={i} className="skel mb-2 h-[60px] rounded-lg" />) : !rows.length ? <li className="px-3 py-10 text-center text-[14.5px] text-ink-3">{t || show ? "Nothing found." : `No ${word}s yet. Fill in the form to make the first one.`}</li> : rows.slice((at - 1) * PER, at * PER).map((o) => { const k = stateOf(o), [label, chip, I] = Q && k === "draft" && o.request && !o.qt_opts ? ["New request", "bg-[#fec300] text-[#0b1d45]", null] as (typeof PILL)[StateKey] : PILL[k], on = o.id === f.id; return (
               <li key={o.id} className={`flex items-center border-b border-line ${on ? "rounded-lg bg-[#fff0c4]" : "hover:bg-mist/60"}`}>
                 <button type="button" aria-current={on || undefined} onClick={() => (on ? goForm() : start(look(o)))} className="flex min-w-0 flex-1 items-center gap-2 py-2 pl-1.5 text-left"><FileText className="h-[26px] w-[26px] shrink-0 text-[#012056]" strokeWidth={2.2} />
                   <span className="min-w-0 flex-1 leading-tight"><b className="block text-[15.5px]">{numOf(o)}</b><span className="line-clamp-2 text-[13.5px]" title={o.business_name || o.customer_name || ""}>{o.business_name || o.customer_name || "Customer"}</span></span>
@@ -223,7 +224,8 @@ export default function InvoiceMaker({ stats, q, setQ, onSee, onPay, onStatement
                 <td className="w-[70px] px-1">{vatPick(l, i)}</td><td className="w-[86px] px-1.5 text-right tabular">{whole(totalOf(l))}</td><td className="w-[74px] px-0.5">{tools(l, i)}</td></tr>))}</tbody>
           </table></div>
           <ul className="mt-2 space-y-2 sm:hidden">{!f.lines.length ? <li className="rounded-lg px-4 py-6 text-center text-[14.5px] text-ink-3 ring-1 ring-[#c3cff0]">No items yet. Press <b className="text-ink">Add Item</b>, or <b className="text-ink">Load from Order</b>.</li> : f.lines.map((l, i) => <li key={i} className="rounded-lg p-2.5 text-[14.5px] ring-1 ring-[#c3cff0]"><div className="flex items-start justify-between gap-2"><span className="min-w-0 leading-tight"><b className="font-semibold">{i + 1}. {l.name}</b>{(l.size || l.material) && <span className="block text-[13px] text-ink-2">{[l.material, l.size].filter(Boolean).join(", ")}</span>}</span>{tools(l, i)}</div><div className="mt-2 flex items-center justify-between gap-2"><span className="tabular">{num(Number(l.quantity) || 0)} × {Number(l.unit_price) ? whole(Number(l.unit_price)) : "no price"}</span>{vatPick(l, i, "!w-[78px]")}<b className="tabular">{whole(totalOf(l))}</b></div></li>)}</ul>
-          {Q && !!mine?.notes?.trim() && <p className="mt-2 rounded-lg bg-mist px-3 py-2 text-[14px]"><b>The customer wrote:</b> <span className="whitespace-pre-line">{mine.notes}</span></p>}
+          {Q && !!mine?.request && <RequestInfo order={mine} />}
+          {Q && !mine?.request && !!mine?.notes?.trim() && <p className="mt-2 rounded-lg bg-mist px-3 py-2 text-[14px]"><b>The customer wrote:</b> <span className="whitespace-pre-line">{mine.notes}</span></p>}
           {locked && !Q && <p className="mt-2 rounded-lg bg-[#fff8e3] px-3 py-2 text-[14px] ring-1 ring-[#f5cf7d]">{Number(mine!.amount_paid) > 0 ? <>{money(mine!.amount_paid, cur)} is already paid on this invoice, so the items and prices stay as they are.</> : "This one was made on the website, so the items and prices stay as they are."}</p>}
 
           <div className="mt-2.5 grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.12fr)]">

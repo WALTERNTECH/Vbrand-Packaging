@@ -37,7 +37,7 @@ export const MENU: { label: string; href?: string; items?: { label: string; href
   { label: "Home", href: "/" },
   { label: "About Us", items: [{ label: "Our Printing Capabilities", href: "/#capabilities" }, { label: "Industries We Serve", href: "/#industries" }, { label: "Reviews", href: "/#reviews" }, { label: "Contact Us", href: "/#contact" }] },
   { label: "Our Products", items: [{ label: "All Products", href: "/shop" }, ...LANDING_PRODUCTS.map((p) => ({ label: p.name, href: p.href, img: p.img }))] },
-  { label: "Our Services", items: [{ label: "Order & pay online", href: "/shop" }, { label: "Request a Quotation", href: "/#contact" }, { label: "Track My Order", href: "/orders" }, { label: "Our Process", href: "/#process" }] },
+  { label: "Our Services", items: [{ label: "Order & pay online", href: "/shop" }, { label: "Request a Quotation", href: "/quote" }, { label: "Track My Order", href: "/orders" }, { label: "Our Process", href: "/#process" }] },
   { label: "Industries", items: ["Bakeries", "Food & Beverages", "Retail", "Manufacturing", "Agriculture"].map((n) => ({ label: n, href: "/#industries" })) },
   { label: "Our Gallery", href: "/#process" },
   { label: "Contact Us", href: "/#contact" },

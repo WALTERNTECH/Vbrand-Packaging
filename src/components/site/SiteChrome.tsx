@@ -105,7 +105,7 @@ export function SiteHeader() {
           <div className="ml-auto flex items-center gap-2 xl:ml-0">
             {isAdmin && <Link href="/admin" className="hidden h-[44px] items-center gap-2 rounded-[11px] bg-[#e8eefe] px-3 text-[15px] font-semibold text-[#012056] lg:max-xl:flex 2xl:flex"><LayoutDashboard className="h-4 w-4" />Admin</Link>}
             <button onClick={account} className="hidden h-[44px] w-[44px] place-items-center rounded-[11px] bg-[#e8eefe] text-[#012056] transition hover:bg-[#d9e3fd] md:grid" aria-label={session ? "My account" : "Log in"}><UserRound className="h-5 w-5" /></button>
-            <span className="hidden md:block"><Btn href="/#contact">Request a Quotation</Btn></span>
+            <span className="hidden md:block"><Btn href="/quote">Request a Quotation</Btn></span>
             <button className="grid h-11 w-11 place-items-center rounded-[11px] text-[#0b1d45] transition hover:bg-[#e8eefe] xl:hidden" onClick={() => setDrawer(true)} aria-label="Open menu"><Menu className="h-7 w-7" /></button>
           </div>
         </div>
@@ -150,7 +150,7 @@ export function SiteHeader() {
                 {isAdmin && <Link href="/admin" className="flex items-center gap-2 px-2 py-3 text-[16px] font-medium text-[#1d4fc4]"><LayoutDashboard className="h-5 w-5" />Admin dashboard</Link>}
               </div>
               <div className="grid gap-2 border-t border-[#e6ecf8] p-4" style={{ paddingBottom: "calc(1rem + env(safe-area-inset-bottom))" }}>
-                <Link href="/#contact" onClick={() => setDrawer(false)} className="flex h-12 items-center justify-center gap-2 rounded-[12px] bg-[#fec300] font-semibold text-[#0b1d45]">Request a Quotation <ArrowRight className="h-4 w-4" /></Link>
+                <Link href="/quote" onClick={() => setDrawer(false)} className="flex h-12 items-center justify-center gap-2 rounded-[12px] bg-[#fec300] font-semibold text-[#0b1d45]">Request a Quotation <ArrowRight className="h-4 w-4" /></Link>
                 <a href={waUrl()} target="_blank" rel="noreferrer" className="flex h-12 items-center justify-center gap-2 rounded-[12px] bg-[#012056] font-semibold text-white"><WaIcon className="h-5 w-5" /> Chat on WhatsApp</a>
               </div>
             </motion.aside>
