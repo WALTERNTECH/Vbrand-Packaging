@@ -11,6 +11,8 @@ import { WaIcon, waUrl } from "@/components/site/SiteChrome";
 import { Spinner } from "@/components/ui";
 
 const MAX = 10 * 1024 * 1024, today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+/** A short way glides. A long way jumps, so nobody waits for the page to roll. */
+const goTo = (el: HTMLElement | null | undefined, block: ScrollLogicalPosition) => { if (el) el.scrollIntoView({ block, behavior: Math.abs(el.getBoundingClientRect().top) > window.innerHeight * 1.5 ? "instant" : "smooth" }); };
 const STEPS = ["You fill in and send the form", "You get your Quote Request Number", "Our team prepares your quotation", "We reply on WhatsApp within 4 working hours", "Approve it and we start your order"];
 
 function F({ id, label, need, err, children, className = "" }: { id: string; label: string; need?: boolean; err?: string; children: ReactNode; className?: string }) {
@@ -31,7 +33,7 @@ export default function QuotePage() {
   const it = items[at], cat = catOf(it), set = (p: Partial<Item>) => { setItems((l) => l.map((x, i) => (i === at ? { ...x, ...p } : x))); setErr((e) => { const n = { ...e }; Object.keys(p).forEach((k) => delete n[k]); if (p.cat) { delete n.type; delete n.other; } return n; }); };
   const me = (p: Partial<typeof who>) => { setWho({ ...who, ...p }); setErr((e) => { const n = { ...e }; Object.keys(p).forEach((k) => delete n[k]); return n; }); };
   const pick = (key: string) => { const c = CATEGORIES.find((x) => x.key === key); set({ cat: key, type: "", other: "", material: "", dims: ["", "", ""], thick: "", extra: {}, per: c?.units[0] || "Pieces" }); };
-  const show = (e: Record<string, string>) => { setErr(e); setTimeout(() => { const el = document.querySelector<HTMLElement>("[aria-invalid=true]"); el?.scrollIntoView({ block: "center", behavior: "smooth" }); el?.focus({ preventScroll: true }); }, 60); };
+  const show = (e: Record<string, string>) => { setErr(e); setTimeout(() => { const el = document.querySelector<HTMLElement>("[aria-invalid=true]"); goTo(el, "center"); el?.focus({ preventScroll: true }); }, 60); };
   const bad = (k: string) => ({ id: `q-${k}`, "aria-invalid": err[k] ? (true as const) : undefined, "aria-describedby": err[k] ? `q-${k}-e` : undefined });
   const box = (k: string) => `input !text-[16px] ${err[k] ? "!border-[#e4101c]" : ""}`;
 
@@ -46,7 +48,7 @@ export default function QuotePage() {
     if (ok.length) set({ files: [...it.files, ...ok] });
     if (file.current) file.current.value = "";
   }
-  const toItem = (i: number) => { setErr({}); setAt(i); setTimeout(() => formTop.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 60); };
+  const toItem = (i: number) => { setErr({}); setAt(i); setTimeout(() => goTo(formTop.current, "start"), 60); };
   function another() {
     const e = problems(it); if (Object.keys(e).length) return show(e);
     if (items.length >= 8) return toast.error("Up to 8 products in one request");
@@ -87,17 +89,7 @@ export default function QuotePage() {
       <div className="mx-auto grid max-w-[1320px] items-start gap-5 px-3 pt-5 sm:px-4 lg:grid-cols-[minmax(0,1fr)_360px] lg:px-8 xl:grid-cols-[minmax(0,1fr)_420px]">
         <form noValidate onSubmit={send} className={`${PANEL} min-w-0 p-4 sm:p-6`}>
           <input tabIndex={-1} autoComplete="off" aria-hidden name="website" value={who.website} onChange={(e) => me({ website: e.target.value })} className="absolute -left-[9999px] h-0 w-0 opacity-0" />
-          <Pill icon={<UserRound className="h-5 w-5" />}>1. Your Contact Details</Pill>
-          <div className="mt-4 grid gap-x-4 gap-y-3.5 sm:grid-cols-2">
-            <F id="q-name" label="Full Name" need err={err.name}><input {...bad("name")} className={box("name")} autoComplete="name" maxLength={80} placeholder="Enter your name" value={who.name} onChange={(e) => me({ name: e.target.value })} /></F>
-            <F id="q-business" label="Company / Business Name"><input id="q-business" className={box("business")} autoComplete="organization" maxLength={120} placeholder="Your business name" value={who.business} onChange={(e) => me({ business: e.target.value })} /></F>
-            <F id="q-phone" label="WhatsApp Number" need err={err.phone}><input {...bad("phone")} className={box("phone")} type="tel" autoComplete="tel" maxLength={20} placeholder="+254…" value={who.phone} onChange={(e) => me({ phone: e.target.value.replace(/[^\d+ ()-]/g, "") })} /></F>
-            <F id="q-other-phone" label="Phone Number, if different"><input id="q-other-phone" className="input !text-[16px]" type="tel" maxLength={20} placeholder="+254…" value={who.other_phone} onChange={(e) => me({ other_phone: e.target.value.replace(/[^\d+ ()-]/g, "") })} /></F>
-            <F id="q-email" label="Email Address" err={err.email}><input {...bad("email")} className={box("email")} type="email" autoComplete="email" maxLength={120} placeholder="email@example.com" value={who.email} onChange={(e) => me({ email: e.target.value })} /></F>
-            <F id="q-location" label="Business Location" need err={err.location}><input {...bad("location")} className={box("location")} maxLength={160} placeholder="Town / County (e.g. Nairobi)" value={who.location} onChange={(e) => me({ location: e.target.value })} /></F>
-          </div>
-
-          <div ref={formTop} className="mt-7 scroll-mt-24 border-t border-[#e1e8f8] pt-6"><Pill icon={<Package className="h-5 w-5" />}>2. Packaging Requirements</Pill></div>
+          <div ref={formTop} className="scroll-mt-28"><Pill icon={<Package className="h-5 w-5" />}>1. Packaging Requirements</Pill></div>
           {items.length > 1 && <ul className="mt-4 grid gap-2" aria-label="Products in this request">{items.map((x, i) => <li key={x.id} className={`flex items-center gap-2 rounded-[11px] px-3 py-2 ring-1 ${i === at ? "bg-[#fff4cf] ring-[#fec300]" : "bg-[#f3f6fe] ring-[#dbe3f6]"}`}><span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[#012056] text-[14px] font-bold text-white">{i + 1}</span><span className="min-w-0 flex-1 truncate text-[16px] font-semibold">{nameOf(x) || "New product"}{x.qty && <span className="font-normal text-[#46506a]"> · {Number(x.qty).toLocaleString("en-KE")} {x.per.toLowerCase()}</span>}</span>{i !== at && <button type="button" className="grid h-10 w-10 place-items-center rounded-lg hover:bg-white" aria-label={`Edit product ${i + 1}`} onClick={() => toItem(i)}><Pencil className="h-4 w-4" /></button>}<button type="button" className="grid h-10 w-10 place-items-center rounded-lg text-[#c30d18] hover:bg-white" aria-label={`Remove product ${i + 1}`} onClick={() => drop(i)}><Trash2 className="h-4 w-4" /></button></li>)}</ul>}
           <div className="mt-4 grid gap-x-4 gap-y-3.5 sm:grid-cols-2">
             <F id="q-cat" label="Packaging Category" need err={err.cat}><select {...bad("cat")} className={box("cat")} value={it.cat} onChange={(e) => pick(e.target.value)}><option value="">Select category</option>{CATEGORIES.map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}</select></F>
@@ -117,7 +109,7 @@ export default function QuotePage() {
               <F id="q-per" label="Counted in"><select id="q-per" className="input" value={it.per} onChange={(e) => set({ per: e.target.value })}>{cat.units.map((u) => <option key={u}>{u}</option>)}</select></F>
             </div>)}
 
-          <div className="mt-7 border-t border-[#e1e8f8] pt-6"><Pill icon={<Printer className="h-5 w-5" />}>3. Branding &amp; Printing</Pill></div>
+          <div className="mt-7 border-t border-[#e1e8f8] pt-6"><Pill icon={<Printer className="h-5 w-5" />}>2. Branding &amp; Printing</Pill></div>
           <div role="radiogroup" aria-label="Plain or printed" className="mt-3 flex flex-wrap gap-x-8">{(["Plain", "Printed", "Both"] as const).map((x) => <Radio key={x} name="q-print" on={it.print === x} onPick={() => set({ print: x })}>{x}</Radio>)}</div>
           {it.print !== "Plain" && <div className="mt-2 grid gap-x-4 gap-y-3 sm:grid-cols-2">
             <F id="q-col" label="Number of Printing Colours"><select id="q-col" className="input" value={it.colours} onChange={(e) => set({ colours: e.target.value })}><option value="">e.g. 1 colour, 2 colours, full colour</option>{COLOURS.map((c) => <option key={c}>{c}</option>)}</select></F>
@@ -128,16 +120,25 @@ export default function QuotePage() {
             <input ref={file} type="file" multiple accept=".pdf,.ai,.cdr,.png,.jpg,.jpeg" className="sr-only" onChange={(e) => addFiles(e.target.files)} />
           </label>
           {it.files.length > 0 && <ul className="mt-2 grid gap-1.5">{it.files.map((f, k) => <li key={k} className="flex items-center gap-2 rounded-[10px] bg-[#eafaee] px-3 py-1.5 text-[15px]"><Check className="h-4 w-4 shrink-0 text-[#0b7a26]" strokeWidth={3} /><span className="min-w-0 flex-1 truncate">{f.name}</span><button type="button" aria-label={`Remove ${f.name}`} className="grid h-9 w-9 place-items-center rounded-lg hover:bg-white" onClick={() => set({ files: it.files.filter((_, j) => j !== k) })}><X className="h-4 w-4" /></button></li>)}</ul>}
+          <button type="button" onClick={another} className="mt-4 flex w-full min-h-[54px] items-center justify-center gap-2 rounded-[12px] bg-white text-[17px] font-bold text-[#012056] ring-2 ring-[#012056] transition hover:bg-[#eef3ff]"><Plus className="h-5 w-5" strokeWidth={3} /> Add Another Product</button>
 
-          <div className="mt-7 border-t border-[#e1e8f8] pt-6"><Pill icon={<Truck className="h-5 w-5" />}>4. Delivery &amp; Additional Details</Pill></div>
+          <div className="mt-7 border-t border-[#e1e8f8] pt-6"><Pill icon={<Truck className="h-5 w-5" />}>3. Delivery &amp; Additional Details</Pill></div>
           <div className="mt-4 grid gap-x-4 gap-y-3.5 sm:grid-cols-[1.2fr_1fr_1fr]">
             <F id="q-need" label="When do you need your packaging?"><input id="q-need" type="date" min={today()} className="input" value={end.needed} onChange={(e) => setEnd({ ...end, needed: e.target.value })} /></F>
             <div role="radiogroup" aria-label="Fulfilment"><span className="block text-[15px] font-semibold">Fulfilment</span><Radio name="q-ful" on={end.fulfilment === "delivery"} onPick={() => setEnd({ ...end, fulfilment: "delivery" })} gift="Within Nairobi? Delivery is on us!">Delivery</Radio><Radio name="q-ful" on={end.fulfilment === "pickup"} onPick={() => setEnd({ ...end, fulfilment: "pickup" })}>Self Collection</Radio></div>
             <div role="radiogroup" aria-label="Quotation price"><span className="block text-[15px] font-semibold">Quotation Price</span><Radio name="q-vat" on={end.vat === "inclusive"} onPick={() => setEnd({ ...end, vat: "inclusive" })}>VAT Inclusive</Radio><Radio name="q-vat" on={end.vat === "exclusive"} onPick={() => setEnd({ ...end, vat: "exclusive" })}>VAT Exclusive</Radio></div>
             <F id="q-notes" label="Additional Requirements" className="sm:col-span-3"><textarea id="q-notes" className="input" maxLength={1500} placeholder="Tell us more about your packaging needs…" value={end.notes} onChange={(e) => setEnd({ ...end, notes: e.target.value })} /></F>
           </div>
-          <div className="mt-5 grid gap-3 sm:grid-cols-2">
-            <button type="button" onClick={another} className="flex min-h-[54px] items-center justify-center gap-2 rounded-[12px] bg-white text-[17px] font-bold text-[#012056] ring-2 ring-[#012056] transition hover:bg-[#eef3ff]"><Plus className="h-5 w-5" strokeWidth={3} /> Add Another Product</button>
+          <div className="mt-7 border-t border-[#e1e8f8] pt-6"><Pill icon={<UserRound className="h-5 w-5" />}>4. Your Contact Details</Pill></div>
+          <div className="mt-4 grid gap-x-4 gap-y-3.5 sm:grid-cols-2">
+            <F id="q-name" label="Full Name" need err={err.name}><input {...bad("name")} className={box("name")} autoComplete="name" maxLength={80} placeholder="Enter your name" value={who.name} onChange={(e) => me({ name: e.target.value })} /></F>
+            <F id="q-business" label="Company / Business Name"><input id="q-business" className={box("business")} autoComplete="organization" maxLength={120} placeholder="Your business name" value={who.business} onChange={(e) => me({ business: e.target.value })} /></F>
+            <F id="q-phone" label="WhatsApp Number" need err={err.phone}><input {...bad("phone")} className={box("phone")} type="tel" autoComplete="tel" maxLength={20} placeholder="+254…" value={who.phone} onChange={(e) => me({ phone: e.target.value.replace(/[^\d+ ()-]/g, "") })} /></F>
+            <F id="q-other-phone" label="Phone Number, if different"><input id="q-other-phone" className="input !text-[16px]" type="tel" maxLength={20} placeholder="+254…" value={who.other_phone} onChange={(e) => me({ other_phone: e.target.value.replace(/[^\d+ ()-]/g, "") })} /></F>
+            <F id="q-email" label="Email Address" err={err.email}><input {...bad("email")} className={box("email")} type="email" autoComplete="email" maxLength={120} placeholder="email@example.com" value={who.email} onChange={(e) => me({ email: e.target.value })} /></F>
+            <F id="q-location" label="Business Location" need err={err.location}><input {...bad("location")} className={box("location")} maxLength={160} placeholder="Town / County (e.g. Nairobi)" value={who.location} onChange={(e) => me({ location: e.target.value })} /></F>
+          </div>
+          <div className="mt-6 grid">
             <button disabled={!!busy} aria-live="polite" className="flex min-h-[54px] items-center justify-center gap-2.5 rounded-[12px] bg-[#012056] text-[17px] font-bold text-[#fec300] transition hover:bg-[#032c75] disabled:opacity-80">{busy ? <><Spinner className="h-5 w-5" /> {busy}</> : <><Send className="h-5 w-5 fill-current" /> Submit Quote Request</>}</button>
           </div>
           <p className="mt-3 text-[14.5px] leading-snug text-[#46506a]">By sending this you agree that VBrand can message you on WhatsApp about your quotation and our offers. Tell us any time to stop.</p>
@@ -146,7 +147,7 @@ export default function QuotePage() {
         <div className="grid min-w-0 gap-5">
           <section className={`${PANEL} p-4 max-lg:order-2 sm:p-5`}>
             <Pill>Packaging Category</Pill>
-            <div className="mt-4 grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-3 xl:grid-cols-4">{CATEGORIES.map((c) => <button key={c.key} type="button" aria-pressed={it.cat === c.key} onClick={() => { if (it.cat !== c.key) pick(c.key); formTop.current?.scrollIntoView({ behavior: "smooth", block: "start" }); }} className={`flex flex-col items-center gap-2 rounded-[12px] px-1 py-3 text-center text-[14px] font-semibold leading-tight transition hover:-translate-y-0.5 ${it.cat === c.key ? "bg-[#fec300] text-[#0b1d45]" : "bg-[#f3f6fe] text-[#0b1d45] hover:bg-[#e4ebfd]"}`}><PackIcon name={c.icon} className="h-9 w-9 text-[#012056]" />{c.label}</button>)}</div>
+            <div className="mt-4 grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-3 xl:grid-cols-4">{CATEGORIES.map((c) => <button key={c.key} type="button" aria-pressed={it.cat === c.key} onClick={() => { if (it.cat !== c.key) pick(c.key); goTo(formTop.current, "start"); }} className={`flex flex-col items-center gap-2 rounded-[12px] px-1 py-3 text-center text-[14px] font-semibold leading-tight transition hover:-translate-y-0.5 ${it.cat === c.key ? "bg-[#fec300] text-[#0b1d45]" : "bg-[#f3f6fe] text-[#0b1d45] hover:bg-[#e4ebfd]"}`}><PackIcon name={c.icon} className="h-9 w-9 text-[#012056]" />{c.label}</button>)}</div>
           </section>
           <section className={`${PANEL} overflow-hidden max-lg:order-3`}><div className="p-4 pb-3 sm:p-5 sm:pb-3"><Pill>Product Examples</Pill></div><img src="/media/mock/hero-full-range-m.webp" alt="VBrand sacks, bags, sleeves, labels, boxes and tags" loading="lazy" className="block aspect-[16/9] w-full object-cover object-[50%_70%]" /></section>
           <section className={`${PANEL} p-4 max-lg:order-1 sm:p-5`}><Pill>What Happens Next</Pill><ol className="mt-4 grid gap-2.5">{STEPS.map((s, i) => <li key={s} className="flex items-center gap-3 text-[16px] font-medium leading-snug"><span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#fec300] text-[16px] font-bold text-[#0b1d45]">{i + 1}</span>{s}</li>)}</ol>
