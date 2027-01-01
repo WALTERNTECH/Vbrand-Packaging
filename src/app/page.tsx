@@ -2,8 +2,8 @@
 import Link from "next/link";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { animate, motion, useInView, useScroll, useTransform } from "framer-motion";
-import { ArrowRight, Cake, Coffee, Cylinder, Factory, PaintRoller, Pause, Play, Printer, ShoppingCart, Sprout, Star } from "lucide-react";
+import { motion, useInView, useScroll, useTransform } from "framer-motion";
+import { ArrowRight, Cake, Coffee, Cylinder, Factory, MapPinned, PaintRoller, Pause, PenTool, Play, Printer, ShieldCheck, ShoppingCart, Sprout, Star, Truck } from "lucide-react";
 import { Btn, ContactBand, SiteFooter, SiteHeader, WaIcon, waUrl } from "@/components/site/SiteChrome";
 import StandOut from "@/components/site/StandOut";
 import { Gear } from "@/components/admin/icons";
@@ -13,7 +13,13 @@ import { LANDING_PRODUCTS, PROCESS, type LandingItem } from "@/lib/landing";
 
 const PRINTING = [{ name: ["Screen", "Printing"], icon: PaintRoller }, { name: ["Flexographic", "Printing"], icon: Cylinder }, { name: ["Digital", "Printing"], icon: Printer }];
 const INDUSTRIES = [{ name: ["Bakeries"], icon: Cake }, { name: ["Food &", "Beverages"], icon: Coffee }, { name: ["Retail"], icon: ShoppingCart }, { name: ["Manufacturing"], icon: Factory }, { name: ["Agriculture"], icon: Sprout }];
-const STATS = [{ n: 11, s: "+", label: "Years of experience" }, { n: 8, s: "", label: "Product lines" }, { n: 3, s: "", label: "Printing technologies" }, { n: 5, s: "", label: "Industries served" }];
+// The client's wording, 31 Dec 2026.
+const PROMISES = [
+  { icon: ShieldCheck, title: "Over 10 Years of Expertise", text: "Helping brands make lasting impressions." },
+  { icon: PenTool, title: "FREE Professional Design", text: "With every confirmed packaging order." },
+  { icon: Truck, title: "FREE Delivery within Nairobi", text: "Your packaging delivered at no extra cost." },
+  { icon: MapPinned, title: "Countrywide Delivery Facilitation", text: "You focus on growing your brand, we take care of the packaging." },
+];
 
 const Target = ({ className }: { className: string }) => <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" aria-hidden><path d="M17.700 9.300A8.300 8.300 0 1 1 14.700 6.300" strokeWidth={2.500} /><path d="M13.600 11.500A4 4 0 1 1 12.500 10.400" strokeWidth={2.200} /><path d="M10 14 18.500 5.500" strokeWidth={2} strokeLinecap="round" /><path d="M17 7V3.800L19.900 1v3.100H23L20.200 7z" fill="currentColor" stroke="none" /></svg>;
 const pile = (x: number, y: number, n: number) => Array.from({ length: n }, (_, i) => `M${x} ${y + 3.300 + i * 3.300}c0 1.350 2.350 2.300 5.300 2.300s5.300-.95 5.300-2.300v2.100c0 1.350-2.350 2.300-5.300 2.300s-5.300-.95-5.300-2.300z`).join("") + `M${x} ${y + 1.300}a5.300 2.200 0 1 0 10.600 0a5.300 2.200 0 1 0-10.600 0v1.100c0 1.350 2.350 2.300 5.300 2.300s5.300-.95 5.300-2.300v-1.100z`;
@@ -30,17 +36,6 @@ function Title({ children, sub, light }: { children: React.ReactNode; sub: strin
       <p className={`mt-2 text-[15px] leading-snug lg:text-[16px] ${light ? "text-white/80" : "text-[#1f2d4f]"}`}>{sub}</p>
     </div>
   );
-}
-
-function Counter({ to, suffix }: { to: number; suffix: string }) {
-  const ref = useRef<HTMLSpanElement>(null);
-  const inView = useInView(ref, { once: true });
-  useEffect(() => {
-    if (!inView || !ref.current) return;
-    const c = animate(0, to, { duration: 1.4, ease: "easeOut", onUpdate: (v) => { if (ref.current) ref.current.textContent = Math.round(v) + suffix; } });
-    return () => c.stop();
-  }, [inView, to, suffix]);
-  return <span ref={ref}>0{suffix}</span>;
 }
 
 function Card({ p }: { p: LandingItem }) {
@@ -110,6 +105,9 @@ function Home() {
   const params = useSearchParams();
   const [review, setReview] = useState(false);
   useEffect(() => { if (params.get("review")) setReview(true); }, [params]);
+  // on a computer the review box waits for the first scroll, so it does not cover the offers
+  const [moved, setMoved] = useState(false);
+  useEffect(() => { const f = () => setMoved(window.scrollY > 90); f(); window.addEventListener("scroll", f, { passive: true }); return () => window.removeEventListener("scroll", f); }, []);
   const hero = useRef<HTMLElement>(null);
   const { scrollYProgress } = useScroll({ target: hero, offset: ["start start", "end start"] });
   const imgY = useTransform(scrollYProgress, [0, 1], [0, 60]);
@@ -148,16 +146,16 @@ function Home() {
         </div>
       </section>
 
-      {/* Stats strip */}
-      <section className="bg-[#012056] text-white">
-        <div className="mx-auto grid max-w-[1536px] grid-cols-4 divide-x divide-white/15 px-2 py-1.5 sm:px-4 sm:py-5 lg:px-10">
-          {STATS.map((s) => (
-            <motion.div key={s.label} {...up} className="px-1 py-1 text-center sm:px-2 sm:py-2">
-              <div className="text-[20px] font-bold leading-tight text-[#fec300] sm:text-[30px] lg:text-[36px]"><Counter to={s.n} suffix={s.s} /></div>
-              <div className="text-[10.5px] leading-tight text-white/80 sm:text-[14px] lg:text-[15px]">{s.label}</div>
-            </motion.div>
+      {/* What every customer gets */}
+      <section aria-label="Why choose VBrand" className="bg-[#012056] text-white">
+        <ul className="mx-auto grid max-w-[1536px] grid-cols-2 px-2 py-2 sm:px-4 lg:grid-cols-4 lg:px-6 lg:py-6">
+          {PROMISES.map(({ icon: I, title, text }, i) => (
+            <motion.li key={title} {...up} transition={{ ...up.transition, delay: i * 0.08 }} className={`flex flex-col items-center px-2.5 py-3.5 text-center sm:px-5 lg:flex-row lg:items-start lg:gap-3.5 lg:px-5 lg:py-1 lg:text-left ${i % 2 ? "border-l border-white/20" : ""} ${i > 1 ? "max-lg:border-t max-lg:border-white/20" : ""} ${i ? "lg:border-l lg:border-white/20" : ""}`}>
+              <span className="grid h-11 w-11 shrink-0 place-items-center rounded-[12px] bg-[#fec300] text-[#012056] lg:h-12 lg:w-12"><I className="h-6 w-6 lg:h-7 lg:w-7" strokeWidth={2} /></span>
+              <span><b className="mt-2 block text-[15.5px] font-bold leading-[1.15] text-[#fec300] [text-wrap:balance] sm:text-[19px] lg:mt-0 lg:text-[18px] xl:text-[20px]">{title}</b><span className="mt-1 block text-[13.5px] leading-snug text-white/90 [text-wrap:pretty] sm:text-[16px] lg:text-[14.5px] xl:text-[15.5px]">{text}</span></span>
+            </motion.li>
           ))}
-        </div>
+        </ul>
       </section>
 
       {/* Our Products */}
@@ -218,7 +216,7 @@ function Home() {
       <ContactBand />
       <SiteFooter />
 
-      <div className="fixed bottom-4 left-3 z-40 flex flex-col items-start gap-2 lg:bottom-8 lg:left-8" style={{ marginBottom: "env(safe-area-inset-bottom)" }}>
+      <div className={`fixed bottom-4 left-3 z-40 flex flex-col items-start gap-2 transition duration-300 lg:bottom-8 lg:left-8 ${moved ? "" : "lg:invisible lg:translate-y-4 lg:opacity-0"}`} style={{ marginBottom: "env(safe-area-inset-bottom)" }}>
       <RatingBubble />
       <button onClick={() => setReview(true)} className="flex h-11 items-center gap-2 rounded-full bg-[#fec300] px-4 text-[14px] font-bold text-[#0b1d45] shadow-[0_10px_26px_-8px_rgba(0,0,0,.45)] transition hover:scale-105">
         <Star className="h-[18px] w-[18px] fill-current" /> Review us

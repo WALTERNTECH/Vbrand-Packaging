@@ -198,7 +198,7 @@ export default function AuthModal() {
                   <Field label="Full name"><input className="input" value={f.full_name} onChange={set("full_name")} autoComplete="name" required /></Field>
                   <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <Field label="Business name"><input className="input" value={f.business_name} onChange={set("business_name")} autoComplete="organization" placeholder="e.g. Umoja Bakers" /></Field>
-                    <Field label="Phone (M-Pesa)"><input className="input" value={f.phone} onChange={set("phone")} autoComplete="tel" inputMode="tel" placeholder="0712 345 678" required /></Field>
+                    <Field label="WhatsApp number"><input className="input" value={f.phone} onChange={set("phone")} autoComplete="tel" inputMode="tel" placeholder="0712 345 678" required /></Field>
                   </div>
                 </>
               )}

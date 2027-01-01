@@ -108,7 +108,7 @@ export default function OrderPage() {
             {o.size && <div className="flex justify-between gap-4"><dt className="text-ink-3">Size</dt><dd className="text-right font-semibold">{o.size}</dd></div>}
             {o.material && <div className="flex justify-between gap-4"><dt className="text-ink-3">Material</dt><dd className="text-right font-semibold">{o.material}</dd></div>}
             {o.quantity > 0 && <div className="flex justify-between gap-4"><dt className="text-ink-3">Quantity</dt><dd className="font-semibold tabular">{num(o.quantity)}</dd></div>}
-            {o.delivery_method && <div className="flex justify-between gap-4"><dt className="text-ink-3">Delivery</dt><dd className="text-right font-semibold">{o.delivery_method === "pickup" ? "Pick up" : o.delivery_location || "Delivery"}</dd></div>}
+            {o.delivery_method && <div className="flex justify-between gap-4"><dt className="text-ink-3">Delivery</dt><dd className="text-right font-semibold">{o.delivery_method === "pickup" ? "Self pick up" : o.delivery_location || "Delivery"}</dd></div>}
             <div className="flex justify-between gap-4 border-t border-line pt-3 text-base"><dt className="font-bold">Total</dt><dd className="font-extrabold tabular">{o.kind === "print" && !Number(o.total) ? "To be confirmed" : money(o.total, settings.currency)}</dd></div>
             {o.amount_paid > 0 && <div className="flex justify-between gap-4"><dt className="text-ink-3">Paid</dt><dd className="font-semibold tabular text-ok">{money(o.amount_paid, settings.currency)}</dd></div>}
           </dl>

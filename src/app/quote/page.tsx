@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
 import { Check, CloudUpload, Package, Pencil, Plus, Printer, Send, Trash2, Truck, UserRound, X } from "lucide-react";
 import { callFn, supabase } from "@/lib/supabase";
-import { useApp } from "@/lib/store";
+import { useMyDetails } from "@/lib/store";
 import { blankItem, CATEGORIES, catOf, COLOURS, extOf, FILE_TYPES, nameOf, pack, problems, type Item } from "@/lib/quoteForm";
 import { PackIcon, PANEL, Pill } from "@/components/site/QuoteBits";
 import { WaIcon, waUrl } from "@/components/site/SiteChrome";
@@ -22,7 +22,7 @@ const Radio = ({ name, on, onPick, gift, children }: { name: string; on: boolean
 
 /** Get My Packaging Quote: the client's form, 29 Dec 2026. No sign-in. */
 export default function QuotePage() {
-  const router = useRouter(), profile = useApp((s) => s.profile);
+  const router = useRouter(), profile = useMyDetails();
   const [who, setWho] = useState({ name: "", business: "", phone: "", other_phone: "", email: "", location: "", website: "" });
   const [items, setItems] = useState<Item[]>(() => [blankItem()]), [at, setAt] = useState(0);
   const [end, setEnd] = useState({ needed: "", fulfilment: "delivery", vat: "inclusive", notes: "" });

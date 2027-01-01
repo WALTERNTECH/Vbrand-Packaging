@@ -5,7 +5,7 @@ import toast from "react-hot-toast";
 import { Camera, Quote, Star, X } from "lucide-react";
 import { shrinkPhoto } from "@/lib/upload";
 import { supabase } from "@/lib/supabase";
-import { useApp } from "@/lib/store";
+import { useApp, useMyDetails } from "@/lib/store";
 import { ReplyBubble, ReplyEditor } from "./ReviewReply";
 
 type Review = { id: string; name: string; business: string | null; rating: number; comment: string; created_at: string; reply: string | null; photos?: string[] | null };
@@ -58,7 +58,7 @@ function GoogleReview({ className = "" }: { className?: string }) {
 }
 
 export function ReviewModal({ open, onClose, onDone }: { open: boolean; onClose: () => void; onDone?: () => void }) {
-  const profile = useApp((s) => s.profile);
+  const profile = useMyDetails();
   const [f, setF] = useState({ name: "", business: "", rating: 0, comment: "" });
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);

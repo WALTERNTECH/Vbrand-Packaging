@@ -4,7 +4,7 @@ import { useEffect, useState, useRef } from "react";
 import toast from "react-hot-toast";
 import { ArrowLeft, CheckCircle2, Clock, FileUp, MessageCircle, ShoppingBag } from "lucide-react";
 import type { Order, Product } from "@/lib/types";
-import { requireAuth, useApp } from "@/lib/store";
+import { requireAuth, useApp, useMyDetails } from "@/lib/store";
 import { notify, supabase } from "@/lib/supabase";
 import PaymentPanel from "./PaymentPanel";
 import { CUSTOM_SIZE, money, num, quote, waLink } from "@/lib/format";
@@ -35,11 +35,11 @@ export default function ProductSheet({ product, onClose }: { product: Product | 
   const [size, setSize] = useState("");
   const [material, setMaterial] = useState("");
   const [qty, setQty] = useState(0);
-  const profile = useApp((s) => s.profile);
+  const profile = useMyDetails();
   const [step, setStep] = useState<"pick" | "details" | "pay" | "done">("pick");
   const [order, setOrder] = useState<Order | null>(null);
   const [busy, setBusy] = useState(false);
-  const [c, setC] = useState({ name: "", phone: "", business: "", delivery: "pickup", location: "", notes: "" });
+  const [c, setC] = useState({ name: "", phone: "", business: "", delivery: "delivery", location: "", notes: "" });
   const [file, setFile] = useState<File | null>(null);
   const strip = useRef<HTMLDivElement>(null);
 
@@ -56,7 +56,7 @@ export default function ProductSheet({ product, onClose }: { product: Product | 
 
   async function place() {
     if (!p) return;
-    if (c.name.trim().length < 2 || c.phone.replace(/\D/g, "").length < 9) return toast.error("Add your name and phone number");
+    if (c.name.trim().length < 2 || c.phone.replace(/\D/g, "").length < 9) return toast.error("Add your name and WhatsApp number");
     if (c.delivery === "delivery" && c.location.trim().length < 3) return toast.error("Add a delivery location");
     setBusy(true);
     try {
@@ -153,12 +153,12 @@ export default function ProductSheet({ product, onClose }: { product: Product | 
                 <div className="rounded-[12px] bg-[#e8eefe] p-3 text-[14px]"><b>{num(qty)} {p.unit_label}</b> · {[size, material].filter(Boolean).join(" · ")} · <b>{tbc ? "price to be confirmed" : money(q.subtotal, settings.currency)}</b></div>
                 <div className="grid gap-3 sm:grid-cols-2">
                   <label className="block"><span className="field-label">Your name</span><input className="input" value={c.name} onChange={(e) => setC({ ...c, name: e.target.value })} autoComplete="name" /></label>
-                  <label className="block"><span className="field-label">Phone (M-Pesa)</span><input className="input" inputMode="tel" value={c.phone} onChange={(e) => setC({ ...c, phone: e.target.value })} autoComplete="tel" placeholder="0712 345 678" /></label>
+                  <label className="block"><span className="field-label">WhatsApp number</span><input className="input" inputMode="tel" value={c.phone} onChange={(e) => setC({ ...c, phone: e.target.value })} autoComplete="tel" placeholder="0712 345 678" /></label>
                 </div>
                 <label className="block"><span className="field-label">Business name</span><input className="input" value={c.business} onChange={(e) => setC({ ...c, business: e.target.value })} /></label>
-                <div><span className="field-label">Collection</span><Chips options={["Pick up in Nairobi", "Deliver to me"]} value={c.delivery === "delivery" ? "Deliver to me" : "Pick up in Nairobi"} onChange={(v) => setC({ ...c, delivery: v === "Deliver to me" ? "delivery" : "pickup" })} /></div>
+                <div><span className="field-label">Delivery or pick up</span><Chips options={["Delivery", "Self pick up"]} value={c.delivery === "delivery" ? "Delivery" : "Self pick up"} onChange={(v) => setC({ ...c, delivery: v === "Delivery" ? "delivery" : "pickup" })} />{c.delivery === "delivery" && <p className="mt-2 text-[15px] font-semibold text-[#0b7a26]">Within Nairobi? Delivery is on us!</p>}</div>
                 {c.delivery === "delivery" && <label className="block"><span className="field-label">Delivery location</span><input className="input" value={c.location} onChange={(e) => setC({ ...c, location: e.target.value })} placeholder="Town, street, building" /></label>}
-                <label className="flex cursor-pointer items-center gap-3 rounded-[12px] border border-dashed border-[#b9c6e6] p-3 text-[14px] hover:bg-[#f3f6fe]"><FileUp className="h-5 w-5 text-[#1d4fc4]" /><span className="flex-1">{file ? file.name : "Attach your logo or artwork (optional)"}</span><input type="file" accept="image/*,.pdf,.ai,.eps,.svg" className="hidden" onChange={(e) => setFile(e.target.files?.[0] || null)} /></label>
+                <div><label className="flex cursor-pointer items-center gap-3 rounded-[12px] border border-dashed border-[#b9c6e6] p-3 text-[14px] hover:bg-[#f3f6fe]"><FileUp className="h-5 w-5 text-[#1d4fc4]" /><span className="flex-1">{file ? file.name : "Attach your logo or artwork (optional)"}</span><input type="file" accept="image/*,.pdf,.ai,.eps,.svg" className="hidden" onChange={(e) => setFile(e.target.files?.[0] || null)} /></label><p className="mt-2 text-[15px] font-semibold text-[#0b7a26]">FREE artwork design with your confirmed order.</p></div>
                 <label className="block"><span className="field-label">Notes for our team (optional)</span><textarea className="input min-h-[80px]" value={c.notes} onChange={(e) => setC({ ...c, notes: e.target.value })} placeholder="Colours, text, deadline…" /></label>
                 <button className="btn btn-primary btn-lg w-full" disabled={busy} onClick={place}>{busy ? "Placing order…" : tbc ? "Send request" : "Place order & pay"}</button>
               </div>

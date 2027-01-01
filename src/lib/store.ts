@@ -53,6 +53,9 @@ export const useApp = create<AppState>((set, get) => ({
   },
 }));
 
+/** The signed-in customer, to fill in their own forms. Nothing for staff: they are not the customer. */
+export const useMyDetails = () => useApp((s) => (s.isAdmin ? null : s.profile));
+
 /** Run an action now if signed in, otherwise ask the person to sign in first and continue afterwards. */
 export function requireAuth(action: () => void, reason?: string, mode: AuthMode = "signup") {
   const { session, openAuth } = useApp.getState();
@@ -72,8 +75,8 @@ export async function refreshProfile(userId: string, email?: string | null, meta
     prof = data || (await supabase.from("vb_profiles").select("*").eq("id", userId).maybeSingle()).data;
   }
   const { data: adm } = await supabase.from("vb_admins").select("user_id").eq("user_id", userId).maybeSingle();
+  useApp.getState().setAdmin(!!adm); // before the profile, so useMyDetails never shows a staff name
   useApp.getState().setProfile((prof as Profile) || null);
-  useApp.getState().setAdmin(!!adm);
   return prof as Profile | null;
 }
 
