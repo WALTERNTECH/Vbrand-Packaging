@@ -91,6 +91,9 @@ body {
 .btn-line:hover:not(:disabled) { background: #d9e3fd; }
 .admin-narrow :is(h1, h2, h3, button, input, select, textarea, .btn, .input) { font-family: inherit; }
 .admin-narrow .btn-primary { background: linear-gradient(90deg, #ff9d00, #feae00); }
+/* what a finger or the mouse carries while putting things in order */
+.drag-ghost { position: fixed; left: 0; top: 0; z-index: 95; pointer-events: none; will-change: transform; filter: drop-shadow(0 12px 18px rgb(1 32 86 / .35)); }
+.drag-hold { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 .btn-out { background: #fff; color: #0b1d45; box-shadow: inset 0 0 0 1px #c3cfe8; }
 .btn-out:hover:not(:disabled) { background: #f3f6fe; box-shadow: inset 0 0 0 1px #1d4fc4; }
 .btn-danger { background: var(--color-bad); color: #fff; }

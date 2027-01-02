@@ -8,7 +8,8 @@ import { uploadAsset } from "@/lib/upload";
 import { savePoint, useAdmin, useCanProducts, useSeesPoints } from "@/lib/adminStore";
 import { loadCatalog, useApp } from "@/lib/store";
 import { CUSTOM_SIZE, money, num, readPrice, showsPrice } from "@/lib/format";
-import { toneOf, useCats } from "@/lib/categories";
+import { saveCatOrder, toneOf, useCats } from "@/lib/categories";
+import { useDragOrder } from "@/components/admin/useDragOrder";
 import { parseCSV } from "@/lib/clients";
 import { stageOf, stockState, type ProductInfo, type StockState } from "@/lib/ops";
 import { LOOKS, useShapes } from "@/lib/shapes";
@@ -237,6 +238,7 @@ export default function ProductsAdmin() {
   const none = { shelf: "", mat: "", point: "", level: "" };
   const [f, setF] = useState(none);
   const [grid, setGrid] = useState(false), cats = useCats(), [managing, setManaging] = useState(false), [pic, setPic] = useState("");
+  const drag = useDragOrder(cats.map((c) => c.id), async (ids) => { const bad = await saveCatOrder(ids); if (bad) toast.error(bad); else toast.success("New order saved"); }, true), moves = can && cats.length > 1;
   const [page, setPage] = useState(1);
   const [importing, setImporting] = useState("");
   const file = useRef<HTMLInputElement>(null);
@@ -326,10 +328,11 @@ export default function ProductsAdmin() {
         { icon: Gear, color: "text-[#012056]", label: "In Production", value: v(new Set((orders || []).filter((o) => ["production", "packaging"].includes(stageOf(o))).map((o) => o.product_id)).size) },
       ]} />
 
-      <div className="no-scrollbar grid grid-flow-col gap-2 overflow-x-auto pb-1 max-lg:-mx-3 max-lg:auto-cols-[128px] max-lg:px-3 lg:grid-flow-row lg:grid-cols-8">
+      {moves && <p className="!-mb-1 text-[13.5px] text-ink-2"><span className="lg:hidden">Press and hold a category, then drag it to change the order.</span><span className="max-lg:hidden">Drag a category to change the order.</span></p>}
+      <div ref={drag.box} className="no-scrollbar grid grid-flow-col gap-2 overflow-x-auto pb-1 max-lg:-mx-3 max-lg:auto-cols-[128px] max-lg:px-3 lg:grid-flow-row lg:grid-cols-8">
         {cats.map((c) => { const on = f.shelf === c.name, n = all.filter((x) => x.i?.shelf === c.name).length; return (
-          <div key={c.id} className="relative"><button aria-pressed={on} onClick={() => setF({ ...f, shelf: on ? "" : c.name })} className={`group flex h-full w-full flex-col items-center rounded-xl border-b-4 px-1.5 pb-2 pt-2 text-center transition ${on ? "border-[#ff9a0a] bg-gradient-to-b from-[#0b44b8] to-[#01256a] text-white" : "border-transparent bg-[#f3f7ff] ring-1 ring-line hover:-translate-y-0.5 hover:ring-[#1d4fc4]"}`}>
-            {c.image_url ? <img src={c.image_url} alt="" className={`h-[74px] w-full rounded-lg transition duration-300 group-hover:scale-105 2xl:h-[100px] ${catFit(c.image_url)}`} /> : <span className="grid h-[74px] w-full place-items-center 2xl:h-[100px]"><Box className={`h-12 w-12 ${on ? "text-white" : "text-[#1560e0]"}`} strokeWidth={1.5} /></span>}
+          <div key={c.id} {...drag.item(c.id)} className={`relative ${moves ? "drag-hold lg:cursor-grab" : ""}`}><button aria-pressed={on} {...(moves ? drag.grip(c.id) : {})} onClick={() => setF({ ...f, shelf: on ? "" : c.name })} className={`group flex h-full w-full flex-col items-center rounded-xl border-b-4 px-1.5 pb-2 pt-2 text-center transition ${on ? "border-[#ff9a0a] bg-gradient-to-b from-[#0b44b8] to-[#01256a] text-white" : "border-transparent bg-[#f3f7ff] ring-1 ring-line hover:-translate-y-0.5 hover:ring-[#1d4fc4]"}`}>
+            {c.image_url ? <img src={c.image_url} alt="" draggable={false} className={`h-[74px] w-full rounded-lg transition duration-300 group-hover:scale-105 2xl:h-[100px] ${catFit(c.image_url)}`} /> : <span className="grid h-[74px] w-full place-items-center 2xl:h-[100px]"><Box className={`h-12 w-12 ${on ? "text-white" : "text-[#1560e0]"}`} strokeWidth={1.5} /></span>}
             <b className="mt-1.5 line-clamp-2 max-w-full break-words text-[14px] leading-tight 2xl:text-[16px]">{c.name}</b><span className="text-[12.5px]">({v(n)} Product{n === 1 ? "" : "s"})</span>
           </button>{can && <button type="button" className="absolute right-1 top-1 grid h-9 w-9 place-items-center rounded-full bg-white text-[#0b3fb0] shadow-md ring-1 ring-line before:absolute before:-inset-1 hover:bg-[#0b3fb0] hover:text-white" aria-label={`Change the picture of ${c.name}`} title="Change the picture" onClick={() => setPic(c.id)}><Camera className="h-[18px] w-[18px]" /></button>}</div>); })}
       </div>

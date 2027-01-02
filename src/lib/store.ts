@@ -86,5 +86,8 @@ export async function loadCatalog() {
     supabase.from("vb_products").select("*").eq("active", true).order("sort_order").order("name"),
   ]);
   if (s) useApp.getState().setSettings(s as Settings);
-  if (!error && p && p.length) useApp.getState().setProducts(p as Product[], true);
+  if (error || !p?.length) return;
+  let list = p as Product[];
+  if (s?.shop_by_category) { const { data: at } = await supabase.rpc("vb_shop_order"); if (at) { const rank = new Map((at as { product_id: string; rank: number }[]).map((x) => [x.product_id, x.rank])), of = (x: Product) => rank.get(x.id) ?? 1e9; list = [...list].sort((a, b) => of(a) - of(b)); } }
+  useApp.getState().setProducts(list, true);
 }

@@ -55,6 +55,8 @@ export type Settings = {
   site_url: string | null;
   /** false: the site shows "Get a Custom Quote" instead of prices */
   show_prices?: boolean;
+  /** The shop shows products in the order of the staff categories. */
+  shop_by_category?: boolean;
   google_review_url?: string | null;
   business_type?: string | null;
   /** The email printed on documents and shown on the site. Replies to automatic emails go to support_email. */
