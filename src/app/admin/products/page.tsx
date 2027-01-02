@@ -6,7 +6,7 @@ import { supabase } from "@/lib/supabase";
 import { uploadAsset } from "@/lib/upload";
 import { savePoint, useAdmin, useCanProducts, useSeesPoints } from "@/lib/adminStore";
 import { loadCatalog, useApp } from "@/lib/store";
-import { CUSTOM_SIZE, money, num, showsPrice } from "@/lib/format";
+import { CUSTOM_SIZE, money, num, readPrice, showsPrice } from "@/lib/format";
 import { toneOf, useCats } from "@/lib/categories";
 import { parseCSV } from "@/lib/clients";
 import { stageOf, stockState, type ProductInfo, type StockState } from "@/lib/ops";
@@ -38,7 +38,12 @@ function Editor({ value, extra, onClose }: { value: Partial<Product>; extra: Par
   const isNew = !value.id, cats = useCats(), settings = useApp((s) => s.settings), [adding, setAdding] = useState(false), [newCat, setNewCat] = useState("");
   const shopNames = [...new Set((useAdmin((s) => s.products) || []).map((q) => q.category))].sort();
   // what a customer will read on the product, kept in step with the boxes below
-  const sized = (p.sizes || []).filter((s) => s.label?.trim() && s.label !== CUSTOM_SIZE).map((s) => Number(s.unit_price || p.unit_price) || 0), from = Math.min(...(sized.length ? sized : [Number(p.unit_price) || 0]).filter((n) => n > 0));
+  const sized = (p.sizes || []).filter((s) => s.label?.trim() && s.label !== CUSTOM_SIZE).map((s) => readPrice(s.unit_price) ?? readPrice(p.unit_price) ?? 0), from = Math.min(...(sized.length ? sized : [readPrice(p.unit_price) ?? 0]).filter((n) => n > 0));
+  const odd = (v: unknown) => Number.isNaN(readPrice(v)), wrong = "!border-[#e4101c] !bg-[#fff5f5]";
+  // nothing typed here is lost by closing the form
+  const [start] = useState(() => JSON.stringify([value, extra])), dirty = JSON.stringify([p, x]) !== start, [leaving, setLeaving] = useState(false);
+  const close = () => (dirty ? setLeaving(true) : onClose());
+  useEffect(() => { if (!dirty) return; const h = (e: BeforeUnloadEvent) => e.preventDefault(); window.addEventListener("beforeunload", h); return () => window.removeEventListener("beforeunload", h); }, [dirty]);
   const reads = showsPrice(p as Product, settings) && Number.isFinite(from) ? `${new Set(sized).size > 1 ? "From " : ""}${money(from, settings.currency)} per ${p.unit_label || "pc"}` : "Get a Custom Quote";
   async function addCat() {
     const n = newCat.trim(); if (!n) return toast.error("Enter the category name");
@@ -60,35 +65,36 @@ function Editor({ value, extra, onClose }: { value: Partial<Product>; extra: Par
     if (!p.name?.trim()) return toast.error("Add a name");
     if (!x.shelf && !p.category?.trim()) return toast.error("Choose a category");
     const names = (p.sizes || []).map((s) => s.label?.trim().toLowerCase()).filter(Boolean); if (new Set(names).size < names.length) return toast.error("Two sizes have the same name");
+    const where = odd(p.unit_price) ? "the price" : (p.sizes || []).some((s) => odd(s.unit_price)) ? "a size price" : (p.materials || []).some((m) => odd(m.add)) ? "a material extra" : "";
+    if (where) { setLeaving(false); setTimeout(() => document.querySelector<HTMLElement>("[data-odd=true]")?.focus(), 50); return toast.error(`Check ${where}. Type only the number, like 6.50`); }
     setBusy(true);
     const row = {
       ...p,
       slug: p.slug?.trim() || slugify(p.name!), category: p.category?.trim() || x.shelf,
-      unit_price: Number(p.unit_price) || 0, min_qty: Number(p.min_qty) || 1, qty_step: Math.max(1, Math.round(Number(p.qty_step)) || 1),
+      unit_price: readPrice(p.unit_price) ?? 0, min_qty: Number(p.min_qty) || 1, qty_step: Math.max(1, Math.round(Number(p.qty_step)) || 1),
       canvas_w: Number(p.canvas_w) || 900, canvas_h: Number(p.canvas_h) || 1300, sort_order: Number(p.sort_order) || 0,
-      sizes: (p.sizes || []).filter((s) => cutAt(s.label || "")[1].trim()).map((s) => ({ label: s.label.trim(), unit_price: s.unit_price === null || (s.unit_price as any) === "" ? null : Number(s.unit_price) })),
-      materials: (p.materials || []).filter((m) => m.label?.trim()).map((m) => ({ label: m.label.trim(), add: Number(m.add) || 0 })),
+      sizes: (p.sizes || []).filter((s) => cutAt(s.label || "")[1].trim()).map((s) => ({ label: s.label.trim(), unit_price: readPrice(s.unit_price) })),
+      materials: (p.materials || []).filter((m) => m.label?.trim()).map((m) => ({ label: m.label.trim(), add: readPrice(m.add) ?? 0 })),
     };
     delete (row as any).created_at; delete (row as any).updated_at;
-    const { data, error } = await (isNew ? supabase.from("vb_products").insert(row) : supabase.from("vb_products").update(row).eq("id", p.id!)).select("id").single();
+    const { data, error } = await (isNew ? supabase.from("vb_products").insert(row) : supabase.from("vb_products").update(row).eq("id", p.id!)).select("id, unit_price").single();
     if (error) { setBusy(false); return toast.error(error.message.includes("duplicate") ? "Another product already uses that link name" : error.message); }
     const more = await saveInfo(data.id, x);
     setBusy(false);
     if (more) { toast.error(more); if (isNew) { await useAdmin.getState().loadProducts(); onClose(data.id); } return; }
-    toast.success(isNew ? "Product added" : "Product saved");
+    toast.success(`${isNew ? "Product added" : "Saved"}. Customers see: ${reads}`, { duration: 5000 });
     await Promise.all([useAdmin.getState().loadProducts(), loadCatalog()]);
     onClose(isNew ? data.id : undefined);
   }
 
   const mats = (p.materials || []) as MaterialOpt[], sizes = (p.sizes || []) as SizeOpt[], own = sizes.find((s) => s.label === CUSTOM_SIZE);
-  const digits = (v: string) => v.replace(/[^\d.]/g, "");
   const cutAt = (label: string) => { const i = label.indexOf(" · "); return i < 0 ? ["", label] : [label.slice(0, i), label.slice(i + 3)]; };
   const setSize = (i: number, v: Partial<SizeOpt>) => set("sizes", sizes.map((s, j) => (j === i ? { ...s, ...v } : s)));
   const addSize = () => { const list = sizes.filter((s) => s !== own), last = list[list.length - 1], g = last ? cutAt(last.label)[0] : ""; set("sizes", [...list, { label: g ? `${g} · ` : "", unit_price: null }, ...(own ? [own] : [])]); };
   const head = "text-[13px] font-semibold text-ink-3";
 
   return (
-    <Sheet open onClose={() => onClose()} side="right" wide title={isNew ? "New product" : p.name}>
+    <Sheet open onClose={close} side="right" wide title={isNew ? "New product" : p.name}>
       <div className="space-y-6 p-5 lg:p-6">
         <div className="grid gap-4 sm:grid-cols-[180px_1fr]">
           <label className="group relative grid aspect-square cursor-pointer place-items-center overflow-hidden rounded-2xl bg-mist">
@@ -130,10 +136,10 @@ function Editor({ value, extra, onClose }: { value: Partial<Product>; extra: Par
         </div>
 
         <section className="grid gap-3 rounded-2xl bg-mist p-4 sm:grid-cols-3">
-          <Field label={`Price (${settings.currency})`}><input className="input" inputMode="decimal" value={p.unit_price ?? ""} onChange={(e) => set("unit_price", digits(e.target.value))} /></Field>
+          <Field label={`Price (${settings.currency})`}><input className={`input ${odd(p.unit_price) ? wrong : ""}`} data-odd={odd(p.unit_price)} inputMode="decimal" placeholder="e.g. 6.50" value={Number(p.unit_price) === 0 && typeof p.unit_price === "number" ? "" : p.unit_price ?? ""} onChange={(e) => set("unit_price", e.target.value)} />{odd(p.unit_price) && <span role="alert" className="mt-1.5 block text-[14px] font-medium text-[#c30d18]">Type only the number, like 6.50</span>}</Field>
           <Field label="Per"><input className="input" value={p.unit_label} onChange={(e) => set("unit_label", e.target.value)} placeholder="pc / kg" /></Field>
           <Field label="Sold in multiples of" hint={Number(p.qty_step) > 1 ? `Customers can order ${[1, 2, 3].map((n) => num(n * Number(p.qty_step))).join(", ")}…` : "1 = any quantity"}><input className="input" inputMode="numeric" value={p.qty_step ?? ""} onChange={(e) => set("qty_step", e.target.value.replace(/\D/g, "").slice(0, 7))} /></Field>
-          <label className="flex cursor-pointer items-start gap-3 rounded-xl bg-white p-3.5 ring-1 ring-line sm:col-span-3"><input type="checkbox" className="mt-0.5 h-5 w-5 accent-[#1450f0]" checked={p.show_price !== false} onChange={(e) => set("show_price", e.target.checked)} /><span><b className="block text-[15.5px]">Show the price to customers</b><span className="text-[14.5px] text-ink-2">They see: <b className="text-[#0b2a86]">{reads}</b>{settings.show_prices === false && p.show_price !== false && ". Prices are switched off for the whole site in Settings."}</span></span></label>
+          <label className="flex cursor-pointer items-start gap-3 rounded-xl bg-white p-3.5 ring-1 ring-line sm:col-span-3"><input type="checkbox" className="mt-0.5 h-5 w-5 accent-[#1450f0]" checked={p.show_price !== false} onChange={(e) => set("show_price", e.target.checked)} /><span><b className="block text-[15.5px]">Show the price to customers</b><span className="text-[14.5px] text-ink-2">They see: <b className="text-[#0b2a86]">{reads}</b>{p.show_price !== false && settings.show_prices !== false && !Number.isFinite(from) && ". Type a price above to show it."}{settings.show_prices === false && p.show_price !== false && ". Prices are switched off for the whole site in Settings."}</span></span></label>
         </section>
 
         <section>
@@ -144,7 +150,7 @@ function Editor({ value, extra, onClose }: { value: Partial<Product>; extra: Par
               <div key={i} className="grid grid-cols-[1fr_1.4fr_90px_36px] gap-2 sm:grid-cols-[1fr_1.6fr_120px_40px]">
                 <input className="input" aria-label="Group" placeholder="600g" value={g} onChange={(e) => { const v = e.target.value.replace("·", ""); setSize(i, { label: v ? `${v} · ${n}` : n }); }} />
                 <input className="input" aria-label="Size" placeholder="e.g. 8.5 × 17 in" value={n} onChange={(e) => setSize(i, { label: g ? `${g} · ${e.target.value}` : e.target.value })} />
-                <input className="input" aria-label="Price of this size" inputMode="decimal" placeholder={String(p.unit_price || "")} value={s.unit_price ?? ""} onChange={(e) => setSize(i, { unit_price: digits(e.target.value) as any })} />
+                <input className={`input ${odd(s.unit_price) ? wrong : ""}`} data-odd={odd(s.unit_price)} aria-label="Price of this size" inputMode="decimal" placeholder={String(p.unit_price || "")} value={s.unit_price ?? ""} onChange={(e) => setSize(i, { unit_price: e.target.value as any })} />
                 <button type="button" className="grid h-11 place-items-center rounded-lg text-ink-2 hover:bg-bad/10 hover:text-bad" onClick={() => set("sizes", sizes.filter((_, j) => j !== i))} aria-label={`Remove ${s.label || "this size"}`}><X className="h-4 w-4" /></button>
               </div>); })}
             <button type="button" className="btn btn-soft" onClick={addSize}><Plus className="h-4 w-4" /> Add size</button>
@@ -157,7 +163,7 @@ function Editor({ value, extra, onClose }: { value: Partial<Product>; extra: Par
           <div className="space-y-2">
             {mats.map((m, i) => <div key={i} className="grid grid-cols-[1fr_110px_36px] gap-2 sm:grid-cols-[1fr_160px_40px]">
               <input className="input" aria-label="Material" placeholder="e.g. LDPE clear, 30 micron" value={m.label} onChange={(e) => set("materials", mats.map((y, j) => (j === i ? { ...y, label: e.target.value } : y)))} />
-              <input className="input" aria-label="Extra price" inputMode="decimal" placeholder="+ Extra" value={m.add || ""} onChange={(e) => set("materials", mats.map((y, j) => (j === i ? { ...y, add: digits(e.target.value) as any } : y)))} />
+              <input className={`input ${odd(m.add) ? wrong : ""}`} data-odd={odd(m.add)} aria-label="Extra price" inputMode="decimal" placeholder="+ Extra" value={m.add || ""} onChange={(e) => set("materials", mats.map((y, j) => (j === i ? { ...y, add: e.target.value as any } : y)))} />
               <button type="button" className="grid h-11 place-items-center rounded-lg text-ink-2 hover:bg-bad/10 hover:text-bad" onClick={() => set("materials", mats.filter((_, j) => j !== i))} aria-label={`Remove ${m.label || "this material"}`}><X className="h-4 w-4" /></button>
             </div>)}
             <button type="button" className="btn btn-soft" onClick={() => set("materials", [...mats, { label: "", add: null }])}><Plus className="h-4 w-4" /> Add material</button>
@@ -177,8 +183,9 @@ function Editor({ value, extra, onClose }: { value: Partial<Product>; extra: Par
         </div>
 
         <div className="sticky bottom-0 -mx-5 flex gap-2 border-t border-line bg-white px-5 py-4 lg:-mx-6 lg:px-6">
-          <button className="btn btn-primary flex-1" onClick={save} disabled={busy}>{busy && <Spinner />} {isNew ? "Add product" : "Save changes"}</button>
-          <button className="btn btn-out" onClick={() => onClose()}>Cancel</button>
+          {leaving ? <div role="alertdialog" aria-label="Changes not saved" className="flex w-full flex-wrap items-center gap-2"><b className="mr-auto text-[16px]">Save your changes?</b><button autoFocus className="btn btn-primary" onClick={save} disabled={busy}>{busy && <Spinner />} {isNew ? "Add product" : "Save"}</button><button className="btn btn-out" onClick={() => onClose()} disabled={busy}>Don&apos;t save</button><button className="btn btn-out" onClick={() => setLeaving(false)} disabled={busy}>Keep editing</button></div>
+            : <><button className="btn btn-primary flex-1" onClick={save} disabled={busy}>{busy && <Spinner />} {isNew ? "Add product" : "Save changes"}</button>
+          <button className="btn btn-out" onClick={close}>Cancel</button></>}
         </div>
       </div>
     </Sheet>

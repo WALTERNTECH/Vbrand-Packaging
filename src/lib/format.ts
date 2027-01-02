@@ -93,6 +93,14 @@ export function unitPriceFor(p: Product, size?: string, material?: string) {
   return Math.round((base + Number(m?.add || 0)) * 100) / 100;
 }
 
+/** Reads a price the way people type it: 6.50, 1,500, Ksh 10, 10/=. Blank is null. Anything unclear is NaN, never a silent 0. */
+export function readPrice(v: unknown): number | null {
+  let s = String(v ?? "").toLowerCase().replace(/(kes|kshs?|shs?)\.?/g, "").replace(/\/[=-]?\s*$/, "").replace(/\s+/g, "");
+  if (!s) return null;
+  s = /^\d+,\d{1,2}$/.test(s) ? s.replace(",", ".") : s.replace(/,(?=\d{3})/g, "");
+  return /^(\d+\.?\d*|\.\d+)$/.test(s) ? Number(s) : NaN;
+}
+
 /** Whether customers see this product's price. */
 export const showsPrice = (p: Pick<Product, "show_price">, s: Settings) => s.show_prices !== false && p.show_price !== false;
 
