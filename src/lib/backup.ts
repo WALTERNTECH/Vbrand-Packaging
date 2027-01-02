@@ -4,7 +4,7 @@ import { isoDay, saveCSV } from "./ops";
 /* Backup file, restore and spreadsheet exports for Settings. Passwords, keys and the locked production costs are never included. */
 
 /** In the order they go back in, so an order always finds its customer. The second name is the column rows are read by. */
-const LISTS: [table: string, key: string][] = [["vb_products", "id"], ["vb_product_admin", "product_id"], ["vb_clients", "id"], ["vb_client_products", "id"], ["vb_fleet", "id"], ["vb_machines", "id"], ["vb_stock", "id"], ["vb_materials", "product_id"], ["vb_purchases", "id"], ["vb_orders", "id"], ["vb_points", "id"], ["vb_contacts", "id"], ["vb_effects", "id"], ["vb_order_events", "id"], ["vb_payments", "id"], ["vb_invoices", "id"], ["vb_expenses", "id"], ["vb_quality", "id"], ["vb_stock_log", "id"], ["vb_reports", "id"], ["vb_reviews", "id"]];
+const LISTS: [table: string, key: string][] = [["vb_categories", "id"], ["vb_products", "id"], ["vb_product_admin", "product_id"], ["vb_clients", "id"], ["vb_client_products", "id"], ["vb_fleet", "id"], ["vb_machines", "id"], ["vb_stock", "id"], ["vb_materials", "product_id"], ["vb_purchases", "id"], ["vb_orders", "id"], ["vb_points", "id"], ["vb_contacts", "id"], ["vb_effects", "id"], ["vb_order_events", "id"], ["vb_payments", "id"], ["vb_invoices", "id"], ["vb_expenses", "id"], ["vb_quality", "id"], ["vb_stock_log", "id"], ["vb_reports", "id"], ["vb_reviews", "id"]];
 const EXTRA: [string, string][] = [["vb_profiles", "id"], ["vb_numbers", "doc"], ["vb_settings", "id"]];
 const PRIVATE = ["imgly_license_key", "polotno_api_key", "adobe_express_client_id", "canva_client_id"];
 type Row = Record<string, unknown>;

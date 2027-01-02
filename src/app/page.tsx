@@ -148,14 +148,15 @@ function Home() {
 
       {/* What every customer gets */}
       <section aria-label="Why choose VBrand" className="bg-[#012056] text-white">
-        <ul className="mx-auto grid max-w-[1536px] grid-cols-2 px-2 py-2 sm:px-4 lg:grid-cols-4 lg:px-6 lg:py-6">
+        <ul className="mx-auto grid max-w-[1536px] grid-cols-4 px-1 pt-2 sm:px-4 sm:py-4 lg:px-6 lg:py-6">
           {PROMISES.map(({ icon: I, title, text }, i) => (
-            <motion.li key={title} {...up} transition={{ ...up.transition, delay: i * 0.08 }} className={`flex flex-col items-center px-2.5 py-3.5 text-center sm:px-5 lg:flex-row lg:items-start lg:gap-3.5 lg:px-5 lg:py-1 lg:text-left ${i % 2 ? "border-l border-white/20" : ""} ${i > 1 ? "max-lg:border-t max-lg:border-white/20" : ""} ${i ? "lg:border-l lg:border-white/20" : ""}`}>
-              <span className="grid h-11 w-11 shrink-0 place-items-center rounded-[12px] bg-[#fec300] text-[#012056] lg:h-12 lg:w-12"><I className="h-6 w-6 lg:h-7 lg:w-7" strokeWidth={2} /></span>
-              <span><b className="mt-2 block text-[15.5px] font-bold leading-[1.15] text-[#fec300] [text-wrap:balance] sm:text-[19px] lg:mt-0 lg:text-[18px] xl:text-[20px]">{title}</b><span className="mt-1 block text-[13.5px] leading-snug text-white/90 [text-wrap:pretty] sm:text-[16px] lg:text-[14.5px] xl:text-[15.5px]">{text}</span></span>
+            <motion.li key={title} {...up} transition={{ ...up.transition, delay: i * 0.08 }} className={`flex flex-col items-center px-1 py-1 text-center sm:px-3 lg:flex-row lg:items-start lg:gap-3.5 lg:px-5 lg:text-left ${i ? "border-l border-white/20" : ""}`}>
+              <span className="grid shrink-0 place-items-center text-[#fec300] sm:h-11 sm:w-11 sm:rounded-[12px] sm:bg-[#fec300] sm:text-[#012056] lg:h-12 lg:w-12"><I className="h-[22px] w-[22px] sm:h-6 sm:w-6 lg:h-7 lg:w-7" strokeWidth={2} /></span>
+              <span><b className="mt-1 block text-[11px] font-bold leading-[1.15] text-[#fec300] [text-wrap:balance] min-[390px]:text-[12px] sm:mt-2 sm:text-[17px] lg:mt-0 lg:text-[18px] xl:text-[20px]">{title}</b><span className="mt-1 hidden text-[14px] leading-snug text-white/90 [text-wrap:pretty] sm:block lg:text-[14.5px] xl:text-[15.5px]">{text}</span></span>
             </motion.li>
           ))}
         </ul>
+        <p className="px-3 pb-2.5 pt-1.5 text-center text-[12px] font-medium leading-snug text-white [text-wrap:balance] min-[390px]:text-[13px] sm:hidden">{PROMISES[3].text}</p>
       </section>
 
       {/* Our Products */}

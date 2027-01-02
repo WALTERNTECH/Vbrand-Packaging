@@ -6,6 +6,7 @@ import { AlertTriangle, ArrowRight, Box, Check, CircleCheck, Eye, Flame, Info, L
 import { supabase } from "@/lib/supabase";
 import { useAdmin, useCanProducts, useSeesPoints } from "@/lib/adminStore";
 import { useApp } from "@/lib/store";
+import { useCats } from "@/lib/categories";
 import { num } from "@/lib/format";
 import { isOrder, isQuote, quoteState, daysLeft, dueOf, dueText, isOpen, POINTS, progressOf, STAGE, stageOf } from "@/lib/ops";
 import { loadClients, type Client } from "@/lib/clients";
@@ -18,6 +19,7 @@ const PANEL = "rounded-xl bg-white p-3 ring-1 ring-line shadow-[0_8px_24px_-18px
 const H = ({ icon: I, children }: { icon: typeof Box; children: React.ReactNode }) => <h2 className="flex items-center gap-2 whitespace-nowrap text-[16px] font-bold sm:text-[17px] xl:text-[15.5px] 2xl:gap-2.5 2xl:text-[19px]"><I className="h-6 w-6 shrink-0 text-[#012056]" />{children}</h2>;
 const DONUT = [{ k: "new", l: "New Orders", c: "#fec300" }, { k: "production", l: "In Production", c: "#1a962c" }, { k: "packaging", l: "Packaging", c: "#1a78f0" }, { k: "ready", l: "Ready for Delivery", c: "#ff8a0a" }, { k: "out", l: "Out for Delivery", c: "#0b2f86" }, { k: "done", l: "Delivered", c: "#9b5de5" }] as const;
 const CATS = [["Polybags & Sacks", "Polybags", ShoppingBag], ["Films & Laminates", "Laminates", Cylinder], ["Labels & Stickers", "Labels & Stickers", Sticker], ["Boxes (Die-Cut)", "Boxes (Die-Cut)", Box], ["Printed Rolls", "Printed Rolls", Cylinder], ["Pouches", "Pouches", ShoppingBag], ["Tags & Labels", "Tags & Labels", Tag], ["3D Prints", "3D Prints", Box]] as const;
+const rank = (k: string | null) => { const i = CATS.findIndex(([x]) => x === k); return i < 0 ? 99 : i; };
 const PTC = ["#1a962c", "#1a78f0", "#9b5de5", "#ff7a0a", "#fec300"];
 const POINT_ICON: Record<string, typeof Box> = { Flexo: Plant, "Die-Cut": Cylinder, Digital: Tag, Lamination: Layers, Labels: Sticker };
 const DAY = 864e5;
@@ -54,7 +56,7 @@ export default function Dashboard() {
   const [stock, setStock] = useState<{ name: string; quantity: number; reorder_at: number }[]>([]);
   // asked for on the website; and every quotation a customer said yes to
   const allQuotes = (orders || []).filter(isQuote), asked = allQuotes.filter((o) => !!o.request || !!o.user_id), took = allQuotes.filter((o) => ["accepted", "converted"].includes(quoteState(o)));
-  const sees = useSeesPoints(), can = useCanProducts();
+  const sees = useSeesPoints(), can = useCanProducts(), groups = useCats();
   const [secure, setSecure] = useState<SecureSettings | null>(null);
   const [open, setOpen] = useState<string | null>(null);
   const [span, setSpan] = useState(6);
@@ -71,14 +73,14 @@ export default function Dashboard() {
     const parts = DONUT.map((x) => ({ ...x, n: all.filter((o) => stageOf(o) === x.k).length })).filter((x) => x.n || ["production", "packaging", "ready", "done"].includes(x.k));
     const total = parts.reduce((a, x) => a + x.n, 0);
     const withShelf = all.filter((o) => o.product_id && info[o.product_id]?.shelf);
-    const cats = CATS.map(([k, l, icon]) => ({ l, icon, n: withShelf.filter((o) => info[o.product_id!]!.shelf === k).length })), main = cats.slice(0, 4), other = cats.slice(4).reduce((a, c) => a + c.n, 0);
+    const cats = [...groups].sort((a, b) => rank(a.kind) - rank(b.kind)).map((c) => { const k = CATS.find(([x]) => x === c.kind); return { l: k && c.name === c.kind ? k[1] as string : c.name, icon: k ? k[2] : Tag, n: withShelf.filter((o) => info[o.product_id!]!.shelf === c.name).length }; }).sort((a, b) => b.n - a.n), main = cats.slice(0, 4), other = cats.slice(4).reduce((a, c) => a + c.n, 0);
     const pct = (n: number) => (withShelf.length ? Math.round((n / withShelf.length) * 100) : 0);
     const top = [...main.map((c) => ({ ...c, p: pct(c.n) })), { l: "Others", icon: LayoutGrid, n: other, p: pct(other) }];
     // people who may not see where things are made get the same bars by product group
-    const at = (id: string) => (sees ? info[id]?.production_point : info[id]?.shelf), used = sees ? [...new Set([...POINTS.slice(0, 4), ...Object.values(info).map((i) => i.production_point).filter(Boolean) as string[]])] : CATS.map(([k]) => k as string);
+    const at = (id: string) => (sees ? info[id]?.production_point : info[id]?.shelf), used = sees ? [...new Set([...POINTS.slice(0, 4), ...Object.values(info).map((i) => i.production_point).filter(Boolean) as string[]])] : groups.map((c) => c.name);
     const points = used.map((l) => { const mine = all.filter((o) => ["production", "packaging", "ready"].includes(stageOf(o)) && o.product_id && at(o.product_id) === l); return { l, n: mine.length, p: mine.length ? Math.round(mine.reduce((a, o) => a + progressOf(o), 0) / mine.length) : 0 }; }).slice(0, 5);
     return { all, months, parts, total, top, points };
-  }, [orders, info, span, sees]);
+  }, [orders, info, span, sees, groups]);
 
   /** Last 30 days against the 30 before. Nothing is shown until there is something to compare with. */
   const trend = (dates: (string | undefined)[]) => { const t = Date.now(), c = (a: number, b: number) => dates.filter((x) => { const g = x ? (t - new Date(x).getTime()) / DAY : -1; return g >= a && g < b; }).length; const was = c(30, 60); return was ? Math.round(((c(0, 30) - was) / was) * 100) : null; };

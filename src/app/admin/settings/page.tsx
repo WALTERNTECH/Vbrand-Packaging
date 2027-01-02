@@ -294,7 +294,7 @@ function SettingsPage() {
 
         {tab === "taxes" && (
           <div className="space-y-4">
-            <label className="mb-5 flex items-start gap-3 rounded-xl bg-mist p-4 text-sm"><input type="checkbox" className="mt-0.5 h-5 w-5 accent-blue" checked={s.show_prices !== false} onChange={(e) => set("show_prices", e.target.checked)} /><span><b>Show prices on the site</b><span className="block text-ink-3">Off: clients see “Get a Custom Quote”, and you set the price on each order.</span></span></label>
+            <label className="mb-5 flex items-start gap-3 rounded-xl bg-mist p-4 text-sm"><input type="checkbox" className="mt-0.5 h-5 w-5 accent-blue" checked={s.show_prices !== false} onChange={(e) => set("show_prices", e.target.checked)} /><span><b>Show prices on the site</b><span className="block text-ink-3">On: each product shows its price unless you hide it on that product. Off: every price is hidden and clients see “Get a Custom Quote”.</span></span></label>
             <Field label="When customers pay for print orders">
               <select className="input" value={s.print_payment_mode} onChange={(e) => set("print_payment_mode", e.target.value)}>
                 <option value="deposit">Deposit upfront, balance later</option>

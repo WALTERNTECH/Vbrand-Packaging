@@ -9,6 +9,10 @@ const GUIDE = [
   ["Move production along", "Manufacturing → Production Orders. The blue arrow moves an order to its next step and emails the customer.", "/admin/board"],
   ["Record a payment", "Accounting → Record Payment. The invoice balance updates on its own.", "/admin/accounting"],
   ["Add an expense", "Accounting → Add Expense.", "/admin/accounting"],
+  ["Add a product and its sizes", "Products → Add Product. Under Sizes, type the weight or group (600g), the size (8.5 × 17 in) and its price, then Add size for the next one.", "/admin/products?add=1"],
+  ["Show or hide a price", "Products → the pencil → Price. The switch decides if customers see the price or “Get a Custom Quote”.", "/admin/products"],
+  ["Set quantity multiples", "Products → the pencil → Sold in multiples of. With 500, customers can only order 500, 1,000, 1,500…", "/admin/products"],
+  ["Change the categories", "Products → Categories. Add, rename, move or delete them, and change their pictures.", "/admin/products?cats=1"],
   ["Change stock", "Products → the pencil sets finished stock. Inventory holds film, ink and other materials.", "/admin/inventory"],
   ["Add a staff login", "Settings → Users & Roles.", "/admin/settings?tab=users"],
 ];

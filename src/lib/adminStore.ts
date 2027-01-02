@@ -3,6 +3,7 @@ import { create } from "zustand";
 import { supabase } from "./supabase";
 import type { Order, Product, Profile } from "./types";
 import type { ProductInfo } from "./ops";
+import type { Category } from "./categories";
 import type { AdminMe } from "@/components/admin/auth";
 
 type AdminState = {
@@ -13,6 +14,8 @@ type AdminState = {
   info: Record<string, ProductInfo>;
   /** The factory chosen for an order. Kept apart, because only some of the team may see it. */
   factories: Record<string, string>;
+  /** Product categories, in order. Null until loaded. */
+  cats: Category[] | null;
   me: AdminMe | null;
   live: boolean;
   loadOrders: () => Promise<void>;
@@ -37,6 +40,7 @@ export const useAdmin = create<AdminState>((set, get) => ({
   products: null,
   info: {},
   factories: {},
+  cats: null,
   me: null,
   live: false,
   loadOrders: async () => {
@@ -49,7 +53,8 @@ export const useAdmin = create<AdminState>((set, get) => ({
     set({ customers: (data as Profile[]) || [] });
   },
   loadProducts: async () => {
-    const [{ data }, { data: more }, { data: at }] = await Promise.all([twice(() => supabase.from("vb_products").select("*").order("sort_order").order("name")), twice(() => supabase.from("vb_product_admin").select("*")), supabase.from("vb_points").select("product_id, point").not("product_id", "is", null)]);
+    const [{ data }, { data: more }, { data: at }, { data: cats }] = await Promise.all([twice(() => supabase.from("vb_products").select("*").order("sort_order").order("name")), twice(() => supabase.from("vb_product_admin").select("*")), supabase.from("vb_points").select("product_id, point").not("product_id", "is", null), twice(() => supabase.from("vb_categories").select("*").order("sort").order("created_at"))]);
+    if (cats) set({ cats: cats as Category[] });
     const points = Object.fromEntries((at || []).map((x) => [x.product_id, x.point as string]));
     // a dropped connection keeps the list that is already there, instead of showing an empty one
     if (data) set({ products: data as Product[] });

@@ -7,6 +7,7 @@ import { notify, supabase } from "@/lib/supabase";
 import { savePoint, useAdmin, useSeesPoints } from "@/lib/adminStore";
 import PointPick from "@/components/admin/PointPick";
 import { useApp } from "@/lib/store";
+import { kindOf } from "@/lib/categories";
 import { num, PRINT_FLOW, STATUS_LABEL } from "@/lib/format";
 import { loadClients, type Client } from "@/lib/clients";
 import { dayOf, daysLeft, dueOf, isoDay, isOrder, itemsOf, PLANTS, poNo, printOrder, progressOf, quoteState, saveCSV, shortDate } from "@/lib/ops";
@@ -98,7 +99,7 @@ export default function Manufacturing() {
   const live = jobs.filter((j) => j.key !== "done"), fresh = jobs.filter((j) => j.key === "done" && j.end! >= month), shown = [...live, ...fresh];
   const n = (k: Key) => (k === "done" ? fresh.length : live.filter((j) => j.key === k).length), v = (x: number) => (orders ? num(x) : "…"), pct = (x: number) => (shown.length ? Math.round((x / shown.length) * 100) : 0);
   const on = (machines || []).filter((m) => m.state !== "off"), load0 = on.length ? Math.round(on.reduce((a, m) => a + m.utilization, 0) / on.length) : 0;
-  const lines = shown.flatMap((j) => itemsOf(j.o)), typeOf = (id: string | null) => Math.max(0, TYPES.findIndex((t) => t.shelves.includes((id && info[id]?.shelf) || "")) + 1 || TYPES.length) - 1;
+  const lines = shown.flatMap((j) => itemsOf(j.o)), typeOf = (id: string | null) => Math.max(0, TYPES.findIndex((t) => t.shelves.includes(id ? kindOf(info[id]?.shelf) : "")) + 1 || TYPES.length) - 1;
   const types = TYPES.map((t, i) => ({ ...t, v: lines.length ? Math.round((lines.filter((l) => typeOf(l.product_id) === i).length / lines.length) * 100) : 0 }));
   const group = { run: live.filter((j) => !WAITING.includes(j.o.status)), queue: live.filter((j) => WAITING.includes(j.o.status)), done: fresh };
   const t = q.trim().toLowerCase(), hit = (j: (typeof jobs)[number]) => !t || [poNo(j.o), j.o.order_no, j.o.customer_name, j.o.business_name, j.factory, j.o.machine, ...itemsOf(j.o).map((i) => i.name)].some((x) => x?.toLowerCase().includes(t));

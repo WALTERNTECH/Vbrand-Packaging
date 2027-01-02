@@ -6,17 +6,19 @@ import { supabase } from "@/lib/supabase";
 import { uploadAsset } from "@/lib/upload";
 import { savePoint, useAdmin, useCanProducts, useSeesPoints } from "@/lib/adminStore";
 import { loadCatalog, useApp } from "@/lib/store";
-import { num } from "@/lib/format";
+import { CUSTOM_SIZE, money, num, showsPrice } from "@/lib/format";
+import { toneOf, useCats } from "@/lib/categories";
 import { parseCSV } from "@/lib/clients";
-import { SHELVES, stageOf, stockState, type ProductInfo, type StockState } from "@/lib/ops";
+import { stageOf, stockState, type ProductInfo, type StockState } from "@/lib/ops";
 import type { MaterialOpt, Mockup, Product, SizeOpt } from "@/lib/types";
 import { Field, Sheet, Spinner } from "@/components/ui";
 import { Act, NavyTable, PageHead, Pager, Stats, Tab, TD, TopSearch } from "@/components/admin/ui";
 import { Gear, Plant } from "@/components/admin/icons";
 import PointPick from "@/components/admin/PointPick";
+import CategorySheet from "@/components/admin/CategorySheet";
 
 const MOCKUPS: { v: Mockup; l: string }[] = [{ v: "bag", l: "Bag (bread / food)" }, { v: "pouch", l: "Stand-up pouch" }, { v: "label", l: "Label on jar" }, { v: "roll", l: "Roll film" }, { v: "box", l: "Box" }];
-const blank = (): Partial<Product> => ({ name: "", slug: "", category: "", tagline: "", description: "", image_url: "", gallery: [], mockup: "bag", unit_price: 0, unit_label: "pc", min_qty: 1000, qty_step: 1000, sizes: [], materials: [], lead_time: "7–10 working days", canvas_w: 900, canvas_h: 1300, active: true, featured: false, sort_order: 50 });
+const blank = (): Partial<Product> => ({ name: "", slug: "", category: "", tagline: "", description: "", image_url: "", gallery: [], mockup: "bag", unit_price: 0, unit_label: "pc", min_qty: 1, qty_step: 1, show_price: true, sizes: [], materials: [], lead_time: "7–10 working days", canvas_w: 900, canvas_h: 1300, active: true, featured: false, sort_order: 50 });
 const slugify = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
 /** Returns a message when it could not be saved. */
@@ -33,7 +35,17 @@ function Editor({ value, extra, onClose }: { value: Partial<Product>; extra: Par
   const [x, setX] = useState<Partial<Record<keyof ProductInfo, any>>>(extra);
   const [busy, setBusy] = useState(false);
   const set = (k: keyof Product, v: any) => setP((x) => ({ ...x, [k]: v }));
-  const isNew = !value.id;
+  const isNew = !value.id, cats = useCats(), settings = useApp((s) => s.settings), [adding, setAdding] = useState(false), [newCat, setNewCat] = useState("");
+  const shopNames = [...new Set((useAdmin((s) => s.products) || []).map((q) => q.category))].sort();
+  // what a customer will read on the product, kept in step with the boxes below
+  const sized = (p.sizes || []).filter((s) => s.label?.trim() && s.label !== CUSTOM_SIZE).map((s) => Number(s.unit_price || p.unit_price) || 0), from = Math.min(...(sized.length ? sized : [Number(p.unit_price) || 0]).filter((n) => n > 0));
+  const reads = showsPrice(p as Product, settings) && Number.isFinite(from) ? `${new Set(sized).size > 1 ? "From " : ""}${money(from, settings.currency)} per ${p.unit_label || "pc"}` : "Get a Custom Quote";
+  async function addCat() {
+    const n = newCat.trim(); if (!n) return toast.error("Enter the category name");
+    const old = cats.find((c) => c.name.toLowerCase() === n.toLowerCase());
+    if (!old) { const { error } = await supabase.from("vb_categories").insert({ name: n, tone: cats.length, sort: Math.max(0, ...cats.map((c) => c.sort)) + 10 }); if (error) return toast.error(error.message); await useAdmin.getState().loadProducts(); }
+    setX((o) => ({ ...o, shelf: old?.name || n })); setAdding(false); setNewCat("");
+  }
 
   async function onImage(files: FileList | null, gallery = false) {
     const f = files?.[0]; if (!f) return;
@@ -45,14 +57,16 @@ function Editor({ value, extra, onClose }: { value: Partial<Product>; extra: Par
   }
 
   async function save() {
-    if (!p.name?.trim() || !p.category?.trim()) return toast.error("Add a name and category");
+    if (!p.name?.trim()) return toast.error("Add a name");
+    if (!x.shelf && !p.category?.trim()) return toast.error("Choose a category");
+    const names = (p.sizes || []).map((s) => s.label?.trim().toLowerCase()).filter(Boolean); if (new Set(names).size < names.length) return toast.error("Two sizes have the same name");
     setBusy(true);
     const row = {
       ...p,
-      slug: p.slug?.trim() || slugify(p.name!),
-      unit_price: Number(p.unit_price) || 0, min_qty: Number(p.min_qty) || 1, qty_step: Number(p.qty_step) || 1,
+      slug: p.slug?.trim() || slugify(p.name!), category: p.category?.trim() || x.shelf,
+      unit_price: Number(p.unit_price) || 0, min_qty: Number(p.min_qty) || 1, qty_step: Math.max(1, Math.round(Number(p.qty_step)) || 1),
       canvas_w: Number(p.canvas_w) || 900, canvas_h: Number(p.canvas_h) || 1300, sort_order: Number(p.sort_order) || 0,
-      sizes: (p.sizes || []).filter((s) => s.label?.trim()).map((s) => ({ label: s.label.trim(), unit_price: s.unit_price === null || (s.unit_price as any) === "" ? null : Number(s.unit_price) })),
+      sizes: (p.sizes || []).filter((s) => cutAt(s.label || "")[1].trim()).map((s) => ({ label: s.label.trim(), unit_price: s.unit_price === null || (s.unit_price as any) === "" ? null : Number(s.unit_price) })),
       materials: (p.materials || []).filter((m) => m.label?.trim()).map((m) => ({ label: m.label.trim(), add: Number(m.add) || 0 })),
     };
     delete (row as any).created_at; delete (row as any).updated_at;
@@ -66,18 +80,12 @@ function Editor({ value, extra, onClose }: { value: Partial<Product>; extra: Par
     onClose(isNew ? data.id : undefined);
   }
 
-  const rows = <T extends SizeOpt | MaterialOpt>(k: "sizes" | "materials", list: T[], priceKey: "unit_price" | "add", priceLabel: string) => (
-    <div className="space-y-2">
-      {list.map((r, i) => (
-        <div key={i} className="grid grid-cols-[1fr_120px_40px] gap-2">
-          <input className="input" value={r.label} onChange={(e) => set(k, list.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)))} placeholder="Label" aria-label="Label" />
-          <input className="input" inputMode="decimal" value={(r as any)[priceKey] ?? ""} onChange={(e) => set(k, list.map((x, j) => (j === i ? { ...x, [priceKey]: e.target.value } : x)))} placeholder={priceLabel} aria-label={priceLabel} />
-          <button className="btn btn-out btn-icon" onClick={() => set(k, list.filter((_, j) => j !== i))} aria-label="Remove"><X className="h-4 w-4" /></button>
-        </div>
-      ))}
-      <button className="btn btn-soft btn-sm" onClick={() => set(k, [...list, { label: "", [priceKey]: "" } as any])}><Plus className="h-4 w-4" /> Add {k === "sizes" ? "size" : "material"}</button>
-    </div>
-  );
+  const mats = (p.materials || []) as MaterialOpt[], sizes = (p.sizes || []) as SizeOpt[], own = sizes.find((s) => s.label === CUSTOM_SIZE);
+  const digits = (v: string) => v.replace(/[^\d.]/g, "");
+  const cutAt = (label: string) => { const i = label.indexOf(" · "); return i < 0 ? ["", label] : [label.slice(0, i), label.slice(i + 3)]; };
+  const setSize = (i: number, v: Partial<SizeOpt>) => set("sizes", sizes.map((s, j) => (j === i ? { ...s, ...v } : s)));
+  const addSize = () => { const list = sizes.filter((s) => s !== own), last = list[list.length - 1], g = last ? cutAt(last.label)[0] : ""; set("sizes", [...list, { label: g ? `${g} · ` : "", unit_price: null }, ...(own ? [own] : [])]); };
+  const head = "text-[13px] font-semibold text-ink-3";
 
   return (
     <Sheet open onClose={() => onClose()} side="right" wide title={isNew ? "New product" : p.name}>
@@ -91,7 +99,9 @@ function Editor({ value, extra, onClose }: { value: Partial<Product>; extra: Par
           <div className="space-y-3">
             <Field label="Name"><input className="input" value={p.name} onChange={(e) => setP({ ...p, name: e.target.value, slug: isNew ? slugify(e.target.value) : p.slug })} /></Field>
             <div className="grid gap-3 sm:grid-cols-2">
-              <Field label="Category"><input className="input" value={p.category} onChange={(e) => set("category", e.target.value)} placeholder="e.g. Bread & Bakery" /></Field>
+              {adding ? <div><span className="field-label">New category</span><div className="flex gap-2"><input autoFocus className="input min-w-0 flex-1" maxLength={60} aria-label="New category name" value={newCat} onChange={(e) => setNewCat(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addCat(); } }} /><button type="button" className="btn btn-primary !px-3" onClick={addCat}>Add</button><button type="button" className="btn btn-out !px-2.5" aria-label="Cancel" onClick={() => setAdding(false)}><X className="h-4 w-4" /></button></div></div>
+                : <Field label="Category"><select className="input" value={x.shelf || ""} onChange={(e) => (e.target.value === "+" ? setAdding(true) : setX({ ...x, shelf: e.target.value }))}><option value="">Choose</option>{cats.map((c) => <option key={c.id}>{c.name}</option>)}<option value="+">+ Add a new category…</option></select></Field>}
+              <Field label="Name in the shop menu" hint="Customers filter by this. Blank = same as the category"><input className="input" list="shop-names" value={p.category} onChange={(e) => set("category", e.target.value)} placeholder={x.shelf || "e.g. Bread & Bakery"} /><datalist id="shop-names">{shopNames.map((n) => <option key={n} value={n} />)}</datalist></Field>
               <Field label="3D preview shape"><select className="input" value={p.mockup} onChange={(e) => set("mockup", e.target.value)}>{MOCKUPS.map((m) => <option key={m.v} value={m.v}>{m.l}</option>)}</select></Field>
             </div>
           </div>
@@ -99,7 +109,6 @@ function Editor({ value, extra, onClose }: { value: Partial<Product>; extra: Par
         <section className="grid gap-3 rounded-2xl bg-[#fff8e0] p-4 sm:grid-cols-3">
           <div className="text-[15px] font-bold sm:col-span-3">Staff only <span className="font-normal text-ink-3">· customers never see this</span></div>
           <Field label="SKU"><input className="input" value={x.sku || ""} onChange={(e) => setX({ ...x, sku: e.target.value })} placeholder="e.g. BB-001" /></Field>
-          <Field label="Group"><select className="input" value={x.shelf || ""} onChange={(e) => setX({ ...x, shelf: e.target.value })}><option value="">Choose</option>{SHELVES.map((s) => <option key={s.name}>{s.name}</option>)}</select></Field>
           {sees && <Field label="Production point"><PointPick value={x.production_point} onChange={(v) => setX((o) => ({ ...o, production_point: v }))} /></Field>}
           <Field label="Material / specification" className="sm:col-span-3"><input className="input" value={x.spec || ""} onChange={(e) => setX({ ...x, spec: e.target.value })} placeholder="e.g. HDPE, 120µ, 700 × 1,100 mm" /></Field>
           <Field label="In stock" hint="Blank = made to order"><input className="input" inputMode="decimal" value={x.stock ?? ""} onChange={(e) => setX({ ...x, stock: e.target.value.replace(/[^\d.]/g, "") })} /></Field>
@@ -120,16 +129,40 @@ function Editor({ value, extra, onClose }: { value: Partial<Product>; extra: Par
           </div>
         </div>
 
-        <section className="grid gap-3 rounded-2xl bg-mist p-4 sm:grid-cols-4">
-          <Field label="Base price"><input className="input" inputMode="decimal" value={p.unit_price ?? ""} onChange={(e) => set("unit_price", e.target.value)} /></Field>
+        <section className="grid gap-3 rounded-2xl bg-mist p-4 sm:grid-cols-3">
+          <Field label={`Price (${settings.currency})`}><input className="input" inputMode="decimal" value={p.unit_price ?? ""} onChange={(e) => set("unit_price", digits(e.target.value))} /></Field>
           <Field label="Per"><input className="input" value={p.unit_label} onChange={(e) => set("unit_label", e.target.value)} placeholder="pc / kg" /></Field>
-          <Field label="Qty step"><input className="input" inputMode="numeric" value={p.qty_step ?? ""} onChange={(e) => set("qty_step", e.target.value)} /></Field>
+          <Field label="Sold in multiples of" hint={Number(p.qty_step) > 1 ? `Customers can order ${[1, 2, 3].map((n) => num(n * Number(p.qty_step))).join(", ")}…` : "1 = any quantity"}><input className="input" inputMode="numeric" value={p.qty_step ?? ""} onChange={(e) => set("qty_step", e.target.value.replace(/\D/g, "").slice(0, 7))} /></Field>
+          <label className="flex cursor-pointer items-start gap-3 rounded-xl bg-white p-3.5 ring-1 ring-line sm:col-span-3"><input type="checkbox" className="mt-0.5 h-5 w-5 accent-[#1450f0]" checked={p.show_price !== false} onChange={(e) => set("show_price", e.target.checked)} /><span><b className="block text-[15.5px]">Show the price to customers</b><span className="text-[14.5px] text-ink-2">They see: <b className="text-[#0b2a86]">{reads}</b>{settings.show_prices === false && p.show_price !== false && ". Prices are switched off for the whole site in Settings."}</span></span></label>
         </section>
 
-        <div className="grid gap-6 lg:grid-cols-2">
-          <div><div className="field-label">Sizes · price per {p.unit_label} (blank = base price)</div><p className="mb-2 text-xs text-ink-3">Start a label with the weight, like 400g · 8&quot; × 15&quot;, to group it. Add a size named “Custom size” to let clients enter their own; leave its price blank to confirm each price yourself.</p>{rows("sizes", (p.sizes || []) as SizeOpt[], "unit_price", "Price")}</div>
-          <div><div className="field-label">Materials · extra per {p.unit_label}</div>{rows("materials", (p.materials || []) as MaterialOpt[], "add", "+ Extra")}</div>
-        </div>
+        <section>
+          <h3 className="text-[17px] font-bold">Sizes</h3><p className="mb-3 text-[14.5px] text-ink-2">The group is the heading above the sizes, such as 600g or Large. Leave it blank if you don&apos;t need one. A blank price uses the price above.</p>
+          <div className="space-y-2">
+            {sizes.some((s) => s !== own) && <div className={`grid grid-cols-[1fr_1.4fr_90px_36px] gap-2 sm:grid-cols-[1fr_1.6fr_120px_40px] ${head}`}><span>Group</span><span>Size</span><span>Price per {p.unit_label || "pc"}</span><span /></div>}
+            {sizes.map((s, i) => { if (s === own) return null; const [g, n] = cutAt(s.label); return (
+              <div key={i} className="grid grid-cols-[1fr_1.4fr_90px_36px] gap-2 sm:grid-cols-[1fr_1.6fr_120px_40px]">
+                <input className="input" aria-label="Group" placeholder="600g" value={g} onChange={(e) => { const v = e.target.value.replace("·", ""); setSize(i, { label: v ? `${v} · ${n}` : n }); }} />
+                <input className="input" aria-label="Size" placeholder="e.g. 8.5 × 17 in" value={n} onChange={(e) => setSize(i, { label: g ? `${g} · ${e.target.value}` : e.target.value })} />
+                <input className="input" aria-label="Price of this size" inputMode="decimal" placeholder={String(p.unit_price || "")} value={s.unit_price ?? ""} onChange={(e) => setSize(i, { unit_price: digits(e.target.value) as any })} />
+                <button type="button" className="grid h-11 place-items-center rounded-lg text-ink-2 hover:bg-bad/10 hover:text-bad" onClick={() => set("sizes", sizes.filter((_, j) => j !== i))} aria-label={`Remove ${s.label || "this size"}`}><X className="h-4 w-4" /></button>
+              </div>); })}
+            <button type="button" className="btn btn-soft" onClick={addSize}><Plus className="h-4 w-4" /> Add size</button>
+          </div>
+          <label className="mt-3 flex cursor-pointer items-center gap-3 text-[15px] font-semibold"><input type="checkbox" className="h-5 w-5 accent-[#1450f0]" checked={!!own} onChange={(e) => set("sizes", e.target.checked ? [...sizes, { label: CUSTOM_SIZE, unit_price: null }] : sizes.filter((s) => s !== own))} /> Let customers type their own size <span className="font-normal text-ink-3">(you confirm that price)</span></label>
+        </section>
+
+        <section>
+          <h3 className="text-[17px] font-bold">Materials</h3><p className="mb-3 text-[14.5px] text-ink-2">The extra is added to the price of each {p.unit_label || "pc"}. Leave it blank if it costs the same.</p>
+          <div className="space-y-2">
+            {mats.map((m, i) => <div key={i} className="grid grid-cols-[1fr_110px_36px] gap-2 sm:grid-cols-[1fr_160px_40px]">
+              <input className="input" aria-label="Material" placeholder="e.g. LDPE clear, 30 micron" value={m.label} onChange={(e) => set("materials", mats.map((y, j) => (j === i ? { ...y, label: e.target.value } : y)))} />
+              <input className="input" aria-label="Extra price" inputMode="decimal" placeholder="+ Extra" value={m.add || ""} onChange={(e) => set("materials", mats.map((y, j) => (j === i ? { ...y, add: digits(e.target.value) as any } : y)))} />
+              <button type="button" className="grid h-11 place-items-center rounded-lg text-ink-2 hover:bg-bad/10 hover:text-bad" onClick={() => set("materials", mats.filter((_, j) => j !== i))} aria-label={`Remove ${m.label || "this material"}`}><X className="h-4 w-4" /></button>
+            </div>)}
+            <button type="button" className="btn btn-soft" onClick={() => set("materials", [...mats, { label: "", add: null }])}><Plus className="h-4 w-4" /> Add material</button>
+          </div>
+        </section>
 
         <div className="grid gap-3 sm:grid-cols-4">
           <Field label="Lead time" className="sm:col-span-2"><input className="input" value={p.lead_time || ""} onChange={(e) => set("lead_time", e.target.value)} /></Field>
@@ -155,7 +188,7 @@ function Editor({ value, extra, onClose }: { value: Partial<Product>; extra: Par
 
 const PER = 6;
 const LEVELS: [StockState["key"], string][] = [["ok", "In Stock"], ["low", "Low Stock"], ["out", "Out of Stock"], ["making", "In Production"], ["order", "Made to Order"], ["hidden", "Hidden"]];
-const COLS = ["SKU", "Name", "Category", "Group", "Material / Specification", "Price", "Unit", "Stock", "Stock Unit", "Low Stock At", "Production Point"];
+const COLS = ["SKU", "Name", "Category", "Group", "Material / Specification", "Price", "Unit", "Show Price", "Multiples Of", "Stock", "Stock Unit", "Low Stock At", "Production Point"];
 const TONE: Record<string, string> = { Flexo: "text-[#1560e0]", "Die-Cut": "text-[#1560e0]", Digital: "text-[#6b2fd6]", Lamination: "text-[#1238c4]", Labels: "text-[#6b2fd6]" };
 type View = "all" | "best" | "new" | "promo";
 
@@ -171,11 +204,11 @@ export default function ProductsAdmin() {
   const [view, setView] = useState<View>("all");
   const none = { shelf: "", mat: "", point: "", level: "" };
   const [f, setF] = useState(none);
-  const [grid, setGrid] = useState(false);
+  const [grid, setGrid] = useState(false), cats = useCats(), [managing, setManaging] = useState(false);
   const [page, setPage] = useState(1);
   const [importing, setImporting] = useState("");
   const file = useRef<HTMLInputElement>(null);
-  useEffect(() => { if (can && new URLSearchParams(window.location.search).has("add")) setEdit({ p: blank(), x: {} }); setQ(new URLSearchParams(window.location.search).get("q") || ""); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { const at = new URLSearchParams(window.location.search); if (can && at.has("add")) setEdit({ p: blank(), x: {} }); if (can && at.has("cats")) setManaging(true); setQ(new URLSearchParams(window.location.search).get("q") || ""); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const all = useMemo(() => (products || []).map((p) => {
     const i = info[p.id], mine = (orders || []).filter((o) => o.product_id === p.id);
@@ -214,7 +247,7 @@ export default function ProductsAdmin() {
   }
   function exportCSV() {
     const esc = (v: unknown) => { let c = v == null ? "" : String(v); if (/^[=@\t\r+-]/.test(c)) c = `'${c}`; return /[",\n\r]/.test(c) ? `"${c.replace(/"/g, '""')}"` : c; };
-    const body = list.map(({ p, i }) => [i?.sku, p.name, p.category, i?.shelf, i?.spec, p.unit_price, p.unit_label, i?.stock, i?.stock_unit, i?.low_at, ...(sees ? [i?.production_point] : [])]), cols = sees ? COLS : COLS.slice(0, -1);
+    const body = list.map(({ p, i }) => [i?.sku, p.name, p.category, i?.shelf, i?.spec, p.unit_price, p.unit_label, p.show_price === false ? "No" : "Yes", p.qty_step, i?.stock, i?.stock_unit, i?.low_at, ...(sees ? [i?.production_point] : [])]), cols = sees ? COLS : COLS.slice(0, -1);
     const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["\ufeff" + [cols, ...body].map((r) => r.map(esc).join(",")).join("\r\n")], { type: "text/csv" })); a.download = `vbrand-products-${new Date().toISOString().slice(0, 10)}.csv`; a.click();
   }
   /** Lines with a known SKU or name update that product. New ones are added hidden, until someone gives them a picture. */
@@ -232,7 +265,7 @@ export default function ProductsAdmin() {
       const no = (c: string) => { const x = g(c)?.replace(/[^\d.]/g, ""); return x ? Number(x) : null; };
       const name = g("Name"); if (!name) continue;
       const old = all.find((x) => (g("SKU") && x.i?.sku?.toLowerCase() === g("SKU")!.toLowerCase()) || x.p.name.toLowerCase() === name.toLowerCase());
-      const row = { name, ...(g("Category") ? { category: g("Category") } : {}), ...(no("Price") != null ? { unit_price: no("Price")! } : {}), ...(g("Unit") ? { unit_label: g("Unit") } : {}) };
+      const row = { name, ...(g("Category") ? { category: g("Category") } : {}), ...(no("Price") != null ? { unit_price: no("Price")! } : {}), ...(g("Unit") ? { unit_label: g("Unit") } : {}), ...(g("Show Price") ? { show_price: !/^(no|false|0)$/i.test(g("Show Price")!) } : {}), ...(no("Multiples Of") ? { qty_step: Math.max(1, Math.round(no("Multiples Of")!)) } : {}) };
       const { data, error } = old ? await supabase.from("vb_products").update(row).eq("id", old.p.id).select("id").single() : await supabase.from("vb_products").insert({ ...blank(), slug: slugify(name), active: false, category: g("Group") || "Other", ...row }).select("id").single();
       if (error) { failed++; continue; }
       const pickd = (c: string, was: unknown) => (g(c) === undefined ? was : g(c));
@@ -245,7 +278,7 @@ export default function ProductsAdmin() {
   const select = (k: keyof typeof none, label: string, opts: [string, string][]) => <select className="input !min-h-[42px] !text-[14px]" aria-label={label} value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })}><option value="">{label}</option>{opts.map(([a, b]) => <option key={a} value={a}>{b}</option>)}</select>;
   const same = (l: string[]) => l.map((x) => [x, x] as [string, string]);
   const cost = (p: Product) => (Number(p.unit_price) ? `${Number(p.unit_price).toLocaleString("en-KE", { minimumFractionDigits: 2 })} / ${p.unit_label}` : "On quote");
-  const chip = (name?: string | null) => <span className={`inline-block min-w-[104px] whitespace-nowrap rounded-md px-2.5 py-1 text-center text-[13.5px] font-semibold ${SHELVES.find((x) => x.name === name)?.chip || "bg-[#e6e9f2] text-[#475069]"}`}>{name || "No group"}</span>;
+  const chip = (name?: string | null) => <span className={`inline-block min-w-[104px] whitespace-nowrap rounded-md px-2.5 py-1 text-center text-[13.5px] font-semibold ${toneOf(cats.find((x) => x.name === name))}`}>{name || "No category"}</span>;
   const Status = ({ s: x }: { s: StockState }) => <span className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 py-1 text-[13.5px] font-semibold ${x.chip}`}>{x.key === "ok" ? <Check className="h-4 w-4 text-[#15892b]" strokeWidth={3} /> : x.key === "making" ? <Hourglass className="h-4 w-4 text-[#c77700]" /> : null}{x.label}</span>;
   const acts = (p: Product, i?: ProductInfo) => confirm === p.id ? <span className="flex items-center gap-3 text-sm"><button className="font-semibold text-bad" onClick={() => remove(p)}>Delete</button><button className="text-ink-3" onClick={() => setConfirm(null)}>Keep</button></span> : <span className="flex justify-center gap-1"><Act icon={Pencil} label={`Edit ${p.name}`} onClick={() => setEdit({ p, x: i || {} })} /><Act icon={Copy} label={`Duplicate ${p.name}`} onClick={() => copy(p, i)} /><Act icon={Trash2} tone="bad" label={`Delete ${p.name}`} onClick={() => setConfirm(p.id)} /></span>;
 
@@ -254,7 +287,7 @@ export default function ProductsAdmin() {
       <PageHead icon={Box} title="Products" sub="Manage your packaging products, specifications, pricing and stock." search={<TopSearch value={q} onChange={setQ} placeholder="Search products (name, SKU, category)…" />} />
       <Stats flip items={[
         { icon: Box, label: "Total Products", value: v(all.length) },
-        { icon: Boxes, color: "text-[#15a02b]", label: "Categories", value: v(new Set(all.map((x) => x.i?.shelf).filter(Boolean)).size) },
+        { icon: Boxes, color: "text-[#15a02b]", label: "Categories", value: v(cats.length) },
         ...(sees ? [{ icon: Warehouse, color: "text-[#1238a4]", label: "Production Points", value: v(points.length) }] : []),
         { icon: Package, color: "fill-[#f08a00] text-white !h-10 !w-10", label: "In Stock", value: v(has("ok")) },
         { icon: AlertTriangle, color: "text-[#e4283c]", label: "Low Stock", value: v(has("low") + has("out")) },
@@ -262,10 +295,10 @@ export default function ProductsAdmin() {
       ]} />
 
       <div className="no-scrollbar grid grid-flow-col gap-2 overflow-x-auto pb-1 max-lg:-mx-3 max-lg:auto-cols-[128px] max-lg:px-3 lg:grid-flow-row lg:grid-cols-8">
-        {SHELVES.map((c) => { const on = f.shelf === c.name, n = all.filter((x) => x.i?.shelf === c.name).length; return (
-          <button key={c.name} aria-pressed={on} onClick={() => setF({ ...f, shelf: on ? "" : c.name })} className={`group flex flex-col items-center rounded-xl border-b-4 px-1.5 pb-2 pt-2 text-center transition ${on ? "border-[#ff9a0a] bg-gradient-to-b from-[#0b44b8] to-[#01256a] text-white" : "border-transparent bg-[#f3f7ff] ring-1 ring-line hover:-translate-y-0.5 hover:ring-[#1d4fc4]"}`}>
-            <img src={c.img} alt="" className="h-[74px] w-full object-contain transition duration-300 group-hover:scale-105 2xl:h-[100px]" />
-            <b className="mt-1.5 whitespace-nowrap text-[14px] leading-tight 2xl:text-[16px]">{c.name}</b><span className="text-[12.5px]">({v(n)} Product{n === 1 ? "" : "s"})</span>
+        {cats.map((c) => { const on = f.shelf === c.name, n = all.filter((x) => x.i?.shelf === c.name).length; return (
+          <button key={c.id} aria-pressed={on} onClick={() => setF({ ...f, shelf: on ? "" : c.name })} className={`group flex flex-col items-center rounded-xl border-b-4 px-1.5 pb-2 pt-2 text-center transition ${on ? "border-[#ff9a0a] bg-gradient-to-b from-[#0b44b8] to-[#01256a] text-white" : "border-transparent bg-[#f3f7ff] ring-1 ring-line hover:-translate-y-0.5 hover:ring-[#1d4fc4]"}`}>
+            {c.image_url ? <img src={c.image_url} alt="" className="h-[74px] w-full object-contain transition duration-300 group-hover:scale-105 2xl:h-[100px]" /> : <span className="grid h-[74px] w-full place-items-center 2xl:h-[100px]"><Box className={`h-12 w-12 ${on ? "text-white" : "text-[#1560e0]"}`} strokeWidth={1.5} /></span>}
+            <b className="mt-1.5 line-clamp-2 max-w-full break-words text-[14px] leading-tight 2xl:text-[16px]">{c.name}</b><span className="text-[12.5px]">({v(n)} Product{n === 1 ? "" : "s"})</span>
           </button>); })}
       </div>
 
@@ -279,6 +312,7 @@ export default function ProductsAdmin() {
           </div>
           <div className="flex flex-wrap gap-2 max-lg:p-2 [&_.btn]:!min-h-[38px] [&_.btn]:!px-3.5 [&_.btn]:!text-[14px]">
             {can && <><button className="btn btn-primary" onClick={() => setEdit({ p: blank(), x: {} })}><Plus className="h-4 w-4" /> Add Product</button>
+            <button className="btn btn-out" onClick={() => setManaging(true)}><Boxes className="h-4 w-4" /> Categories</button>
             <button className="btn btn-out" disabled={!!importing || !products} onClick={() => file.current?.click()}><Download className="h-4 w-4" /> {importing || "Import"}</button></>}
             <button className="btn btn-out" disabled={!list.length} onClick={exportCSV}><Upload className="h-4 w-4" /> Export</button>
             <button className="btn btn-out !px-2.5" onClick={() => setGrid(!grid)} aria-pressed={grid} aria-label={grid ? "Show as a list" : "Show as pictures"}>{grid ? <List className="h-5 w-5" /> : <LayoutGrid className="h-5 w-5" />}</button>
@@ -287,7 +321,7 @@ export default function ProductsAdmin() {
         </div>
         <div className={`grid grid-cols-2 gap-2 p-2.5 ${sees ? "lg:grid-cols-[2fr_1fr_1fr_1.15fr_.9fr_auto]" : "lg:grid-cols-[2fr_1fr_1fr_.9fr_auto]"}`}>
           <label className="relative col-span-2 block lg:col-span-1"><Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2" /><input className="input !min-h-[42px] !pl-10 !text-[14px]" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by product name, SKU or material…" aria-label="Search by product name, SKU or material" /></label>
-          {select("shelf", "All Categories", same(SHELVES.map((x) => x.name)))}{select("mat", "All Materials", same(mats))}{sees && select("point", "All Production Points", same(points))}{select("level", "All Status", LEVELS)}
+          {select("shelf", "All Categories", same(cats.map((x) => x.name)))}{select("mat", "All Materials", same(mats))}{sees && select("point", "All Production Points", same(points))}{select("level", "All Status", LEVELS)}
           <button className="btn btn-out !min-h-[42px] !text-[14px] max-lg:col-span-2" onClick={() => { setF(none); setQ(""); setView("all"); }}><RefreshCw className="h-4 w-4" /> Reset</button>
         </div>
         {grid && rows.length > 0 ? (
@@ -303,7 +337,7 @@ export default function ProductsAdmin() {
                 <td className={`${TD} border-l`}><b className="block text-[14.5px] leading-tight">{p.name}</b><span className="text-[13px]">SKU: {i?.sku || "—"}</span></td>
                 <td className={`${TD} border-l text-center`}>{chip(i?.shelf)}</td>
                 <td className={`${TD} border-l text-[13.5px]`}>{spec || "—"}</td>
-                <td className={`${TD} whitespace-nowrap border-l text-right tabular`}>{cost(p)}</td>
+                <td className={`${TD} whitespace-nowrap border-l text-right tabular`}>{cost(p)}{Number(p.unit_price) > 0 && !showsPrice(p, settings) && <span className="block text-[12.5px] text-ink-3">Hidden from customers</span>}</td>
                 <td className={`${TD} whitespace-nowrap border-l tabular`}>{i?.stock != null ? <span className="flex items-center gap-1.5"><Box className={`h-5 w-5 ${state.key === "ok" ? "text-[#15a02b]" : "text-[#e07a00]"}`} />{num(i.stock)} {i.stock_unit || "pcs"}</span> : !can ? "—" : <button className="text-[#1d4fc4] underline decoration-dotted underline-offset-4" onClick={() => setEdit({ p, x: i || {} })}>Set stock</button>}</td>
                 {sees && <td className={`${TD} whitespace-nowrap border-l text-[13.5px]`}>{i?.production_point ? <span className="flex items-center gap-1.5"><Plant className={`h-[18px] w-[18px] ${TONE[i.production_point.split(" – ")[1]] || "text-[#1560e0]"}`} />{i.production_point}</span> : "—"}</td>}
                 <td className={`${TD} border-l`}><Status s={state} /></td>
@@ -314,6 +348,7 @@ export default function ProductsAdmin() {
         )}
         {rows.length > 0 && <Pager page={now} pages={pages} onPage={setPage} text={`Showing ${at0 + 1} – ${at0 + rows.length} of ${num(list.length)} products`} />}
       </div>
+      {managing && <CategorySheet onClose={() => setManaging(false)} />}
       {edit && <Editor value={edit.p} extra={edit.x} onClose={(id) => { setEdit(null); if (id) show(id); }} />}
     </div>
   );

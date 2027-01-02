@@ -93,11 +93,14 @@ export function unitPriceFor(p: Product, size?: string, material?: string) {
   return Math.round((base + Number(m?.add || 0)) * 100) / 100;
 }
 
+/** Whether customers see this product's price. */
+export const showsPrice = (p: Pick<Product, "show_price">, s: Settings) => s.show_prices !== false && p.show_price !== false;
+
 /** Mirrors the database pricing so customers see the exact total before submitting. */
 export function quote(p: Product | null, s: Settings, opts: { kind: Order["kind"]; size?: string; material?: string; qty?: number; designHelp?: boolean }) {
   if (opts.kind === "download") return { unit: 0, subtotal: 0, fee: 0, total: Number(s.design_download_price), due: Number(s.design_download_price) };
   const fee = opts.kind === "design_service" || opts.designHelp ? Number(s.design_service_fee) : 0;
-  const unit = opts.kind === "print" && p && s.show_prices !== false ? unitPriceFor(p, opts.size, opts.material) : 0;
+  const unit = opts.kind === "print" && p && showsPrice(p, s) ? unitPriceFor(p, opts.size, opts.material) : 0;
   const subtotal = Math.round(unit * (opts.qty || 0) * 100) / 100;
   const total = subtotal + fee;
   const due = s.print_payment_mode === "full" ? total : s.print_payment_mode === "deposit" ? Math.ceil((total * s.deposit_percent) / 100) : 0;

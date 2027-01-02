@@ -127,20 +127,22 @@ export function Empty({ icon, title, body, action }: { icon: ReactNode; title: s
   );
 }
 
-export function Stepper({ value, onChange, min = 1, step = 1, unit }: { value: number; onChange: (n: number) => void; min?: number; step?: number; unit?: string }) {
+/** A quantity box. With a step above 1, only multiples of it are accepted: a typed number goes up to the next one. */
+export function Stepper({ value, onChange, step = 1, unit }: { value: number; onChange: (n: number) => void; step?: number; unit?: string }) {
+  const by = Math.max(1, Math.round(step) || 1), side = "w-12 text-xl font-bold text-ink-2 hover:bg-mist active:bg-line";
   return (
     <div className="flex items-stretch overflow-hidden rounded-xl border-[1.5px] border-line">
-      <button type="button" className="w-12 text-xl font-bold text-ink-2 hover:bg-mist active:bg-line" onClick={() => { if (value > step) onChange(Math.max(min, value - step)); }} aria-label="Decrease">−</button>
+      <button type="button" className={side} onClick={() => { if (value > by) onChange((Math.ceil(value / by) - 1) * by); }} aria-label="Decrease">−</button>
       <input
         className="min-w-0 flex-1 border-x-[1.5px] border-line bg-white py-3 text-center text-base font-bold tabular outline-none"
         inputMode="numeric"
         value={value ? value.toLocaleString("en-KE") : ""}
         placeholder="Enter quantity"
         onChange={(e) => onChange(Number(e.target.value.replace(/\D/g, "").slice(0, 8)) || 0)}
-        onBlur={() => value > 0 && value < min && onChange(min)}
+        onBlur={() => value > 0 && value % by !== 0 && onChange(Math.ceil(value / by) * by)}
         aria-label={unit ? `Quantity in ${unit}` : "Quantity"}
       />
-      <button type="button" className="w-12 text-xl font-bold text-ink-2 hover:bg-mist active:bg-line" onClick={() => onChange(value + step)} aria-label="Increase">+</button>
+      <button type="button" className={side} onClick={() => onChange((Math.floor(value / by) + 1) * by)} aria-label="Increase">+</button>
     </div>
   );
 }

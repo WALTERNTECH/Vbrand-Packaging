@@ -1,5 +1,7 @@
 import { num } from "./format";
 import { useApp } from "./store";
+import { useAdmin } from "./adminStore";
+import { catList } from "./categories";
 import { dayOf, daysLeft, dueOf, invNo, isInvoiced, isoDay, isOrder, itemsOf, owing, poNo, quoteState, shortDate, type ProductInfo } from "./ops";
 import { regionOf, REGIONS } from "./routes";
 import type { Order, OrderStatus, Product } from "./types";
@@ -65,7 +67,17 @@ export function periodText(s: Span) {
 }
 
 const FINISHED: OrderStatus[] = ["ready", "dispatched", "delivered", "completed"], ARRIVED: OrderStatus[] = ["delivered", "completed"];
-export const catOf = (b: Books, id: string | null) => { const s = (id && b.info[id]?.shelf) || ""; return SALES_CATS.find((c) => c.shelves.includes(s))?.label || "Others"; };
+/** A built-in category keeps its usual group. One that was renamed or added goes by its own name. */
+const groupOf = (name: string) => { const c = catList(useAdmin.getState().cats).find((x) => x.name === name); return c && c.kind !== c.name ? c.name : SALES_CATS.find((x) => x.shelves.includes(name))?.label || "Others"; };
+export const catOf = (b: Books, id: string | null) => { const s = (id && b.info[id]?.shelf) || ""; return s ? groupOf(s) : "Others"; };
+const MORE = ["#0aa5a5", "#e0407b", "#6b4de6", "#8a6a00", "#3f7d20"];
+/** The groups sales are counted in, with a colour each. */
+export function salesCats(): { label: string; color: string }[] {
+  const now = [...new Set(catList(useAdmin.getState().cats).map((c) => groupOf(c.name)))].filter((l) => l !== "Others"), known = SALES_CATS.filter((c) => now.includes(c.label)), extra = now.filter((l) => !known.some((c) => c.label === l));
+  return [...known, ...extra.map((label, i) => ({ label, color: MORE[i % MORE.length] })), SALES_CATS[SALES_CATS.length - 1]].map(({ label, color }) => ({ label, color }));
+}
+/** The chart has room for six: the smallest go under Others. */
+const topSix = (l: { label: string; color: string; value: number }[]) => { if (l.length <= 6) return l; const rest = l[l.length - 1], keep = new Set([...l.slice(0, -1)].sort((a, b) => b.value - a.value).slice(0, 5)); return [...l.slice(0, -1).filter((c) => keep.has(c)), { ...rest, value: rest.value + sum(l.slice(0, -1).filter((c) => !keep.has(c)), (c) => c.value) }]; };
 /** Each product on an order with its fair share of the order total, VAT included, so the parts add up to the whole. */
 const lines = (o: Order) => { const l = itemsOf(o), t = sum(l, (i) => Number(i.total)); return l.map((i) => ({ i, share: t ? (Number(i.total) / t) * Number(o.total) : Number(o.total) / l.length })); };
 export const sold = (b: Books, s: Span) => b.orders.filter((o) => isInvoiced(o) && inSpan(o.created_at, s));
@@ -87,7 +99,7 @@ export function figures(b: Books, s: Span) {
     sales, orders: b.orders.filter((o) => o.status !== "cancelled" && isOrder(o) && inSpan(o.created_at, s)).length, jobs: jobsOf(b).filter((j) => inSpan(j.o.created_at, s)).length,
     drops: drops.filter((d) => d.end).length, gross: sum(inv, (o) => Number(o.total) - Number(o.vat || 0)) - direct,
     onTime: drops.filter((d) => d.ok).length, late: drops.filter((d) => d.end && !d.ok).length, failed: drops.filter((d) => d.failed).length,
-    cats: SALES_CATS.map((c) => ({ label: c.label, color: c.color, value: sum(inv.flatMap(lines).filter((l) => catOf(b, l.i.product_id) === c.label), (l) => l.share) })),
+    cats: topSix(salesCats().map((c) => ({ ...c, value: sum(inv.flatMap(lines).filter((l) => catOf(b, l.i.product_id) === c.label), (l) => l.share) }))),
   };
 }
 export const monthsTo = (to: Date, n = 6): (Span & { label: string })[] => Array.from({ length: n }, (_, i) => { const f = new Date(to.getFullYear(), to.getMonth() - (n - 1 - i), 1); return { from: f, to: new Date(f.getFullYear(), f.getMonth() + 1, 0), label: f.toLocaleDateString("en-GB", { month: "short" }) }; });
@@ -119,7 +131,7 @@ export function buildReport(b: Books, type: RType, s: Span, group: string, only:
   if (type === "sales") {
     const l = sold(b, s).filter(mine), all = l.flatMap((o) => lines(o).map((x) => ({ ...x, o, paid: Number(o.total) ? Math.min(1, Number(o.amount_paid) / Number(o.total)) * x.share : 0 })));
     const key = (x: (typeof all)[number]) => (group === "Product" ? x.i.name : group === "Customer" ? custOf(x.o) : group === "Month" ? monthKey(x.o.created_at) : catOf(b, x.i.product_id));
-    const rows = bucket(all, key, months || (group === "Product Category" ? SALES_CATS.map((c) => c.label) : undefined)).map(([k, x]) => { const t = sum(x, (y) => y.share), p = sum(x, (y) => y.paid); return [k, new Set(x.map((y) => y.o.id)).size, sum(x, (y) => Number(y.i.quantity)), t, p, Math.max(0, t - p)]; });
+    const rows = bucket(all, key, months || (group === "Product Category" ? salesCats().map((c) => c.label) : undefined)).map(([k, x]) => { const t = sum(x, (y) => y.share), p = sum(x, (y) => y.paid); return [k, new Set(x.map((y) => y.o.id)).size, sum(x, (y) => Number(y.i.quantity)), t, p, Math.max(0, t - p)]; });
     return { lines: top, head: [group, "Orders", "Pieces", `Sales (${cur})`, `Paid (${cur})`, `Balance (${cur})`], rows: big(rows, 3), totals: [["Total sales", sum(l, (o) => Number(o.total))], ["Paid", sum(l, (o) => Math.min(Number(o.total), Number(o.amount_paid)))], ["Balance", sum(l, owing)]], counts: [1, 2] };
   }
   if (type === "production") {
@@ -127,7 +139,7 @@ export function buildReport(b: Books, type: RType, s: Span, group: string, only:
     if (group === "Production Order") return { lines: top, head: ["Production order", "Customer", "Due", "Finished", "Pieces", "Status"], rows: l.map((j) => [poNo(j.o), custOf(j.o), shortDate(j.due), j.end ? shortDate(j.end) : "-", j.qty, j.end ? (late(j) ? "Finished late" : "Finished") : late(j) ? "Delayed" : "In progress"]), totals: [], counts: [4] };
     if (group === "Month") return { lines: top, head, rows: monthsIn(s).map((m) => { const d = l.filter((j) => monthKey(j.due) === m), e = l.filter((j) => j.end && monthKey(j.end) === m); return [m, new Set([...d, ...e]).size, sum(d.filter((j) => inSpan(j.due, s)), (j) => j.qty), sum(e.filter((j) => inSpan(j.end!, s)), (j) => j.qty), d.filter(late).length]; }), totals: [], counts: [1, 2, 3, 4] };
     const key = (j: (typeof l)[number]) => (group === "Factory" ? b.factories[j.o.id] || (j.o.product_id && b.info[j.o.product_id]?.production_point) || "Not chosen" : catOf(b, j.o.product_id));
-    return { lines: top, head, rows: bucket(l, key, group === "Product Category" ? SALES_CATS.map((c) => c.label) : undefined).map(([k, x]) => [k, x.length, plan(x), made(x), x.filter(late).length]), totals: [], counts: [1, 2, 3, 4] };
+    return { lines: top, head, rows: bucket(l, key, group === "Product Category" ? salesCats().map((c) => c.label) : undefined).map(([k, x]) => [k, x.length, plan(x), made(x), x.filter(late).length]), totals: [], counts: [1, 2, 3, 4] };
   }
   if (type === "inventory") {
     const l = b.stock.filter((i) => !only || i.category === only), worth = (i: StockItem) => i.quantity * i.unit_cost, free = (i: StockItem) => i.quantity - i.reserved, moved = (i: StockItem, k: "in" | "out") => sum(b.log.filter((x) => x.stock_id === i.id && x.kind === k && inSpan(x.created_at, s)), (x) => Math.abs(x.change)), note = `Stock as it stands on ${shortDate(new Date())}`, totals: [string, number][] = [["Stock value", sum(l, worth)]];

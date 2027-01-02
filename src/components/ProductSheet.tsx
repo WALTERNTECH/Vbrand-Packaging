@@ -81,7 +81,7 @@ export default function ProductSheet({ product, onClose }: { product: Product | 
   const p = product;
   const q = p ? quote(p, settings, { kind: "print", size, material, qty }) : null;
   const tbc = !!q && q.unit === 0; // no set price: VBrand confirms it before payment
-  const next = () => { if (size === CUSTOM_SIZE) return toast.error("Enter the width and length you need"); if (qty < 1) return toast.error("Enter the quantity you need"); requireAuth(() => setStep("details"), "Sign in so we can track your order and send your invoice."); };
+  const next = () => { if (size === CUSTOM_SIZE) return toast.error("Enter the width and length you need"); if (qty < 1) return toast.error("Enter the quantity you need"); if (p && p.qty_step > 1 && qty % p.qty_step) { setQty(Math.ceil(qty / p.qty_step) * p.qty_step); return toast(`Sold in multiples of ${num(p.qty_step)}. We rounded your quantity up.`); } requireAuth(() => setStep("details"), "Sign in so we can track your order and send your invoice."); };
   const gallery = p ? (p.gallery.length ? p.gallery : p.image_url ? [p.image_url] : []) : [];
   const wa = p ? waLink(settings.whatsapp || settings.phone, `Hello VBrand, I'd like a quote: ${[p.name, size, material, qty > 0 && `${num(qty)} ${p.unit_label}`].filter(Boolean).join(", ")}.`) : null;
 
@@ -131,6 +131,7 @@ export default function ProductSheet({ product, onClose }: { product: Product | 
             <div className="mt-5">
               <div className="field-label">Quantity ({p.unit_label === "pc" ? "pieces" : p.unit_label})</div>
               <Stepper value={qty} onChange={setQty} step={p.qty_step} unit={p.unit_label} />
+              {p.qty_step > 1 && <p className="mt-1.5 text-[14px] text-ink-3">Sold in multiples of {num(p.qty_step)}: {[1, 2, 3].map((n) => num(n * p.qty_step)).join(", ")}…</p>}
             </div>
 
             <div className="mt-6 rounded-2xl bg-mist p-4">

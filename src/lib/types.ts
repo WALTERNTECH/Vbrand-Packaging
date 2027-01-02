@@ -16,7 +16,10 @@ export type Product = {
   unit_price: number;
   unit_label: string;
   min_qty: number;
+  /** Sold in multiples of this many. */
   qty_step: number;
+  /** False: customers see "Get a Custom Quote" instead of the price. */
+  show_price?: boolean;
   sizes: SizeOpt[];
   materials: MaterialOpt[];
   lead_time: string | null;
