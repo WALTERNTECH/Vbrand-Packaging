@@ -1,13 +1,13 @@
 "use client";
 import { useMemo, useState } from "react";
 import toast from "react-hot-toast";
-import { ArrowDown, ArrowUp, Box, Check, ImagePlus, Plus, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Box, Check, Plus, Trash2 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
-import { uploadAsset } from "@/lib/upload";
 import { useAdmin } from "@/lib/adminStore";
 import { loadCatalog } from "@/lib/store";
 import { TONE_COUNT, useCats, type Category } from "@/lib/categories";
 import { Sheet, Spinner } from "@/components/ui";
+import CategoryPicture, { CatPic } from "./CategoryPicture";
 
 const many = (n: number) => `${n} product${n === 1 ? "" : "s"}`;
 function Name({ value, label, onSave }: { value: string; label: string; onSave: (v: string) => void }) {
@@ -18,7 +18,7 @@ function Name({ value, label, onSave }: { value: string; label: string; onSave: 
 /** Add, rename, reorder and delete product categories, and tidy the names customers filter the shop by. */
 export default function CategorySheet({ onClose }: { onClose: () => void }) {
   const cats = useCats(), info = useAdmin((s) => s.info), products = useAdmin((s) => s.products);
-  const [name, setName] = useState(""), [busy, setBusy] = useState(""), [drop, setDrop] = useState("");
+  const [name, setName] = useState(""), [busy, setBusy] = useState(""), [drop, setDrop] = useState(""), [pic, setPic] = useState("");
   const count = (c: Category) => Object.values(info).filter((i) => i.shelf === c.name).length;
   const site = useMemo(() => { const m = new Map<string, number>(); (products || []).forEach((p) => m.set(p.category, (m.get(p.category) || 0) + 1)); return [...m].sort((a, b) => a[0].localeCompare(b[0])); }, [products]);
 
@@ -33,10 +33,6 @@ export default function CategorySheet({ onClose }: { onClose: () => void }) {
     e.preventDefault(); const n = name.trim(); if (!n) return toast.error("Enter the category name");
     if (await run("new", () => supabase.from("vb_categories").insert({ name: n, tone: cats.length % TONE_COUNT, sort: Math.max(0, ...cats.map((c) => c.sort)) + 10 }), `${n} added`)) setName("");
   }
-  async function picture(c: Category, f?: File) {
-    if (!f) return; setBusy(c.id);
-    try { const url = await uploadAsset(f); await edit(c, { image_url: url }, "Picture changed"); } catch (e) { toast.error((e as Error).message || "Upload failed"); setBusy(""); }
-  }
   async function move(i: number, by: -1 | 1) {
     const l = [...cats], [x] = l.splice(i, 1); l.splice(i + by, 0, x);
     await run(x.id, async () => { for (const [k, c] of l.entries()) if (c.sort !== (k + 1) * 10) { const r = await supabase.from("vb_categories").update({ sort: (k + 1) * 10 }).eq("id", c.id); if (r.error) return r; } return { error: null }; }, "Order changed");
@@ -46,10 +42,10 @@ export default function CategorySheet({ onClose }: { onClose: () => void }) {
     <Sheet open onClose={onClose} side="right" title="Product categories">
       <div className="space-y-7 p-5">
         <section>
-          <p className="text-[15px] text-ink-2">These are the picture tiles on the Products page. Click a picture to change it.</p>
+          <p className="text-[15px] text-ink-2">These are the picture tiles on the Products page. Tap a picture to change it.</p>
           <ul className="mt-3 grid gap-2">{cats.map((c, i) => <li key={c.id} className="rounded-xl bg-white p-2 ring-1 ring-line">
             <div className="flex items-center gap-2">
-              <label className="relative grid h-14 w-16 shrink-0 cursor-pointer place-items-center overflow-hidden rounded-lg bg-[#f3f7ff] hover:ring-2 hover:ring-[#1d4fc4] focus-within:ring-2 focus-within:ring-[#1d4fc4]" title="Change the picture">{busy === c.id ? <Spinner /> : c.image_url ? <img src={c.image_url} alt="" className="h-full w-full object-contain p-1" /> : <ImagePlus className="h-6 w-6 text-[#1560e0]" />}<input type="file" accept="image/*" className="sr-only" aria-label={`Picture for ${c.name}`} onChange={(e) => { picture(c, e.target.files?.[0]); e.target.value = ""; }} /></label>
+              <button type="button" className="rounded-lg" aria-label={`Change the picture of ${c.name}`} onClick={() => setPic(c.id)}><CatPic url={c.image_url} change className="h-[68px] w-[84px]" /></button>
               <Name key={c.name} value={c.name} label="Category name" onSave={(v) => edit(c, { name: v }, `Renamed to ${v}`)} />
             </div>
             <div className="mt-1 flex items-center justify-between pl-1 text-[14px] text-ink-3"><span>{many(count(c))}</span>
@@ -62,6 +58,7 @@ export default function CategorySheet({ onClose }: { onClose: () => void }) {
         {site.length > 0 && <section><h3 className="flex items-center gap-2 text-[17px] font-bold"><Box className="h-5 w-5 text-[#1560e0]" /> Names customers see in the shop</h3><p className="mt-1 text-[15px] text-ink-2">Renaming one here changes it on every product that uses it. Give two the same name to join them.</p>
           <ul className="mt-3 grid gap-2">{site.map(([n, k]) => <li key={n} className="flex items-center gap-3"><Name value={n} label="Shop name" onSave={(v) => run(`site-${n}`, () => supabase.from("vb_products").update({ category: v }).eq("category", n), `Renamed to ${v}`, true)} /><span className="w-[78px] shrink-0 text-right text-[14px] text-ink-3">{many(k)}</span></li>)}</ul></section>}
       </div>
+      {pic && <CategoryPicture id={pic} onClose={() => setPic("")} />}
     </Sheet>
   );
 }

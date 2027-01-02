@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import toast from "react-hot-toast";
-import { AlertTriangle, Box, Boxes, Check, Copy, Download, Gem, Hourglass, LayoutGrid, List, Package, Pencil, Plus, RefreshCw, Search, Star, Trash2, Upload, Warehouse, X } from "lucide-react";
+import { AlertTriangle, Box, Boxes, Camera, Check, Copy, Download, Gem, Hourglass, LayoutGrid, List, Package, Pencil, Plus, RefreshCw, Search, Star, Trash2, Upload, Warehouse, X } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { uploadAsset } from "@/lib/upload";
 import { savePoint, useAdmin, useCanProducts, useSeesPoints } from "@/lib/adminStore";
@@ -18,6 +18,7 @@ import { Act, NavyTable, PageHead, Pager, Stats, Tab, TD, TopSearch } from "@/co
 import { Gear, Plant } from "@/components/admin/icons";
 import PointPick from "@/components/admin/PointPick";
 import CategorySheet from "@/components/admin/CategorySheet";
+import CategoryPicture, { catFit } from "@/components/admin/CategoryPicture";
 import OptionPick from "@/components/admin/OptionPick";
 
 const ShapePreview = dynamic(() => import("@/components/admin/ShapePreview"), { ssr: false, loading: () => <div className="skel h-[260px] rounded-xl" /> });
@@ -124,7 +125,7 @@ function Editor({ value, extra, onClose }: { value: Partial<Product>; extra: Par
           <div className="space-y-3">
             <Field label="Name"><input className="input" value={p.name} onChange={(e) => setP({ ...p, name: e.target.value, slug: isNew ? slugify(e.target.value) : p.slug })} /></Field>
             <div className="grid gap-3 sm:grid-cols-2">
-              <OptionPick label="Category" what="category" value={cat?.id} shown={x.shelf || ""} list={cats.map((c) => ({ id: c.id, name: c.name, note: used(Object.values(info).filter((i) => i.shelf === c.name).length, "They will stay, without a category.") }))}
+              <OptionPick label="Category" what="category" value={cat?.id} shown={x.shelf || ""} list={cats.map((c) => ({ id: c.id, name: c.name, image: c.image_url, note: used(Object.values(info).filter((i) => i.shelf === c.name).length, "They will stay, without a category.") }))}
                 onPick={(o) => setX((q) => ({ ...q, shelf: o.name }))} onSave={saveCat}
                 onDelete={async (o) => { const r = await keep(supabase.from("vb_categories").delete().eq("id", o.id).select("id"), "category", `${o.name} deleted`); if (r) follow("shelf", o.name, null); return !!r; }} />
               <Field label="Name in the shop menu" hint="Customers filter by this. Blank = same as the category"><input className="input" list="shop-names" value={p.category} onChange={(e) => set("category", e.target.value)} placeholder={x.shelf || "e.g. Bread & Bakery"} /><datalist id="shop-names">{shopNames.map((n) => <option key={n} value={n} />)}</datalist></Field>
@@ -235,7 +236,7 @@ export default function ProductsAdmin() {
   const [view, setView] = useState<View>("all");
   const none = { shelf: "", mat: "", point: "", level: "" };
   const [f, setF] = useState(none);
-  const [grid, setGrid] = useState(false), cats = useCats(), [managing, setManaging] = useState(false);
+  const [grid, setGrid] = useState(false), cats = useCats(), [managing, setManaging] = useState(false), [pic, setPic] = useState("");
   const [page, setPage] = useState(1);
   const [importing, setImporting] = useState("");
   const file = useRef<HTMLInputElement>(null);
@@ -327,10 +328,10 @@ export default function ProductsAdmin() {
 
       <div className="no-scrollbar grid grid-flow-col gap-2 overflow-x-auto pb-1 max-lg:-mx-3 max-lg:auto-cols-[128px] max-lg:px-3 lg:grid-flow-row lg:grid-cols-8">
         {cats.map((c) => { const on = f.shelf === c.name, n = all.filter((x) => x.i?.shelf === c.name).length; return (
-          <button key={c.id} aria-pressed={on} onClick={() => setF({ ...f, shelf: on ? "" : c.name })} className={`group flex flex-col items-center rounded-xl border-b-4 px-1.5 pb-2 pt-2 text-center transition ${on ? "border-[#ff9a0a] bg-gradient-to-b from-[#0b44b8] to-[#01256a] text-white" : "border-transparent bg-[#f3f7ff] ring-1 ring-line hover:-translate-y-0.5 hover:ring-[#1d4fc4]"}`}>
-            {c.image_url ? <img src={c.image_url} alt="" className="h-[74px] w-full object-contain transition duration-300 group-hover:scale-105 2xl:h-[100px]" /> : <span className="grid h-[74px] w-full place-items-center 2xl:h-[100px]"><Box className={`h-12 w-12 ${on ? "text-white" : "text-[#1560e0]"}`} strokeWidth={1.5} /></span>}
+          <div key={c.id} className="relative"><button aria-pressed={on} onClick={() => setF({ ...f, shelf: on ? "" : c.name })} className={`group flex h-full w-full flex-col items-center rounded-xl border-b-4 px-1.5 pb-2 pt-2 text-center transition ${on ? "border-[#ff9a0a] bg-gradient-to-b from-[#0b44b8] to-[#01256a] text-white" : "border-transparent bg-[#f3f7ff] ring-1 ring-line hover:-translate-y-0.5 hover:ring-[#1d4fc4]"}`}>
+            {c.image_url ? <img src={c.image_url} alt="" className={`h-[74px] w-full rounded-lg transition duration-300 group-hover:scale-105 2xl:h-[100px] ${catFit(c.image_url)}`} /> : <span className="grid h-[74px] w-full place-items-center 2xl:h-[100px]"><Box className={`h-12 w-12 ${on ? "text-white" : "text-[#1560e0]"}`} strokeWidth={1.5} /></span>}
             <b className="mt-1.5 line-clamp-2 max-w-full break-words text-[14px] leading-tight 2xl:text-[16px]">{c.name}</b><span className="text-[12.5px]">({v(n)} Product{n === 1 ? "" : "s"})</span>
-          </button>); })}
+          </button>{can && <button type="button" className="absolute right-1 top-1 grid h-9 w-9 place-items-center rounded-full bg-white text-[#0b3fb0] shadow-md ring-1 ring-line before:absolute before:-inset-1 hover:bg-[#0b3fb0] hover:text-white" aria-label={`Change the picture of ${c.name}`} title="Change the picture" onClick={() => setPic(c.id)}><Camera className="h-[18px] w-[18px]" /></button>}</div>); })}
       </div>
 
       <div className="rounded-xl bg-white ring-1 ring-line">
@@ -379,6 +380,7 @@ export default function ProductsAdmin() {
         )}
         {rows.length > 0 && <Pager page={now} pages={pages} onPage={setPage} text={`Showing ${at0 + 1} – ${at0 + rows.length} of ${num(list.length)} products`} />}
       </div>
+      {pic && <CategoryPicture id={pic} onClose={() => setPic("")} />}
       {managing && <CategorySheet onClose={() => setManaging(false)} />}
       {edit && <Editor value={edit.p} extra={edit.x} onClose={(id) => { setEdit(null); if (id) show(id); }} />}
     </div>

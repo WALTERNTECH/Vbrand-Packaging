@@ -20,7 +20,7 @@ export async function shrinkPhoto(file: File, most = 1600): Promise<Blob> {
   } finally { URL.revokeObjectURL(url); }
 }
 /** Staff only: a finished picture for the website. */
-export async function publishPhoto(folder: "effects" | "reviews", pic: Blob) {
+export async function publishPhoto(folder: "effects" | "reviews" | "categories", pic: Blob) {
   const path = `${folder}/${crypto.randomUUID()}.jpg`;
   const { error } = await supabase.storage.from("vb-assets").upload(path, pic, { contentType: "image/jpeg", cacheControl: "31536000" });
   if (error) throw error;
