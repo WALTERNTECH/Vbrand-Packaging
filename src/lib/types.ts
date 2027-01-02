@@ -1,4 +1,4 @@
-export type Mockup = "bag" | "pouch" | "label" | "box" | "roll" | "cup";
+export type Mockup = "bag" | "pouch" | "label" | "box" | "roll" | "cup" | "tag" | "bottle" | "sack";
 
 export type SizeOpt = { label: string; unit_price?: number | null };
 export type MaterialOpt = { label: string; add?: number | null };

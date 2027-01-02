@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import toast from "react-hot-toast";
 import { AlertTriangle, Box, Boxes, Check, Copy, Download, Gem, Hourglass, LayoutGrid, List, Package, Pencil, Plus, RefreshCw, Search, Star, Trash2, Upload, Warehouse, X } from "lucide-react";
 import { supabase } from "@/lib/supabase";
@@ -10,21 +11,24 @@ import { CUSTOM_SIZE, money, num, readPrice, showsPrice } from "@/lib/format";
 import { toneOf, useCats } from "@/lib/categories";
 import { parseCSV } from "@/lib/clients";
 import { stageOf, stockState, type ProductInfo, type StockState } from "@/lib/ops";
+import { LOOKS, useShapes } from "@/lib/shapes";
 import type { MaterialOpt, Mockup, Product, SizeOpt } from "@/lib/types";
 import { Field, Sheet, Spinner } from "@/components/ui";
 import { Act, NavyTable, PageHead, Pager, Stats, Tab, TD, TopSearch } from "@/components/admin/ui";
 import { Gear, Plant } from "@/components/admin/icons";
 import PointPick from "@/components/admin/PointPick";
 import CategorySheet from "@/components/admin/CategorySheet";
+import OptionPick from "@/components/admin/OptionPick";
 
-const MOCKUPS: { v: Mockup; l: string }[] = [{ v: "bag", l: "Bag (bread / food)" }, { v: "pouch", l: "Stand-up pouch" }, { v: "label", l: "Label on jar" }, { v: "roll", l: "Roll film" }, { v: "box", l: "Box" }];
+const ShapePreview = dynamic(() => import("@/components/admin/ShapePreview"), { ssr: false, loading: () => <div className="skel h-[260px] rounded-xl" /> });
+const used = (n: number, left: string) => (n ? `${n} product${n === 1 ? " uses" : "s use"} it. ${left}` : undefined);
 const blank = (): Partial<Product> => ({ name: "", slug: "", category: "", tagline: "", description: "", image_url: "", gallery: [], mockup: "bag", unit_price: 0, unit_label: "pc", min_qty: 1, qty_step: 1, show_price: true, sizes: [], materials: [], lead_time: "7–10 working days", canvas_w: 900, canvas_h: 1300, active: true, featured: false, sort_order: 50 });
 const slugify = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
 /** Returns a message when it could not be saved. */
 async function saveInfo(id: string, x: Partial<Record<keyof ProductInfo, any>>) {
   const t = (v: any) => (String(v ?? "").trim() || null), n = (v: any) => (v === "" || v == null ? null : Number(v));
-  const { error } = await supabase.from("vb_product_admin").upsert({ product_id: id, sku: t(x.sku), shelf: t(x.shelf), spec: t(x.spec), stock: n(x.stock), stock_unit: t(x.stock_unit), low_at: n(x.low_at), promo: !!x.promo });
+  const { error } = await supabase.from("vb_product_admin").upsert({ product_id: id, sku: t(x.sku), shelf: t(x.shelf), spec: t(x.spec), stock: n(x.stock), stock_unit: t(x.stock_unit), low_at: n(x.low_at), promo: !!x.promo, shape_id: x.shape_id || null });
   if (!error) return savePoint("product_id", id, x.production_point);
   return error ? (error.message.includes("duplicate") ? "Another product already uses that SKU" : error.message) : null;
 }
@@ -35,21 +39,36 @@ function Editor({ value, extra, onClose }: { value: Partial<Product>; extra: Par
   const [x, setX] = useState<Partial<Record<keyof ProductInfo, any>>>(extra);
   const [busy, setBusy] = useState(false);
   const set = (k: keyof Product, v: any) => setP((x) => ({ ...x, [k]: v }));
-  const isNew = !value.id, cats = useCats(), settings = useApp((s) => s.settings), [adding, setAdding] = useState(false), [newCat, setNewCat] = useState("");
+  const isNew = !value.id, cats = useCats(), settings = useApp((s) => s.settings), shapes = useShapes(), info = useAdmin((s) => s.info), [turn, setTurn] = useState(false);
+  const cat = cats.find((c) => c.name === x.shelf), shape = shapes.find((s) => s.id === x.shape_id) || shapes.find((s) => s.look === p.mockup);
   const shopNames = [...new Set((useAdmin((s) => s.products) || []).map((q) => q.category))].sort();
   // what a customer will read on the product, kept in step with the boxes below
   const sized = (p.sizes || []).filter((s) => s.label?.trim() && s.label !== CUSTOM_SIZE).map((s) => readPrice(s.unit_price) ?? readPrice(p.unit_price) ?? 0), from = Math.min(...(sized.length ? sized : [readPrice(p.unit_price) ?? 0]).filter((n) => n > 0));
   const odd = (v: unknown) => Number.isNaN(readPrice(v)), wrong = "!border-[#e4101c] !bg-[#fff5f5]";
   // nothing typed here is lost by closing the form
-  const [start] = useState(() => JSON.stringify([value, extra])), dirty = JSON.stringify([p, x]) !== start, [leaving, setLeaving] = useState(false);
+  const [start, setStart] = useState(() => JSON.stringify([value, extra])), dirty = JSON.stringify([p, x]) !== start, [leaving, setLeaving] = useState(false);
   const close = () => (dirty ? setLeaving(true) : onClose());
   useEffect(() => { if (!dirty) return; const h = (e: BeforeUnloadEvent) => e.preventDefault(); window.addEventListener("beforeunload", h); return () => window.removeEventListener("beforeunload", h); }, [dirty]);
   const reads = showsPrice(p as Product, settings) && Number.isFinite(from) ? `${new Set(sized).size > 1 ? "From " : ""}${money(from, settings.currency)} per ${p.unit_label || "pc"}` : "Get a Custom Quote";
-  async function addCat() {
-    const n = newCat.trim(); if (!n) return toast.error("Enter the category name");
-    const old = cats.find((c) => c.name.toLowerCase() === n.toLowerCase());
-    if (!old) { const { error } = await supabase.from("vb_categories").insert({ name: n, tone: cats.length, sort: Math.max(0, ...cats.map((c) => c.sort)) + 10 }); if (error) return toast.error(error.message); await useAdmin.getState().loadProducts(); }
-    setX((o) => ({ ...o, shelf: old?.name || n })); setAdding(false); setNewCat("");
+  /** Saves one change to the category or shape list. The list is shared, so this does not wait for Save changes. */
+  async function keep(ask: PromiseLike<{ data: any; error: { message: string } | null }>, what: string, done: string) {
+    const { data, error } = await ask;
+    if (error || !data?.length) { toast.error(/duplicate/.test(error?.message || "") ? `There is already a ${what} with that name` : error?.message || "That could not be saved. Refresh the page and try again."); return null; }
+    await useAdmin.getState().loadProducts(); toast.success(done); return data[0] as { id: string };
+  }
+  /** Follows a change that is already stored, so the form does not ask to save it again. */
+  const follow = (k: "shelf" | "shape_id", was: string | undefined, now: string | null) => { const swap = (o: any) => (was && o[k] === was ? { ...o, [k]: now } : o); setX(swap); setStart((s) => { const [a, b] = JSON.parse(s); return JSON.stringify([a, swap(b)]); }); };
+  async function saveCat(d: { id: string; name: string }) {
+    const name = d.name.trim(), t = supabase.from("vb_categories"), mine = d.id === cat?.id;
+    const r = await keep(d.id ? t.update({ name }).eq("id", d.id).select("id") : t.insert({ name, tone: cats.length, sort: Math.max(0, ...cats.map((c) => c.sort)) + 10 }).select("id"), "category", d.id ? `Renamed to ${name}` : `${name} added`);
+    if (r && !d.id) setX((o) => ({ ...o, shelf: name })); else if (r && mine) follow("shelf", cat?.name, name);
+    return !!r;
+  }
+  async function saveShape(d: { id: string; name: string; look: string }) {
+    const name = d.name.trim(), look = d.look as Mockup, t = supabase.from("vb_shapes");
+    const r = await keep(d.id ? t.update({ name, look }).eq("id", d.id).select("id") : t.insert({ name, look, sort: Math.max(0, ...shapes.map((s) => s.sort)) + 10 }).select("id"), "shape", d.id ? `${name} saved` : `${name} added`);
+    if (r && !d.id) { setX((o) => ({ ...o, shape_id: r.id })); set("mockup", look); } else if (r && d.id === shape?.id) set("mockup", look);
+    return !!r;
   }
 
   async function onImage(files: FileList | null, gallery = false) {
@@ -79,7 +98,7 @@ function Editor({ value, extra, onClose }: { value: Partial<Product>; extra: Par
     delete (row as any).created_at; delete (row as any).updated_at;
     const { data, error } = await (isNew ? supabase.from("vb_products").insert(row) : supabase.from("vb_products").update(row).eq("id", p.id!)).select("id, unit_price").single();
     if (error) { setBusy(false); return toast.error(error.message.includes("duplicate") ? "Another product already uses that link name" : error.message); }
-    const more = await saveInfo(data.id, x);
+    const more = await saveInfo(data.id, { ...x, shape_id: useAdmin.getState().shapes ? shape?.id : x.shape_id });
     setBusy(false);
     if (more) { toast.error(more); if (isNew) { await useAdmin.getState().loadProducts(); onClose(data.id); } return; }
     toast.success(`${isNew ? "Product added" : "Saved"}. Customers see: ${reads}`, { duration: 5000 });
@@ -105,10 +124,15 @@ function Editor({ value, extra, onClose }: { value: Partial<Product>; extra: Par
           <div className="space-y-3">
             <Field label="Name"><input className="input" value={p.name} onChange={(e) => setP({ ...p, name: e.target.value, slug: isNew ? slugify(e.target.value) : p.slug })} /></Field>
             <div className="grid gap-3 sm:grid-cols-2">
-              {adding ? <div><span className="field-label">New category</span><div className="flex gap-2"><input autoFocus className="input min-w-0 flex-1" maxLength={60} aria-label="New category name" value={newCat} onChange={(e) => setNewCat(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addCat(); } }} /><button type="button" className="btn btn-primary !px-3" onClick={addCat}>Add</button><button type="button" className="btn btn-out !px-2.5" aria-label="Cancel" onClick={() => setAdding(false)}><X className="h-4 w-4" /></button></div></div>
-                : <Field label="Category"><select className="input" value={x.shelf || ""} onChange={(e) => (e.target.value === "+" ? setAdding(true) : setX({ ...x, shelf: e.target.value }))}><option value="">Choose</option>{cats.map((c) => <option key={c.id}>{c.name}</option>)}<option value="+">+ Add a new category…</option></select></Field>}
+              <OptionPick label="Category" what="category" value={cat?.id} shown={x.shelf || ""} list={cats.map((c) => ({ id: c.id, name: c.name, note: used(Object.values(info).filter((i) => i.shelf === c.name).length, "They will stay, without a category.") }))}
+                onPick={(o) => setX((q) => ({ ...q, shelf: o.name }))} onSave={saveCat}
+                onDelete={async (o) => { const r = await keep(supabase.from("vb_categories").delete().eq("id", o.id).select("id"), "category", `${o.name} deleted`); if (r) follow("shelf", o.name, null); return !!r; }} />
               <Field label="Name in the shop menu" hint="Customers filter by this. Blank = same as the category"><input className="input" list="shop-names" value={p.category} onChange={(e) => set("category", e.target.value)} placeholder={x.shelf || "e.g. Bread & Bakery"} /><datalist id="shop-names">{shopNames.map((n) => <option key={n} value={n} />)}</datalist></Field>
-              <Field label="3D preview shape"><select className="input" value={p.mockup} onChange={(e) => set("mockup", e.target.value)}>{MOCKUPS.map((m) => <option key={m.v} value={m.v}>{m.l}</option>)}</select></Field>
+              <OptionPick label="3D preview shape" what="shape" value={shape?.id} shown={LOOKS.find((l) => l.v === p.mockup)?.l} looks={LOOKS} list={shapes.map((s) => ({ id: s.id, name: s.name, look: s.look, note: used(Object.values(info).filter((i) => i.shape_id === s.id).length, "They keep the same 3D look.") }))}
+                onPick={(o) => { setX((q) => ({ ...q, shape_id: o.id })); set("mockup", o.look); }} onSave={saveShape}
+                onDelete={async (o) => { const r = await keep(supabase.from("vb_shapes").delete().eq("id", o.id).select("id"), "shape", `${o.name} deleted`); if (r) follow("shape_id", o.id, null); return !!r; }}
+                below={<button type="button" className="mt-1 flex min-h-11 items-center gap-2 text-[15px] font-semibold text-[#1450c8]" aria-expanded={turn} onClick={() => setTurn(!turn)}><Box className="h-5 w-5" /> {turn ? "Hide the 3D preview" : "See it in 3D"}</button>} />
+              {turn && <div className="sm:col-span-2"><ShapePreview look={p.mockup || "bag"} name={p.name || ""} aspect={Math.min(2.5, Math.max(0.4, (Number(p.canvas_w) || 900) / (Number(p.canvas_h) || 1300)))} /></div>}
             </div>
           </div>
         </div>
@@ -276,7 +300,7 @@ export default function ProductsAdmin() {
       const { data, error } = old ? await supabase.from("vb_products").update(row).eq("id", old.p.id).select("id").single() : await supabase.from("vb_products").insert({ ...blank(), slug: slugify(name), active: false, category: g("Group") || "Other", ...row }).select("id").single();
       if (error) { failed++; continue; }
       const pickd = (c: string, was: unknown) => (g(c) === undefined ? was : g(c));
-      const bad = await saveInfo(data.id, { sku: pickd("SKU", old?.i?.sku), shelf: pickd("Group", old?.i?.shelf), spec: pickd("Material / Specification", old?.i?.spec), stock: g("Stock") === undefined ? old?.i?.stock : no("Stock"), stock_unit: pickd("Stock Unit", old?.i?.stock_unit), low_at: g("Low Stock At") === undefined ? old?.i?.low_at : no("Low Stock At"), production_point: pickd("Production Point", old?.i?.production_point), promo: old?.i?.promo });
+      const bad = await saveInfo(data.id, { sku: pickd("SKU", old?.i?.sku), shelf: pickd("Group", old?.i?.shelf), spec: pickd("Material / Specification", old?.i?.spec), stock: g("Stock") === undefined ? old?.i?.stock : no("Stock"), stock_unit: pickd("Stock Unit", old?.i?.stock_unit), low_at: g("Low Stock At") === undefined ? old?.i?.low_at : no("Low Stock At"), production_point: pickd("Production Point", old?.i?.production_point), promo: old?.i?.promo, shape_id: old?.i?.shape_id });
       if (bad) failed++; else if (old) changed++; else added++;
     }
     setImporting(""); await refresh();

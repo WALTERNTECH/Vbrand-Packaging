@@ -7,7 +7,7 @@ import type { Order, OrderEvent, OrderItem, OrderStatus, Product } from "./types
 /* How the admin talks about an order, in the client's own words (his designs, 26 Dec 2026). */
 
 /** Staff-only details of a product. Kept apart from vb_products, which the public can read. */
-export type ProductInfo = { product_id: string; sku: string | null; shelf: string | null; spec: string | null; stock: number | null; stock_unit: string | null; low_at: number | null; production_point: string | null; promo: boolean };
+export type ProductInfo = { product_id: string; sku: string | null; shelf: string | null; spec: string | null; stock: number | null; stock_unit: string | null; low_at: number | null; production_point: string | null; promo: boolean; /** The named 3D shape in vb_shapes. */ shape_id?: string | null };
 
 export const SHELVES = [
   { name: "Films & Laminates", img: "/media/admin/cat-films.webp", chip: "bg-[#cfe0ff] text-[#0b2f86]" },

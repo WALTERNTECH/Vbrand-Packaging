@@ -138,6 +138,59 @@ function Box({ tex, aspect }: { tex: THREE.Texture; aspect: number }) {
   return <mesh><boxGeometry args={[w, h, w * 0.6]} /><meshStandardMaterial map={tex} roughness={0.6} /></mesh>;
 }
 
+/** Stretches the artwork over a flat shape, edge to edge. */
+function flatUV(g: THREE.BufferGeometry, w: number, h: number) {
+  const p = g.attributes.position, uv = g.attributes.uv;
+  for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / w + 0.5, p.getY(i) / h + 0.5);
+  return g;
+}
+
+function HangTag({ tex, aspect }: { tex: THREE.Texture; aspect: number }) {
+  const h = aspect > 1 ? 1.7 / aspect : 1.7, w = h * aspect, t = 0.035, hole = Math.min(w, h) * 0.055, top = h / 2 - Math.min(w, h) * 0.13;
+  const [face, body] = useMemo(() => {
+    const c = Math.min(w, h) * 0.18, x = w / 2, y = h / 2, s = new THREE.Shape();
+    s.moveTo(-x, -y); s.lineTo(x, -y); s.lineTo(x, y - c); s.lineTo(x - c, y); s.lineTo(-x + c, y); s.lineTo(-x, y - c); s.closePath();
+    const o = new THREE.Path(); o.absarc(0, top, hole, 0, Math.PI * 2, true); s.holes.push(o);
+    return [flatUV(new THREE.ShapeGeometry(s, 24), w, h), new THREE.ExtrudeGeometry(s, { depth: t, bevelEnabled: false, curveSegments: 24 })];
+  }, [w, h, hole, top]);
+  return (
+    <group position={[0, -0.1, 0]}>
+      <mesh geometry={body} position={[0, 0, -t / 2]}><meshStandardMaterial color="#f4efe4" roughness={0.9} /></mesh>
+      <mesh geometry={face} position={[0, 0, t / 2 + 0.002]}><meshStandardMaterial map={tex} roughness={0.55} /></mesh>
+      <mesh geometry={face} position={[0, 0, -t / 2 - 0.002]} rotation={[0, Math.PI, 0]}><meshStandardMaterial map={tex} roughness={0.55} /></mesh>
+      <mesh position={[0, top + 0.17, 0]} rotation={[0, Math.PI / 2, 0]} scale={[0.45, 1, 1]}><torusGeometry args={[0.18, 0.011, 10, 48]} /><meshStandardMaterial color="#b98b5e" roughness={1} /></mesh>
+    </group>
+  );
+}
+
+function Bottle({ tex }: { tex: THREE.Texture }) {
+  const r = 0.36;
+  const glass = useMemo(() => new THREE.LatheGeometry([[0, -0.95], [r * 0.9, -0.95], [r, -0.88], [r, 0.3], [r * 0.9, 0.46], [r * 0.5, 0.68], [r * 0.38, 0.76], [r * 0.38, 0.86]].map(([x, y]) => new THREE.Vector2(x, y)), 64), []);
+  // the sleeve goes all the way round, with the artwork on the front and the back
+  const wrap = useMemo(() => { const t = tex.clone(); t.wrapS = THREE.RepeatWrapping; t.repeat.set(2, 1); t.offset.set(0.5, 0); t.needsUpdate = true; return t; }, [tex]);
+  return (
+    <group position={[0, -0.03, 0]}>
+      <mesh geometry={glass}><meshPhysicalMaterial color="#f5a623" roughness={0.12} transparent opacity={0.9} clearcoat={1} side={THREE.DoubleSide} /></mesh>
+      <mesh position={[0, -0.3, 0]}><cylinderGeometry args={[r * 1.012, r * 1.012, 1.12, 96, 1, true]} /><meshStandardMaterial map={wrap} roughness={0.35} /></mesh>
+      <mesh position={[0, 0.9, 0]}><cylinderGeometry args={[r * 0.44, r * 0.44, 0.16, 48]} /><meshStandardMaterial color="#1440c8" roughness={0.4} /></mesh>
+    </group>
+  );
+}
+
+function Sack({ tex, aspect }: { tex: THREE.Texture; aspect: number }) {
+  const h = aspect > 1 ? 1.9 / aspect : 1.9, w = h * aspect;
+  const side = useMemo(() => pillow(w, h, Math.min(w, h) * 0.24, 0.45, 0.35), [w, h]);
+  return (
+    <group>
+      <mesh geometry={side}><meshStandardMaterial map={tex} roughness={0.8} /></mesh>
+      <mesh geometry={side} rotation={[0, Math.PI, 0]}><meshStandardMaterial map={tex} roughness={0.8} /></mesh>
+      {/* sewn top */}
+      <mesh position={[0, h / 2, 0]}><boxGeometry args={[w, 0.07, 0.03]} /><meshStandardMaterial color="#e9e4d6" roughness={1} /></mesh>
+      <mesh position={[0, h / 2, 0]}><boxGeometry args={[w * 0.98, 0.012, 0.036]} /><meshStandardMaterial color="#1440c8" roughness={1} /></mesh>
+    </group>
+  );
+}
+
 function Scene({ url, mockup, aspect, material }: { url: string; mockup: Mockup; aspect: number; material?: string | null }) {
   const tex = useTexture(url);
   if (!tex) return null;
@@ -149,12 +202,15 @@ function Scene({ url, mockup, aspect, material }: { url: string; mockup: Mockup;
       {(mockup === "label" || mockup === "cup") && <Jar tex={tex} aspect={aspect} />}
       {mockup === "roll" && <Roll tex={tex} aspect={aspect} />}
       {mockup === "box" && <Box tex={tex} aspect={aspect} />}
+      {mockup === "tag" && <HangTag tex={tex} aspect={aspect} />}
+      {mockup === "bottle" && <Bottle tex={tex} />}
+      {mockup === "sack" && <Sack tex={tex} aspect={aspect} />}
       <ContactShadows position={[0, floor, 0]} opacity={0.35} scale={5} blur={2.6} far={2} />
     </>
   );
 }
 
-export default function Mockup3D({ url, mockup, aspect, material, autoRotate = true, className = "" }: { url: string; mockup: Mockup; aspect: number; material?: string | null; autoRotate?: boolean; className?: string }) {
+export default function Mockup3D({ url, mockup, aspect, material, autoRotate = true, hint = true, className = "" }: { url: string; mockup: Mockup; aspect: number; material?: string | null; autoRotate?: boolean; /** The line on how to turn it. */ hint?: boolean; className?: string }) {
   return (
     <div className={`relative ${className}`}>
       <Canvas dpr={[1, 2]} camera={{ position: [0, 0.25, mockup === "roll" ? 4.2 : 3.9], fov: 36 }} gl={{ antialias: true, preserveDrawingBuffer: true }}>
@@ -168,7 +224,7 @@ export default function Mockup3D({ url, mockup, aspect, material, autoRotate = t
         </Suspense>
         <OrbitControls enablePan={false} minDistance={2.4} maxDistance={6} autoRotate={autoRotate} autoRotateSpeed={1.4} minPolarAngle={Math.PI / 3.2} maxPolarAngle={Math.PI / 1.8} enableDamping />
       </Canvas>
-      <div className="pointer-events-none absolute bottom-3 left-0 right-0 text-center text-xs font-medium text-ink-3">Drag to turn · pinch to zoom</div>
+      {hint && <div className="pointer-events-none absolute bottom-3 left-0 right-0 text-center text-xs font-medium text-ink-3">Drag to turn · pinch to zoom</div>}
     </div>
   );
 }
